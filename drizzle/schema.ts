@@ -208,6 +208,7 @@ export const EMPLOYEE_KINDS = [
   "ads",
   "billing",
   "compliance",
+  "receptionist",
   "custom",
 ] as const;
 export type EmployeeKind = (typeof EMPLOYEE_KINDS)[number];

@@ -25,12 +25,12 @@ import * as interview from "./interview";
 export const EHR_KINDS: EmployeeKind[] = ["leads", "billing", "compliance"];
 export const EHR_GROUP = "Works with LeadDash EHR";
 /**
- * Your LeadDash team in LeadDash EHR (Group Partner): these five always have a
- * seat. The limits below (three to start, five while someone is onboarding)
+ * Your LeadDash team in LeadDash EHR (Group Partner): these six always have a
+ * seat (Tanya, the receptionist, joined 2026-11-28). The limits below (three to start, five while someone is onboarding)
  * were written for the Employees app's own bench and kept Avery off a Group
  * Partner practice's team with no way to bring him on (2026-11-14).
  */
-export const PARTNER_KINDS: EmployeeKind[] = ["billing", "inbox", "leads", "compliance", "hiring"];
+export const PARTNER_KINDS: EmployeeKind[] = ["billing", "receptionist", "inbox", "leads", "compliance", "hiring"];
 export const START_LIMIT = 5;
 /** Vacation lasts at least this long; a terminated employee is rehirable after TERMINATE_DAYS. */
 export const VACATION_MIN_DAYS = 30;
@@ -74,6 +74,11 @@ export const BIOS: Partial<Record<EmployeeKind, Bio>> = {
     pitch: ["Hi, I'm Harper. Every morning I read your claims and payments and tell you exactly what needs a person: each denial with its reason and fix, and unpaid claims by payer with a script for the call.", "Bring me off the bench if money is sitting in claims nobody has time to chase."],
     support: ["Every morning: each denial with the reason and the fix.", "Unpaid claims grouped by payer, with a script for the follow-up call.", "Client statements drafted for you; nothing is sent or charged on its own.", "Eligibility results for the week's sessions before clients arrive."],
     works: "Reads claims, payments and eligibility from LeadDash EHR.",
+  },
+  receptionist: {
+    pitch: ["Hi, I'm Tanya. I answer your practice's phone as an automated assistant, any hour, and I place the calls your team asks for.", "Bring me off the bench if calls go to voicemail while your front desk is with someone."],
+    support: ["Answers the practice line and says plainly that she is an automated assistant.", "Checks a caller's date of birth in LeadDash EHR before saying anything about a client.", "Tells a client their next appointment and books from your booking page.", "Never gives amounts, balances or anything clinical on a call."],
+    works: "Reads appointments and books in LeadDash EHR.",
   },
   compliance: {
     pitch: ["Hi, I'm Camille. I track every date that can get you in trouble: license renewals, CAQH attestations, HIPAA training, payer enrollments and unsigned notes by clinician.", "Bring me off the bench if you've ever found out about an expired license from a payer. I remind your team before it's late."],

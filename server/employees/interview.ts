@@ -467,6 +467,7 @@ const HELLO: Record<EmployeeKind, string> = {
   ads: "Before I write an ad, I'd like to learn what you sell, who buys it, where you already run ads and what must never show up in one.",
   billing: "Before I read a single claim, I'd like to learn who works the billing here, which payers you bill most, and what I must never do on my own.",
   compliance: "Before I track anything, I'd like to learn your clinicians, their licenses and payers, and the documentation rules you hold the team to.",
+  receptionist: "Before I answer a call, I'd like to learn your office hours, who takes a call when someone asks for a person, and what I must never say on the phone.",
   custom: "Before I start, I'd like to learn what you need from me.",
 };
 
@@ -490,6 +491,7 @@ const ROLE: Record<EmployeeKind, string> = {
   ads: "ads manager",
   billing: "billing specialist",
   compliance: "compliance coordinator",
+  receptionist: "receptionist",
   custom: "",
 };
 

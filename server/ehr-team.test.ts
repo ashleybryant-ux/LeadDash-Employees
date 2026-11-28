@@ -6,7 +6,7 @@ import * as db from "./db";
 import { ENV } from "./_core/env";
 
 /**
- * The Group Partner team called from LeadDash EHR: the five employees, for a
+ * The Group Partner team called from LeadDash EHR: the six employees (Tanya, the receptionist, since 2026-11-28), for a
  * practice administrator, in the practice's own workspace and no other.
  */
 
@@ -93,7 +93,7 @@ describe("The Group Partner team called from LeadDash EHR", () => {
       expect(org.chatOnly).toBe(false);
       const r = await ask(D, admin, "team");
       expect(r.status).toBe(200);
-      expect(r.json.result.team.map((e: any) => e.name)).toEqual(["Harper", "Avery", "Malik", "Camille", "Quinn"]);
+      expect(r.json.result.team.map((e: any) => e.name)).toEqual(["Harper", "Tanya", "Avery", "Malik", "Camille", "Quinn"]);
       // Asked twice: the same workspace, nothing doubled.
       const again = await fetch(at, { method: "POST", headers: { "content-type": "application/json", "x-leaddash-link": SECRET }, body: JSON.stringify({ pass }) });
       expect(again.status).toBe(200);
@@ -111,17 +111,17 @@ describe("The Group Partner team called from LeadDash EHR", () => {
     expect(r.status).toBe(403);
   });
 
-  it("lists the five, in order, and nobody else in the workspace", async () => {
+  it("lists the six, in order, and nobody else in the workspace", async () => {
     const r = await ask(A, admin, "team");
     expect(r.status).toBe(200);
-    expect(r.json.result.team.map((e: any) => e.name)).toEqual(["Harper", "Avery", "Malik", "Camille", "Quinn"]);
+    expect(r.json.result.team.map((e: any) => e.name)).toEqual(["Harper", "Tanya", "Avery", "Malik", "Camille", "Quinn"]);
     expect(r.json.result.team[0].area).toBe("Billing and collections");
     expect(r.json.result.team.every((e: any) => typeof e.avatar === "string" && e.avatar.length > 0)).toBe(true);
     const org = (await db.getOrganizationByEhrLocation(A.loc))!;
     expect((await db.listAllEmployeesByOrg(org.id)).length).toBeGreaterThan(5);
   });
 
-  it("Group Partner seats all five: one the plan kept on the bench is brought on when the team is opened", async () => {
+  it("Group Partner seats all six: one the plan kept on the bench is brought on when the team is opened", async () => {
     const bench = await import("./employees/bench");
     const { PARTNER_TEAM } = await import("./ehrTeam");
     expect(bench.PARTNER_KINDS.slice().sort()).toEqual(PARTNER_TEAM.map((p) => p.kind).sort());
@@ -136,16 +136,16 @@ describe("The Group Partner team called from LeadDash EHR", () => {
     expect((await bench.benchView(org.id)).employees.find((e) => e.kind === "inbox")!.canBringOn).toBe(false);
     const r = await ask(D, boss, "team");
     expect(r.status).toBe(200);
-    expect(r.json.result.team.map((e: any) => e.kind)).toEqual(["billing", "inbox", "leads", "compliance", "hiring"]);
+    expect(r.json.result.team.map((e: any) => e.kind)).toEqual(["billing", "receptionist", "inbox", "leads", "compliance", "hiring"]);
     expect(r.json.result.team.every((e: any) => e.onTeam)).toBe(true);
-    // Nobody outside the five came on with them.
+    // Nobody outside the six came on with them.
     const on = (await db.listAllEmployeesByOrg(org.id)).filter((e) => e.status !== "paused").map((e) => e.kind).sort();
-    expect(on).toEqual(["billing", "compliance", "hiring", "inbox", "leads"]);
+    expect(on).toEqual(["billing", "compliance", "hiring", "inbox", "leads", "receptionist"]);
   });
 
-  it("refuses an employee outside the five, and one from another practice", async () => {
+  it("refuses an employee outside the six, and one from another practice", async () => {
     const org = (await db.getOrganizationByEhrLocation(A.loc))!;
-    const outside = (await db.listAllEmployeesByOrg(org.id)).find((e) => !["billing", "inbox", "leads", "compliance", "hiring"].includes(e.kind))!;
+    const outside = (await db.listAllEmployeesByOrg(org.id)).find((e) => !["billing", "receptionist", "inbox", "leads", "compliance", "hiring"].includes(e.kind))!;
     expect((await ask(A, admin, "messages", { employeeId: outside.id })).status).toBe(404);
     expect((await ask(A, admin, "send", { employeeId: outside.id, text: "hello" })).status).toBe(404);
     await open(B, other);

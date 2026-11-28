@@ -513,6 +513,31 @@ export const INTERVIEWS: Record<EmployeeKind, Interview> = {
     "a compliance reminder"
   ),
 
+  receptionist: build(
+    [],
+    [
+      job("What should I handle on the phone?", ["Answering the practice line", "Booking and rescheduling", "Telling clients their next appointment", "Calls the team asks me to place", "Sending callers to the right person"], "calls"),
+      {
+        key: "calls",
+        title: "Your phone",
+        intro: "What callers should hear, and when a person should take over.",
+        questions: [
+          { key: "hours", label: "Office hours callers should hear", type: "text", placeholder: "Monday to Friday, 9 to 5", short: "Office hours", guide: "calls" },
+          { key: "transfer", label: "Who takes a call when someone asks for a person", type: "text", placeholder: "The front desk", short: "Calls go to", guide: "calls" },
+          { key: "afterHours", label: "After hours I should", type: "choice", options: ["Answer and help", "Take a message", "Say when you open"], short: "After hours", guide: "calls" },
+        ],
+      },
+      voice("voice", [{ key: "never", label: "Never say on a call", type: "text", placeholder: "Fees, a clinician's personal number, anything about another client", short: "Never say", guide: "rules" }]),
+    ],
+    [
+      { key: "calls", title: "What should callers hear?" },
+      { key: "voice", title: "How should I sound?" },
+      { key: "rules", title: "What do I never say on a call?" },
+    ],
+    { label: "What callers hear", prompt: "What do callers hear from you today?" },
+    "a phone greeting"
+  ),
+
   social: build(
     [COLORS, BOOKING],
     [

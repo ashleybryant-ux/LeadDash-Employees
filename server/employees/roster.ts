@@ -202,6 +202,16 @@ export const ROSTER: RosterEntry[] = [
     minutesPerTask: 30,
   },
   {
+    kind: "receptionist",
+    name: "Tanya",
+    roleTitle: "Receptionist",
+    department: "Client care",
+    description: "Answers the practice's phone as an automated assistant and places the calls the team asks for. Checks a caller's date of birth against LeadDash EHR before saying anything about a client, tells a client their next appointment and whether paperwork and the insurance check are done, and books from the practice's own booking page. Never gives benefit amounts, balances or anything clinical on a call.",
+    capabilities: ["Answers calls as an automated assistant", "Date of birth checked in LeadDash EHR before anything about a client", "Next appointment, paperwork and insurance check status", "Books from your booking page", "Nothing clinical and no amounts on a call"],
+    searches: false,
+    minutesPerTask: 5,
+  },
+  {
     kind: "compliance",
     name: "Camille",
     roleTitle: "Compliance Coordinator",
@@ -219,8 +229,8 @@ export const ROSTER: RosterEntry[] = [
 
 /** Roster kinds an organization type leaves off the team. A healthcare practice does no outbound sales and has no code to fix; a business has no claims or credentials. */
 export const OFF_TEAM: Record<OrgType, EmployeeKind[]> = {
-  business: ["billing", "compliance"],
-  nonprofit: ["billing", "compliance"],
+  business: ["billing", "compliance", "receptionist"],
+  nonprofit: ["billing", "compliance", "receptionist"],
   healthcare: ["prospecting", "outreach", "developer"],
 };
 
@@ -246,7 +256,7 @@ export const DEPARTMENT_ORDER: Record<OrgType, Department[]> = {
 };
 
 /** In a healthcare practice, the employees that work with client information (only on providers under a signed BAA). */
-export const CLIENT_INFO_KINDS: EmployeeKind[] = ["inbox", "leads", "billing", "compliance"];
+export const CLIENT_INFO_KINDS: EmployeeKind[] = ["inbox", "leads", "billing", "compliance", "receptionist"];
 
 /** Employees built for LeadDash's own work: only LeadDash's own workspaces get them, never a customer's. */
 export const INTERNAL_ONLY: EmployeeKind[] = ["developer", "platform"];
@@ -332,6 +342,7 @@ export const GUIDELINE_LABELS: Record<Exclude<EmployeeKind, "custom">, { focus: 
   ads: { focus: "Offers and audiences to lead with", avoid: "Never say in an ad", signAs: "Brand name in ads" },
   billing: { focus: "Flag first", avoid: "Never do on my own", signAs: "Sign statements as" },
   compliance: { focus: "Track first", avoid: "Never do on my own", signAs: "Sign reminders as" },
+  receptionist: { focus: "What callers should hear", avoid: "Never say on a call", signAs: "Name callers hear" },
 };
 
 export type Guidelines = { focus: string; avoid: string; signAs: string };

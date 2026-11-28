@@ -35,7 +35,7 @@ describe("A healthcare practice workspace", () => {
     const before = await me.employees.list({ organizationId: orgId });
     expect(before.map((e) => e.kind)).not.toContain("billing");
     expect(before.find((e) => e.kind === "hiring")!.roleTitle).toBe("HR Director");
-    expect((await db.listAllEmployeesByOrg(orgId)).filter((e) => !e.onTeam).map((e) => e.kind).sort()).toEqual(["billing", "compliance", "developer", "platform"]);
+    expect((await db.listAllEmployeesByOrg(orgId)).filter((e) => !e.onTeam).map((e) => e.kind).sort()).toEqual(["billing", "compliance", "developer", "platform", "receptionist"]);
 
     await me.organizations.update({ id: orgId, orgType: "healthcare" });
     const list = await me.employees.list({ organizationId: orgId });
@@ -46,8 +46,10 @@ describe("A healthcare practice workspace", () => {
     expect(kinds).not.toContain("outreach");
     expect(kinds).not.toContain("developer");
     expect(kinds).not.toContain("platform");
-    expect(list).toHaveLength(15);
+    expect(list).toHaveLength(16);
     const by = (k: string) => list.find((e) => e.kind === k)!;
+    // The receptionist (2026-11-28): a practice has one, and she works under the BAA like the others who meet clients.
+    expect(by("receptionist")).toMatchObject({ name: "Tanya", roleTitle: "Receptionist", department: "Client care" });
     expect(by("leads")).toMatchObject({ name: "Malik", roleTitle: "Intake Coordinator", department: "Client care" });
     expect(by("inbox").department).toBe("Client care");
     expect(by("billing")).toMatchObject({ name: "Harper", roleTitle: "Billing Specialist", department: "Billing and compliance" });

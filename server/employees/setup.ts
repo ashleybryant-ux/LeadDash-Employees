@@ -38,6 +38,7 @@ export const FIRST_JOBS: Record<EmployeeKind, { line: string; ask: string }> = {
   platform: { line: "check the booking calendar and workflows and report what is off.", ask: "Check the booking calendar and workflows and report what is off." },
   billing: { line: "read this week's claims and say what is unpaid or about to be denied.", ask: "Read this week's claims and tell me what is unpaid or about to be denied." },
   compliance: { line: "list every license and credential expiring in the next 90 days.", ask: "List every license and credential expiring in the next 90 days." },
+  receptionist: { line: "say what callers hear from her today.", ask: "What do callers hear from you today?" },
   custom: { line: "tell you what it can take off your plate this week.", ask: "Tell me what you can take off my plate this week." },
 };
 

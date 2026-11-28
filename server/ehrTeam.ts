@@ -22,8 +22,9 @@ import type { EmployeeKind } from "../drizzle/schema";
  * it, as they do in this app; anyone else reads their own conversation.
  *
  * WHICH EMPLOYEES
- * The five a Group Partner practice gets (the owner's roster, 2026-11-11):
- * Harper, Avery, Malik, Camille and Quinn. No other employee in the
+ * The six a Group Partner practice gets (the owner's roster, 2026-11-11, and
+ * Tanya the receptionist since 2026-11-28): Harper, Tanya, Avery, Malik,
+ * Camille and Quinn. No other employee in the
  * workspace can be listed, read or messaged through this door.
  *
  * WHERE THE EMPLOYEES ARE OFF
@@ -36,9 +37,10 @@ import type { EmployeeKind } from "../drizzle/schema";
  * there. The work goes on here whether or not anyone is still asking.
  */
 
-/** The Group Partner five, in the order the practice sees them. */
+/** The Group Partner team, in the order the practice sees them (six since Tanya, the receptionist, joined 2026-11-28). */
 export const PARTNER_TEAM: { kind: EmployeeKind; area: string; does: string }[] = [
   { kind: "billing", area: "Billing and collections", does: "Claims, rejections, balances and cards on file. Keeps money coming in and tells you what is stuck." },
+  { kind: "receptionist", area: "Phone", does: "Answers the practice line as an automated assistant, checks who is calling in LeadDash EHR, and books from your booking page." },
   { kind: "inbox", area: "Front office", does: "Fills open slots from the waitlist, chases unconfirmed sessions and finds clients who have gone quiet." },
   { kind: "leads", area: "Intake", does: "Answers new client inquiries within minutes, books the first session and gets the paperwork out." },
   { kind: "compliance", area: "Compliance", does: "Licenses, unsigned notes, consents and supervision. Keeps the practice audit-ready without a binder." },

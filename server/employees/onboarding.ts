@@ -81,6 +81,7 @@ export const TEMPLATES: Record<EmployeeKind, Template[]> = {
     REPORT("what is due in the next 30 days, unsigned notes by clinician, and SOPs past their review date."),
     { label: "Monday compliance check", title: "Monday compliance check", instructions: "Tell me what is due in the next 30 days and which clinicians have notes or plans overdue.", repeat: "weekly", time: "08:00", weekday: 1 },
   ],
+  receptionist: [REPORT("what callers are hearing today and anything you were asked to tell them that is not on the phone yet.")],
   coo: [REPORT("this week's scorecard, meetings coming up, and open action items.")],
   projects: [REPORT("launches behind, tasks due this week, and KPIs off pace.")],
   custom: [REPORT("what you did and what is waiting on me.")],
