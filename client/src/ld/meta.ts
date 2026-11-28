@@ -38,7 +38,7 @@ export const DEPARTMENT_ORDER: Record<string, string[]> = {
 export const EHR_KINDS: Kind[] = ["leads", "billing", "compliance"];
 export const EHR_GROUP = "Works with LeadDash EHR";
 /** In a healthcare practice, the employees that work with client information. */
-export const CLIENT_INFO_KINDS: Kind[] = ["inbox", "leads", "billing", "compliance"];
+export const CLIENT_INFO_KINDS: Kind[] = ["inbox", "leads", "billing", "compliance", "receptionist"];
 export function worksWithClientInfo(kind: string | null | undefined, orgType: string | null | undefined) {
   return orgType === "healthcare" && CLIENT_INFO_KINDS.includes((kind ?? "custom") as Kind);
 }

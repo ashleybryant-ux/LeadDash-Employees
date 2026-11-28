@@ -22,6 +22,10 @@ describe("Tanya, the receptionist", () => {
     expect(onTeam("receptionist", "nonprofit")).toBe(false);
     expect(CLIENT_INFO_KINDS).toContain("receptionist");
     expect(GUIDELINE_LABELS.receptionist.focus).toBe("What callers should hear");
+    // The screens keep their own copy of who works with client information: the two lists agree.
+    const meta = fs.readFileSync(path.join(__dirname, "..", "client", "src", "ld", "meta.ts"), "utf8");
+    const onScreen = (meta.match(/export const CLIENT_INFO_KINDS: Kind\[\] = \[([^\]]+)\]/) || [])[1].replace(/["\s]/g, "").split(",").sort();
+    expect(onScreen).toEqual(CLIENT_INFO_KINDS.slice().sort());
   });
 
   it("has a seat on Your LeadDash team, second, with a bio and a portrait", () => {
