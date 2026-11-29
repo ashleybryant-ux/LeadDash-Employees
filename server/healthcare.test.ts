@@ -231,6 +231,78 @@ describe("A healthcare practice workspace", () => {
     expect(r.reply!.content).not.toContain("I read payments");
   });
 
+  it("Harper looks one client up and works the answer out from the records, and an employee with no client information cannot", async () => {
+    const { orgId, owner } = await makeWorkspace("hc-ehr-lookup");
+    const me = caller(owner);
+    await me.organizations.update({ id: orgId, orgType: "healthcare" });
+    const asked: string[] = [];
+    vi.spyOn(ehr.tools, "fetchJson").mockImplementation(async (url: string) => {
+      asked.push(url);
+      if (url.endsWith("/api/employees/ping")) return { ok: true, practice: "Maple Crest Counseling", locationId: "loc_1" };
+      if (url.includes("/api/employees/lookup/client?q=Dana%20Whitfield")) return { ok: true, found: 1, clients: [{ id: "ld_1", name: "Dana Whitfield", initials: "D.W.", active: true }] };
+      if (url.includes("/api/employees/lookup/client?q=Dana")) return { ok: true, found: 2, clients: [{ id: "ld_1", name: "Dana Whitfield", initials: "D.W.", active: true }, { id: "ld_3", name: "Dana Raman", initials: "D.R.", active: true }] };
+      if (url.includes("/api/employees/lookup/client?q=")) return { ok: true, found: 0, clients: [] };
+      if (url.includes("/api/employees/lookup/money?id=ld_1")) return { ok: true, practice: "Maple Crest Counseling", client: { id: "ld_1", name: "Dana Whitfield" }, owesCents: 4_000, creditCents: 0, bySession: [{ dateOfService: "2026-09-18", daysOld: 72, balanceCents: 6_000, withInsuranceCents: 2_000, clientPartCents: 4_000 }], paymentPlan: { running: false }, cardOnFile: false, lastClientPayment: null };
+      if (url.includes("/api/employees/lookup/claims?id=ld_1")) return { ok: true, practice: "Maple Crest Counseling", client: { id: "ld_1", name: "Dana Whitfield" }, claims: [{ dateOfService: "2026-09-18", payer: "Northlake Health", status: "denied", billedCents: 15_000, paidCents: 0, submitted: "2026-09-20", daysSinceSubmitted: 70, reason: "CO-197: Authorization missing" }] };
+      return snapshot();
+    });
+    await me.ehr.connect({ organizationId: orgId, url: "https://api.health.leaddash.io", key: "ld-emp-0123456789abcdefghij" });
+    const harper = (await db.getEmployeeByKind(orgId, "billing"))!;
+    const blank = { reply: "", action: "none", plan: "", focus: "", topic: "", platforms: [], count: 0, title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", teammate: "", choices: [] };
+    const prompts: string[] = [];
+    const systems: string[] = [];
+    const routes: unknown[] = [];
+    const llm = await import("./_core/llm");
+    const spy = vi.spyOn(llm, "generateJson").mockImplementation(async (opts: any) => {
+      if (opts.schemaName !== "chat_decision") return {} as any;
+      prompts.push(opts.prompt);
+      systems.push(String(opts.system ?? ""));
+      routes.push(opts.clientInfo);
+      // One step asks for two kinds of record; the answer is worked out from both.
+      if (prompts.length === 1) return { ...blank, action: "ehr_lookup", to: "Dana Whitfield", target: "money, claims", reply: "Looking." } as any;
+      return { ...blank, reply: "Dana owes $40.00 from Sep 18, 2026. The claim was denied for a missing authorization 70 days ago and nobody resubmitted it." } as any;
+    });
+    const r = await me.chat.send({ organizationId: orgId, employeeId: harper.id, text: "Why has Dana Whitfield's balance sat for so long?" });
+    expect(asked.filter((u) => u.includes("/lookup/")).map((u) => u.split("/lookup/")[1])).toEqual(["client?q=Dana%20Whitfield", "money?id=ld_1", "claims?id=ld_1"]);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain("Client: Dana Whitfield. Looked up: money, claims.");
+    expect(prompts[1]).toContain('"clientPartCents":4000');
+    expect(prompts[1]).toContain("CO-197: Authorization missing");
+    expect(prompts[1]).toContain("never fill it in");
+    expect(prompts.join("\n") + systems.join("\n")).toContain("ehr_lookup: look one client up in LeadDash EHR");
+    expect(routes).toEqual([true, true]);
+    expect(r.reply!.content).toContain("nobody resubmitted it");
+    expect(r.reply!.content).not.toContain("I looked up");
+
+    // Two clients share the name: she is told to ask which, and looks nothing else up.
+    const two = await ehr.lookup(orgId, "Dana", ["money"]);
+    expect(two.text).toBe("More than one client matches Dana.");
+    expect(two.facts).toContain("Dana Whitfield; Dana Raman");
+    expect(asked.filter((u) => u.includes("/lookup/money")).length).toBe(1);
+    // Nobody by that name: no guess.
+    const none = await ehr.lookup(orgId, "Zed Nobody", ["money"]);
+    expect(none.text).toBe("I could not find a client named Zed Nobody at this practice.");
+    // A kind that does not exist is left out; with none left, money is read.
+    const odd = await ehr.lookup(orgId, "Dana Whitfield", ["notes", "diagnosis"]);
+    expect(odd.text).toBe("I looked up money for Dana Whitfield in LeadDash EHR.");
+    expect(asked.some((u) => /lookup\/(notes|diagnosis)/.test(u))).toBe(false);
+
+    // The HR Director works with no client information: the action is not offered and is refused if tried.
+    spy.mockRestore();
+    const hr = (await db.getEmployeeByKind(orgId, "hiring"))!;
+    const hrSystems: string[] = [];
+    const before = asked.length;
+    vi.spyOn(llm, "generateJson").mockImplementation(async (opts: any) => {
+      if (opts.schemaName !== "chat_decision") return {} as any;
+      hrSystems.push(`${String(opts.system ?? "")}\n${String(opts.prompt ?? "")}`);
+      if (hrSystems.length === 1) return { ...blank, action: "ehr_lookup", to: "Dana Whitfield", target: "money", reply: "Looking." } as any;
+      return { ...blank, reply: "I can't look a client up." } as any;
+    });
+    await me.chat.send({ organizationId: orgId, employeeId: hr.id, text: "What does Dana Whitfield owe?" });
+    expect(hrSystems[0]).not.toContain("ehr_lookup: look one client up");
+    expect(asked.slice(before).some((u) => u.includes("/lookup/"))).toBe(false);
+  });
+
   it("Harper reads the revenue forecast and what each service brings in before he answers how to close the gap", async () => {
     const { orgId, owner } = await makeWorkspace("hc-ehr-forecast");
     const me = caller(owner);

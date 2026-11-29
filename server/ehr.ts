@@ -522,6 +522,84 @@ export async function read(orgId: number, what: EhrRead, from: string, to: strin
   return { text: `I read ${what} for ${range} from LeadDash EHR.`, facts: named ? facts : `${facts.split("\n").filter((l) => !/^No (payments|claims) in this range\.$/.test(l) && !/^Balances and paperwork have not been read/.test(l)).join("\n")}${NO_NAMES}` };
 }
 
+/**
+ * LOOKING ONE CLIENT UP (2026-11-29, the owner's rule: an employee is not
+ * limited to answers somebody planned for; it has LeadDash EHR, so it looks
+ * things up and reasons from what it finds).
+ *
+ * The reads above cover the practice over a range of days. These cover one
+ * client: what they owe and why, their claims, their sessions, their
+ * paperwork, and where they are on the practice's pipelines. The employee
+ * chooses which, and chooses again after seeing what came back.
+ *
+ * Only for an employee who works with client information: the caller checks.
+ * LeadDash EHR returns nothing said in a session (no note content, no
+ * diagnosis, no form answers) and writes each lookup to its audit log.
+ */
+export const LOOKUPS = ["money", "claims", "sessions", "forms", "pipeline"] as const;
+export type EhrLookup = (typeof LOOKUPS)[number];
+const LOOKUP_HELP = `What LeadDash EHR holds for this client. Amounts in fields ending in Cents are cents (divide by 100). Dates are the practice's own days.
+money: owesCents is what the client owes now after creditCents (money paid and not yet applied). invoices are their invoices with what is still due on each. bySession splits each date of service into what is still with the insurance payer (withInsuranceCents) and the client's own part (clientPartCents), with daysOld. payments are the latest payments, from the client or a payer. paymentPlan.running and cardOnFile say whether a plan is running and whether a card is saved. lastClientPayment is the last day the client paid anything.
+claims: each claim by date of service with its payer, status, what was billed and paid, when it was submitted and paid, daysSinceSubmitted, and for a denied or rejected claim the reason.
+sessions: past (newest first) and coming, each with its status (showed, no show, cancelled, confirmed, booked), clinician and service.
+forms: paperwork sent, whether it is finished, and daysOut for one still open. The answers themselves are never included.
+pipeline: the cards this client has on the practice's pipelines, the stage, days in that stage, and the last things that happened.
+Reason from these the way the practice's own staff would: line the dates up, add the amounts, and say what explains what you see (a claim denied and never resubmitted, a client part nobody was sent a statement for, a plan that stopped, no session since). If what you found raises a question another lookup would answer, look that up before you answer. Give every figure as you read it and say which record it came from. When the records do not hold something, say what is missing; never fill it in.`;
+
+export async function lookup(orgId: number, who: string, wants: readonly string[]): Promise<{ text: string; facts: string }> {
+  const c = await connection(orgId);
+  if (!c) return { text: "LeadDash EHR isn't connected yet. Connect it on Integrations with the key from LeadDash EHR, and I can look that up.", facts: "" };
+  const s = settingsOf(c);
+  const key = keyOf(c);
+  const name = String(who ?? "").replace(/\s+/g, " ").trim();
+  if (name.length < 2) return { text: "Which client should I look up?", facts: "" };
+  const ask = async (path: string) => (await tools.fetchJson(`${s.url}/api/employees/lookup/${path}`, key, 60_000)) as Record<string, unknown>;
+  const failed = (err: unknown) => {
+    const why = (err instanceof Error ? err.message : String(err)).slice(0, 200);
+    return { text: /404/.test(why) && !/not found at this practice/.test(why) ? "LeadDash EHR can't look a client up yet. It needs its latest update deployed." : `I couldn't look that up in LeadDash EHR: ${why}`, facts: "" };
+  };
+  type Hit = { id: string; name: string; active: boolean };
+  let hits: Hit[];
+  try {
+    const found = await ask(`client?q=${encodeURIComponent(name)}`);
+    if (!found || found.ok === false) return { text: `LeadDash EHR said: ${String(found?.error ?? "no answer")}`, facts: "" };
+    hits = rows(found.clients).map((r) => ({ id: String(r.id ?? ""), name: String(r.name ?? ""), active: r.active !== false })).filter((h) => h.id && h.name);
+  } catch (err) {
+    return failed(err);
+  }
+  if (!hits.length) return { text: `I could not find a client named ${name} at this practice.`, facts: `No client of this practice matches "${name}". Do not guess who was meant: say so and ask for the name as it is on the chart.` };
+  const exact = hits.filter((h) => h.name.toLowerCase() === name.toLowerCase());
+  const pick = exact.length === 1 ? exact[0] : hits.length === 1 ? hits[0] : null;
+  rememberNames(orgId, hits.map((h) => h.name));
+  if (!pick) {
+    return { text: `More than one client matches ${name}.`, facts: `${hits.length} clients of this practice match "${name}": ${hits.map((h) => `${h.name}${h.active ? "" : " (not active)"}`).join("; ")}. Ask which one is meant, giving these names as the choices. Look nothing else up until the person says.` };
+  }
+  const asked = wants.map((w) => String(w).trim().toLowerCase()).filter((w): w is EhrLookup => (LOOKUPS as readonly string[]).includes(w));
+  const kinds: EhrLookup[] = asked.length ? Array.from(new Set(asked)) : ["money"];
+  const got: Record<string, unknown> = {};
+  const missed: string[] = [];
+  for (const k of kinds) {
+    try {
+      const raw = await ask(`${k}?id=${encodeURIComponent(pick.id)}`);
+      if (!raw || raw.ok === false) { missed.push(`${k}: ${String(raw?.error ?? "no answer")}`); continue; }
+      const { ok: _ok, practice: _practice, client: _client, ...data } = raw;
+      got[k] = data;
+    } catch (err) {
+      const f = failed(err);
+      if (!Object.keys(got).length && kinds.indexOf(k) === kinds.length - 1) return f;
+      missed.push(`${k}: ${f.text}`);
+    }
+  }
+  if (!Object.keys(got).length) return { text: `I couldn't look ${pick.name} up in LeadDash EHR. ${missed.join(" ")}`.trim(), facts: "" };
+  let body = JSON.stringify(got);
+  if (body.length > 24_000) body = `${body.slice(0, 24_000)} (cut here: the rest did not fit)`;
+  const list = Object.keys(got);
+  return {
+    text: `I looked up ${list.join(", ")} for ${pick.name} in LeadDash EHR.`,
+    facts: `${LOOKUP_HELP}\nClient: ${pick.name}${pick.active ? "" : " (not active)"}. Looked up: ${list.join(", ")}.${missed.length ? ` Could not be read: ${missed.join("; ")}.` : ""}\n${body}`,
+  };
+}
+
 const NO_NAMES = "\nYou read the practice's totals. No client is named to you and no single client's row is included; answer from the totals and never ask for a client's name.";
 /** The same read with every client row taken out: the counts and totals stay. */
 export function withoutClients(what: EhrRead, raw: Record<string, unknown>): Record<string, unknown> {

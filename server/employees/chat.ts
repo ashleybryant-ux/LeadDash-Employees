@@ -228,6 +228,7 @@ const ACTION_HELP: Record<string, string> = {
   remind_cancel: "remind_cancel: stop a reminder that hasn't gone out, or the rest of a repeating one (\"cancel it\", \"stop the Monday reminder\"). Put words from its subject or a person on it in `target` ('' for the newest).",
   remind_list: "remind_list: the person asks what reminders are waiting, scheduled or went out lately.",
   ehr_read: "ehr_read: read LeadDash EHR to answer a question with real numbers (how much came in today, today against last Thursday, this week against last week, what a payer paid, claims denied this month, sessions this week, no-shows by clinician). Put `payments` (money that came in: insurance and client payments, refunds), `claims` (by date of service, any status), `appointments` (the practice's sessions on the LeadDash EHR calendar; each comes back with the client's balance and any paperwork sent and not finished, so one read answers \"who tomorrow has a balance or forms out\"), `forecast` (the revenue goal, where the month is headed, the gap, open hours by clinician, what clients owe, sessions with no claim sent, and what each service has actually brought in per paid session and in the last two weeks; any day of the month you want in `date`, 1 in `count`), `referrals` (where new clients came from and what each source's clients paid) or `retention` (who came back, who stopped and at which session, by clinician; the first day of the period in `date`) in `target`, the first day as YYYY-MM-DD in `date`, and how many days in `count` (1 for one day; read last Thursday through today in one read to compare them). Read as many times as the question needs, one range each time, and say so in `plan`. You get every row back and answer from it yourself: add it up, compare it, name the clients. Never guess a number you have not read.",
+  ehr_lookup: "ehr_lookup: look one client up in LeadDash EHR and work out the answer from their records, for any question about a particular client that the practice-wide reads do not answer (\"why has Dana's balance sat for 60 days\", \"did her claim for the 18th get paid\", \"has he finished his paperwork\", \"when was she last in\", \"where is he on the pipeline\"). Put the client's name in `to`, as the person gave it or as it is in the bracketed line that came with the question. Put what to look up in `target`, one or several separated by commas: `money` (what they owe and why: invoices, each date of service split into the client's part and what is still with the payer, payments, payment plan, card on file), `claims` (each claim, its status, dates, and why one was denied or rejected), `sessions` (past and coming, kept or not), `forms` (paperwork sent and whether it is finished), `pipeline` (where they are on the practice's pipelines and what last happened). Ask for everything the question could turn on in one step. You are not limited to questions anyone planned for: read the records, line the dates up, add the amounts, and say what explains what you see and what you would do about it. When the first lookup raises a question another would answer, say so in `plan` and look that up next. Never state a figure you did not read.",
   check_status: "check_status: report what is open, what is waiting for the person, what is submitted, and what is due soon.",
   find_videos: "find_videos: search for current short-form video trends and plan videos. Put any focus in `focus`.",
   write_post: "write_post: write a social post. Put the subject in `topic` and the platforms (linkedin, instagram, facebook, x, threads) in `platforms`; default to linkedin and instagram.",
@@ -1980,6 +1981,18 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       if (r.facts) await hrs.charge(org, emp.id, "ehr", 1, what).catch(() => 0);
       return { text: r.text, cards: [], queries: [], facts: r.facts || undefined, quiet: Boolean(r.facts), answer: Boolean(r.facts) };
     }
+    case "ehr_lookup": {
+      /* One client's records, for an employee who works with client
+       * information. Anyone else is told no here as well as never being
+       * offered the action: their other tools run with no BAA. */
+      if (!(await worksWithEhr(emp))) return { text: "I work from the practice's totals, so I can't look one client up. A teammate who works with client information can.", cards: [], queries: [] };
+      const ehr = await import("../ehr");
+      const hrs = await import("../workHours");
+      await hrs.gate(org);
+      const r = await ehr.lookup(org, d.to || d.title || d.subject, d.target.split(/[,;]|\band\b/i));
+      if (r.facts) await hrs.charge(org, emp.id, "ehr", 1, "lookup").catch(() => 0);
+      return { text: r.text, cards: [], queries: [], facts: r.facts || undefined, quiet: Boolean(r.facts), answer: Boolean(r.facts) };
+    }
     case "remind_draft":
     case "remind_change":
     case "remind_send":
@@ -2219,6 +2232,7 @@ const NOT_WORK = new Set(["task_find", "task_due", "task_lists", "task_undo", "n
 export async function doTask(emp: AIEmployee, task: { title: string; details: string; doneWhen: string; project: string; due: string; feedback: string; from: string }) {
   const actions = (ACTIONS[emp.kind] ?? []).filter((a) => !NOT_WORK.has(a));
   if (!actions.includes("ehr_read") && (await inPractice(emp))) actions.push("ehr_read");
+  if (!actions.includes("ehr_lookup") && (await worksWithEhr(emp))) actions.push("ehr_lookup");
   if (!actions.length) return { action: "none", text: "", cards: [] as ChatCard[], refs: [] as Ref[] };
   const request = `Task: ${task.title}${task.details ? `\nDetails: ${task.details}` : ""}${task.doneWhen ? `\nDone when: ${task.doneWhen}` : ""}\nProject: ${task.project}\nDue: ${task.due}${task.feedback ? `\nSent back because: ${task.feedback}. Fix exactly that.` : ""}`;
   const { system } = await tasks.systemPromptAbout(
@@ -2457,6 +2471,8 @@ export async function sendChatMessage(opts: {
     const actions = (ACTIONS[emp.kind] ?? ["none"]).filter((a) => a !== "none" && !(opts.forwarded && a === "hand_off"));
     // In a practice, every employee that works with client information can read LeadDash EHR.
     if (!actions.includes("ehr_read") && (await inPractice(emp))) actions.push("ehr_read");
+    // The ones who work with client information can also look one client up and reason from the records.
+    if (!actions.includes("ehr_lookup") && (await worksWithEhr(emp))) actions.push("ehr_lookup");
     // The files this message can use: the ones sent with it, else the latest ones sent in this chat.
     const recentIds = new Set(history.slice(-12).map((m) => m.id));
     const files = sent.length ? sent : db.recentChatFiles(opts.organizationId, emp.id, 6).filter((f) => f.messageId != null && recentIds.has(f.messageId)).slice(0, 4);
