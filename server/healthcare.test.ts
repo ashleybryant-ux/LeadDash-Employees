@@ -303,6 +303,110 @@ describe("A healthcare practice workspace", () => {
     expect(asked.slice(before).some((u) => u.includes("/lookup/"))).toBe(false);
   });
 
+  it("Harper drafts an invoice or a statement when told, and sends or notes only when a person says to", async () => {
+    const { orgId, owner } = await makeWorkspace("hc-ehr-acts");
+    const me = caller(owner);
+    await me.organizations.update({ id: orgId, orgType: "healthcare" });
+    vi.spyOn(ehr.tools, "fetchJson").mockImplementation(async (url: string) => {
+      if (url.endsWith("/api/employees/ping")) return { ok: true, practice: "Maple Crest Counseling", locationId: "loc_1" };
+      if (url.includes("/api/employees/lookup/client?q=")) return { ok: true, found: 1, clients: [{ id: "ld_1", name: "Dana Whitfield", initials: "D.W.", active: true }] };
+      return snapshot();
+    });
+    const posts: { url: string; body: any }[] = [];
+    vi.spyOn(ehr.tools, "postJson").mockImplementation(async (url: string, _key: string, body: unknown) => {
+      posts.push({ url: url.split("/api/employees/")[1], body });
+      if (url.endsWith("/act/draft-invoice")) return { ok: true, client: { id: "ld_1", name: "Dana Whitfield", url: "https://ehr.example/patients/ld_1?tab=billing" }, invoice: { status: "draft", number: null, totalCents: 15_000, dueCents: 6_000, lines: [{ date: "2026-09-18", what: "Individual therapy", amountCents: 7_500 }] }, sessions: 2, addedLines: 0 };
+      if (url.endsWith("/act/draft-statement")) return { ok: true, statement: { from: "2026-10-01", to: "2026-10-31", dueCents: 5_500 } };
+      if (url.endsWith("/act/send")) return { ok: true, sent: { kind: (body as any).kind, to: "d***@example.com", number: (body as any).kind === "invoice" ? "INV-42" : null } };
+      if (url.endsWith("/act/note")) return { ok: true, note: { at: "2026-11-29T18:00:00Z" } };
+      return { ok: false, error: "no such action" };
+    });
+    await me.ehr.connect({ organizationId: orgId, url: "https://api.health.leaddash.io", key: "ld-emp-0123456789abcdefghij" });
+    const harper = (await db.getEmployeeByKind(orgId, "billing"))!;
+    const blank = { reply: "", action: "none", plan: "", focus: "", topic: "", platforms: [], count: 0, title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", teammate: "", choices: [] };
+    const llm = await import("./_core/llm");
+    let next: any = {};
+    const systems: string[] = [];
+    const spy = vi.spyOn(llm, "generateJson").mockImplementation(async (opts: any) => {
+      if (opts.schemaName !== "chat_decision") return {} as any;
+      systems.push(`${String(opts.system ?? "")}\n${String(opts.prompt ?? "")}`);
+      return { ...blank, ...next } as any;
+    });
+    const say = async (text: string, decision: Record<string, unknown>) => {
+      next = decision;
+      return (await me.chat.send({ organizationId: orgId, employeeId: harper.id, text })).reply!.content;
+    };
+
+    // Told to draft: she drafts, with no question first, and nothing is sent.
+    const drafted = await say("Draft an invoice for Dana Whitfield", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    expect(posts.map((p) => p.url)).toEqual(["act/draft-invoice"]);
+    expect(posts[0].body).toMatchObject({ id: "ld_1", sessions: true, items: [], by: { employee: harper.name, title: harper.roleTitle } });
+    expect(String(posts[0].body.by.askedBy).length).toBeGreaterThan(0);
+    expect(drafted).toContain("I drafted an invoice for Dana Whitfield: 2 sessions, $150.00 total, $60.00 due from the client.");
+    expect(drafted).toContain("Nothing was issued or sent.");
+    expect(systems[0]).toContain("ehr_draft: draft an invoice or a statement");
+    expect(systems[0]).toContain("ehr_send: send a client the invoice or statement you drafted");
+
+    // A fee that is not a session, on its own.
+    await say("Draft an invoice for Dana Whitfield for a $50 late cancellation fee only", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", notes: "Late cancellation fee = 50", focus: "lines only", reply: "Drafting." });
+    expect(posts[1].body).toMatchObject({ sessions: false, items: [{ description: "Late cancellation fee", amount: 50 }] });
+
+    // A statement for a named period.
+    const stmt = await say("Make her a statement for October", { action: "ehr_draft", to: "Dana Whitfield", target: "statement", date: "2026-10-01", count: 31, reply: "Drafting." });
+    expect(posts[2]).toMatchObject({ url: "act/draft-statement", body: { from: "2026-10-01", to: "2026-10-31" } });
+    expect(stmt).toContain("for Oct 1, 2026 to Oct 31, 2026, showing $55.00 due");
+
+    // She tries to send without being told: nothing goes, and she asks.
+    const asked = await say("What is on it?", { action: "ehr_send", to: "Dana Whitfield", target: "invoice", reply: "Sending." });
+    expect(posts).toHaveLength(3);
+    expect(asked).toContain("Should I send Dana Whitfield the invoice?");
+    // A plain yes approves exactly what she just asked.
+    const sent = await say("Yes", { action: "ehr_send", to: "Dana Whitfield", target: "invoice", reply: "Sending." });
+    expect(posts[3]).toMatchObject({ url: "act/send", body: { id: "ld_1", kind: "invoice" } });
+    expect(sent).toContain("I sent Dana Whitfield the invoice (INV-42) notice by email, to d***@example.com.");
+    // A yes with nothing asked approves nothing.
+    await say("Yes", { action: "ehr_send", to: "Dana Whitfield", target: "statement", reply: "Sending." });
+    expect(posts).toHaveLength(4);
+    // Told in her own words: it goes.
+    await say("Send the statement to Dana Whitfield", { action: "ehr_send", to: "Dana Whitfield", target: "statement", reply: "Sending." });
+    expect(posts[4]).toMatchObject({ url: "act/send", body: { kind: "statement" } });
+    // Told not to: it does not.
+    await say("Don't send the invoice yet", { action: "ehr_send", to: "Dana Whitfield", target: "invoice", reply: "Sending." });
+    expect(posts).toHaveLength(5);
+
+    // A note she proposes is shown first, and written once the person says to.
+    const proposed = await say("Why is her balance still open?", { action: "ehr_note", to: "Dana Whitfield", notes: "Claim for Sep 18, 2026 denied for a missing authorization. Not resubmitted.", reply: "Noting." });
+    expect(posts).toHaveLength(5);
+    expect(proposed).toContain("Claim for Sep 18, 2026 denied for a missing authorization. Not resubmitted.");
+    expect(proposed).toContain("Should I add it?");
+    const noted = await say("Add the note", { action: "ehr_note", to: "Dana Whitfield", notes: "Claim for Sep 18, 2026 denied for a missing authorization. Not resubmitted.", reply: "Noting." });
+    expect(posts[5]).toMatchObject({ url: "act/note", body: { id: "ld_1", text: "Claim for Sep 18, 2026 denied for a missing authorization. Not resubmitted." } });
+    expect(noted).toContain("I added the note to Dana Whitfield's chart.");
+
+    // The line LeadDash EHR puts in front of a question is not the person talking.
+    const chat = await import("./employees/chat");
+    expect(chat.saidToAct("[About Dana Whitfield (Send statement, 9 days in that stage)] what does she owe?")).toBe("");
+    expect(chat.saidToAct("[About Dana Whitfield (New, 2 days)] send it")).toBe("send");
+    expect(chat.saidToAct("Go ahead")).toBe("yes");
+    expect(chat.saidToAct("add a note to her chart that we called")).toBe("note");
+    expect(chat.saidToAct("not now")).toBe("");
+    expect(chat.invoiceLines("Late cancellation fee = 50\nRecords copy: $12.50\nnot a line")).toEqual([{ description: "Late cancellation fee", amount: 50 }, { description: "Records copy", amount: 12.5 }]);
+
+    // The HR Director has no client information: none of it is offered, and it is refused if tried.
+    spy.mockRestore();
+    const hr = (await db.getEmployeeByKind(orgId, "hiring"))!;
+    const hrSeen: string[] = [];
+    vi.spyOn(llm, "generateJson").mockImplementation(async (opts: any) => {
+      if (opts.schemaName !== "chat_decision") return {} as any;
+      hrSeen.push(`${String(opts.system ?? "")}\n${String(opts.prompt ?? "")}`);
+      return { ...blank, action: "ehr_note", to: "Dana Whitfield", notes: "x", reply: "Noting." } as any;
+    });
+    await me.chat.send({ organizationId: orgId, employeeId: hr.id, text: "Add a note to Dana Whitfield's chart" });
+    expect(hrSeen[0]).not.toContain("ehr_note: add an administrative note");
+    expect(hrSeen[0]).not.toContain("ehr_draft: draft an invoice");
+    expect(posts).toHaveLength(6);
+  });
+
   it("Harper reads the revenue forecast and what each service brings in before he answers how to close the gap", async () => {
     const { orgId, owner } = await makeWorkspace("hc-ehr-forecast");
     const me = caller(owner);

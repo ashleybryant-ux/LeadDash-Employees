@@ -546,34 +546,43 @@ forms: paperwork sent, whether it is finished, and daysOut for one still open. T
 pipeline: the cards this client has on the practice's pipelines, the stage, days in that stage, and the last things that happened.
 Reason from these the way the practice's own staff would: line the dates up, add the amounts, and say what explains what you see (a claim denied and never resubmitted, a client part nobody was sent a statement for, a plan that stopped, no session since). If what you found raises a question another lookup would answer, look that up before you answer. Give every figure as you read it and say which record it came from. When the records do not hold something, say what is missing; never fill it in.`;
 
-export async function lookup(orgId: number, who: string, wants: readonly string[]): Promise<{ text: string; facts: string }> {
+type ClientHit = { id: string; name: string; active: boolean };
+const lookupFailed = (err: unknown) => {
+  const why = (err instanceof Error ? err.message : String(err)).slice(0, 200);
+  return { text: /404/.test(why) && !/not found at this practice/.test(why) ? "LeadDash EHR can't do that yet. It needs its latest update deployed." : `I couldn't reach that in LeadDash EHR: ${why}`, facts: "" };
+};
+/** One client of the practice by name: the client, or what to say when nobody or several match. Never a guess. */
+async function findClient(orgId: number, who: string): Promise<{ pick: ClientHit; url: string; key: string } | { text: string; facts: string }> {
   const c = await connection(orgId);
-  if (!c) return { text: "LeadDash EHR isn't connected yet. Connect it on Integrations with the key from LeadDash EHR, and I can look that up.", facts: "" };
+  if (!c) return { text: "LeadDash EHR isn't connected yet. Connect it on Integrations with the key from LeadDash EHR, and I can do that.", facts: "" };
   const s = settingsOf(c);
   const key = keyOf(c);
   const name = String(who ?? "").replace(/\s+/g, " ").trim();
-  if (name.length < 2) return { text: "Which client should I look up?", facts: "" };
-  const ask = async (path: string) => (await tools.fetchJson(`${s.url}/api/employees/lookup/${path}`, key, 60_000)) as Record<string, unknown>;
-  const failed = (err: unknown) => {
-    const why = (err instanceof Error ? err.message : String(err)).slice(0, 200);
-    return { text: /404/.test(why) && !/not found at this practice/.test(why) ? "LeadDash EHR can't look a client up yet. It needs its latest update deployed." : `I couldn't look that up in LeadDash EHR: ${why}`, facts: "" };
-  };
-  type Hit = { id: string; name: string; active: boolean };
-  let hits: Hit[];
+  if (name.length < 2) return { text: "Which client is this for?", facts: "" };
+  let hits: ClientHit[];
   try {
-    const found = await ask(`client?q=${encodeURIComponent(name)}`);
+    const found = (await tools.fetchJson(`${s.url}/api/employees/lookup/client?q=${encodeURIComponent(name)}`, key, 60_000)) as Record<string, unknown>;
     if (!found || found.ok === false) return { text: `LeadDash EHR said: ${String(found?.error ?? "no answer")}`, facts: "" };
     hits = rows(found.clients).map((r) => ({ id: String(r.id ?? ""), name: String(r.name ?? ""), active: r.active !== false })).filter((h) => h.id && h.name);
   } catch (err) {
-    return failed(err);
+    return lookupFailed(err);
   }
   if (!hits.length) return { text: `I could not find a client named ${name} at this practice.`, facts: `No client of this practice matches "${name}". Do not guess who was meant: say so and ask for the name as it is on the chart.` };
   const exact = hits.filter((h) => h.name.toLowerCase() === name.toLowerCase());
   const pick = exact.length === 1 ? exact[0] : hits.length === 1 ? hits[0] : null;
   rememberNames(orgId, hits.map((h) => h.name));
   if (!pick) {
-    return { text: `More than one client matches ${name}.`, facts: `${hits.length} clients of this practice match "${name}": ${hits.map((h) => `${h.name}${h.active ? "" : " (not active)"}`).join("; ")}. Ask which one is meant, giving these names as the choices. Look nothing else up until the person says.` };
+    return { text: `More than one client matches ${name}.`, facts: `${hits.length} clients of this practice match "${name}": ${hits.map((h) => `${h.name}${h.active ? "" : " (not active)"}`).join("; ")}. Ask which one is meant, giving these names as the choices. Do nothing else until the person says.` };
   }
+  return { pick, url: String(s.url ?? ""), key };
+}
+
+export async function lookup(orgId: number, who: string, wants: readonly string[]): Promise<{ text: string; facts: string }> {
+  const got0 = await findClient(orgId, who);
+  if (!("pick" in got0)) return got0;
+  const { pick } = got0;
+  const ask = async (path: string) => (await tools.fetchJson(`${got0.url}/api/employees/lookup/${path}`, got0.key, 60_000)) as Record<string, unknown>;
+  const failed = lookupFailed;
   const asked = wants.map((w) => String(w).trim().toLowerCase()).filter((w): w is EhrLookup => (LOOKUPS as readonly string[]).includes(w));
   const kinds: EhrLookup[] = asked.length ? Array.from(new Set(asked)) : ["money"];
   const got: Record<string, unknown> = {};
@@ -598,6 +607,54 @@ export async function lookup(orgId: number, who: string, wants: readonly string[
     text: `I looked up ${list.join(", ")} for ${pick.name} in LeadDash EHR.`,
     facts: `${LOOKUP_HELP}\nClient: ${pick.name}${pick.active ? "" : " (not active)"}. Looked up: ${list.join(", ")}.${missed.length ? ` Could not be read: ${missed.join("; ")}.` : ""}\n${body}`,
   };
+}
+
+/**
+ * DOING ONE THING ON A CHART (2026-11-29). An employee the person told to
+ * draft an invoice or a statement, add a note, or send what it drafted.
+ * LeadDash EHR does it the way staff do from the chart and records who
+ * asked. Whether the person said to is checked by the caller, in the chat.
+ */
+export type EhrAct = "note" | "draft-invoice" | "draft-statement" | "send";
+export type ActBy = { employee: string; title: string; askedBy: string };
+const usd = (cents: unknown) => dollars(Number(cents) || 0);
+export async function act(orgId: number, what: EhrAct, who: string, body: Record<string, unknown>, by: ActBy): Promise<{ text: string; facts: string; done: boolean; url?: string }> {
+  const found = await findClient(orgId, who);
+  if (!("pick" in found)) return { ...found, done: false };
+  const { pick } = found;
+  let raw: Record<string, unknown>;
+  try {
+    raw = ((await tools.postJson(`${found.url}/api/employees/act/${what}`, found.key, { ...body, id: pick.id, by })) ?? {}) as Record<string, unknown>;
+  } catch (err) {
+    const why = (err instanceof Error ? err.message : String(err)).slice(0, 240);
+    const text = /answered 404/.test(why) ? "LeadDash EHR can't do that yet. It needs its latest update deployed." : why;
+    return { text, facts: `LeadDash EHR did not do it: ${text} Tell the person exactly that; do not say it was done.`, done: false };
+  }
+  if (!raw || raw.ok === false) {
+    const text = String(raw?.error ?? "LeadDash EHR did not answer.");
+    return { text, facts: `LeadDash EHR did not do it: ${text} Tell the person exactly that; do not say it was done.`, done: false };
+  }
+  const url = String((raw.client as Row | undefined)?.url ?? "");
+  if (what === "note") {
+    return { text: `I added the note to ${pick.name}'s chart.`, facts: `The administrative note is on ${pick.name}'s chart now, signed as written by you and asked for by ${by.askedBy || "the person"}.`, done: true, url };
+  }
+  if (what === "draft-invoice") {
+    const inv = (raw.invoice ?? {}) as Row;
+    const lines = rows(inv.lines).map((l) => `${l.date ? `${longDate(String(l.date))}: ` : ""}${String(l.what ?? "Session")}, ${usd(l.amountCents)}`);
+    const sessions = Number(raw.sessions) || 0;
+    const added = Number(raw.addedLines) || 0;
+    const text = `I drafted an invoice for ${pick.name}: ${[sessions ? `${sessions} ${sessions === 1 ? "session" : "sessions"}` : "", added ? `${added} added ${added === 1 ? "line" : "lines"}` : ""].filter(Boolean).join(" and ")}, ${usd(inv.totalCents)} total, ${usd(inv.dueCents)} due from the client. It is a draft on the Billing tab of the chart. Nothing was issued or sent.`;
+    return { text, facts: `${text}\nLines: ${lines.join("; ") || "none listed"}.\nSay what is on it and that it is a draft. Do not send it unless the person says to.`, done: true, url };
+  }
+  if (what === "draft-statement") {
+    const st = (raw.statement ?? {}) as Row;
+    const text = `I drafted a statement for ${pick.name} for ${longDate(String(st.from ?? ""))} to ${longDate(String(st.to ?? ""))}, showing ${usd(st.dueCents)} due. It is on the Billing tab of the chart. Nothing was sent.`;
+    return { text, facts: `${text}\nDo not send it unless the person says to.`, done: true, url };
+  }
+  const sent = (raw.sent ?? {}) as Row;
+  const kind = sent.kind === "statement" ? "statement" : "invoice";
+  const text = `I sent ${pick.name} the ${kind}${sent.number ? ` (${String(sent.number)})` : ""} notice by email, to ${String(sent.to ?? "the address on file")}.${kind === "invoice" ? " The invoice is issued now." : ""}`;
+  return { text, facts: text, done: true, url };
 }
 
 const NO_NAMES = "\nYou read the practice's totals. No client is named to you and no single client's row is included; answer from the totals and never ask for a client's name.";
