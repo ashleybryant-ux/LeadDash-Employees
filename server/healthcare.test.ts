@@ -363,7 +363,7 @@ describe("A healthcare practice workspace", () => {
     // A plain yes approves exactly what she just asked.
     const sent = await say("Yes", { action: "ehr_send", to: "Dana Whitfield", target: "invoice", reply: "Sending." });
     expect(posts[3]).toMatchObject({ url: "act/send", body: { id: "ld_1", kind: "invoice" } });
-    expect(sent).toContain("I sent Dana Whitfield the invoice (INV-42) notice by email, to d***@example.com.");
+    expect(sent).toContain("I sent the invoice (INV-42) notice for Dana Whitfield by email, to d***@example.com.");
     // A yes with nothing asked approves nothing.
     await say("Yes", { action: "ehr_send", to: "Dana Whitfield", target: "statement", reply: "Sending." });
     expect(posts).toHaveLength(4);
@@ -381,7 +381,7 @@ describe("A healthcare practice workspace", () => {
     expect(proposed).toContain("Should I add it?");
     const noted = await say("Add the note", { action: "ehr_note", to: "Dana Whitfield", notes: "Claim for Sep 18, 2026 denied for a missing authorization. Not resubmitted.", reply: "Noting." });
     expect(posts[5]).toMatchObject({ url: "act/note", body: { id: "ld_1", text: "Claim for Sep 18, 2026 denied for a missing authorization. Not resubmitted." } });
-    expect(noted).toContain("I added the note to Dana Whitfield's chart.");
+    expect(noted).toContain("I added the note to the chart for Dana Whitfield.");
 
     // The line LeadDash EHR puts in front of a question is not the person talking.
     const chat = await import("./employees/chat");
@@ -405,6 +405,92 @@ describe("A healthcare practice workspace", () => {
     expect(hrSeen[0]).not.toContain("ehr_note: add an administrative note");
     expect(hrSeen[0]).not.toContain("ehr_draft: draft an invoice");
     expect(posts).toHaveLength(6);
+  });
+
+  it("when a client also has a couples or family chart, Harper asks which: individual, the shared chart, or both", async () => {
+    const { orgId, owner } = await makeWorkspace("hc-ehr-shared");
+    const me = caller(owner);
+    await me.organizations.update({ id: orgId, orgType: "healthcare" });
+    const FAM = "cpl_aaaaaaaaaaaaaaaa";
+    const asked: string[] = [];
+    vi.spyOn(ehr.tools, "fetchJson").mockImplementation(async (url: string) => {
+      asked.push(url.split("/api/employees/")[1] ?? url);
+      if (url.endsWith("/api/employees/ping")) return { ok: true, practice: "Maple Crest Counseling", locationId: "loc_1" };
+      if (url.includes("/lookup/client?q=The%20Whitfield%20family")) return { ok: true, found: 1, clients: [{ id: FAM, name: "The Whitfield family", active: true, kind: "family", shared: [] }] };
+      if (url.includes("/lookup/client?q=Priya")) return { ok: true, found: 1, clients: [{ id: "ld_3", name: "Priya Raman", active: true, kind: "client", shared: [] }] };
+      if (url.includes("/lookup/client?q=")) return { ok: true, found: 1, clients: [{ id: "ld_1", name: "Dana Whitfield", active: true, kind: "client", shared: [{ id: FAM, name: "The Whitfield family", kind: "family" }] }] };
+      if (url.includes("/lookup/money?id=ld_1")) return { ok: true, client: { id: "ld_1" }, owesCents: 4_000 };
+      if (url.includes(`/lookup/money?id=${FAM}`)) return { ok: true, client: { id: FAM }, owesCents: 9_000 };
+      return snapshot();
+    });
+    const posts: { url: string; body: any }[] = [];
+    vi.spyOn(ehr.tools, "postJson").mockImplementation(async (url: string, _key: string, body: unknown) => {
+      posts.push({ url: url.split("/api/employees/")[1], body });
+      if (url.endsWith("/act/draft-invoice")) return { ok: true, invoice: { status: "draft", totalCents: 15_000, dueCents: 6_000, lines: [] }, sessions: 1, addedLines: 0 };
+      if (url.endsWith("/act/send")) return { ok: true, sent: { kind: "invoice", to: "d***@example.com, m***@example.com", number: "INV-50" } };
+      return { ok: false, error: "no such action" };
+    });
+    await me.ehr.connect({ organizationId: orgId, url: "https://api.health.leaddash.io", key: "ld-emp-0123456789abcdefghij" });
+    const harper = (await db.getEmployeeByKind(orgId, "billing"))!;
+    const blank = { reply: "", action: "none", plan: "", focus: "", topic: "", platforms: [], count: 0, title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", teammate: "", choices: [] };
+    const llm = await import("./_core/llm");
+    let next: any[] = [];
+    vi.spyOn(llm, "generateJson").mockImplementation(async (opts: any) => {
+      if (opts.schemaName !== "chat_decision") return {} as any;
+      return { ...blank, ...(next.length > 1 ? next.shift() : next[0] ?? {}) } as any;
+    });
+    const say = async (text: string, ...decisions: Record<string, unknown>[]) => {
+      next = decisions;
+      return (await me.chat.send({ organizationId: orgId, employeeId: harper.id, text })).reply!.content;
+    };
+
+    // No word on which chart: she asks, and nothing is drafted.
+    const q = await say("Draft an invoice for Dana Whitfield", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    expect(q).toContain("Dana Whitfield also has a family chart (The Whitfield family). Do you want the individual chart, the family chart, or both?");
+    expect(posts).toHaveLength(0);
+    // "Family": the family's chart only, even when the field was left empty.
+    const fam = await say("Family", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    expect(posts.map((p) => p.body.id)).toEqual([FAM]);
+    expect(fam).toContain("I drafted an invoice for The Whitfield family (family chart)");
+    // "Both": one draft on each chart, named apart.
+    await say("Draft an invoice for Dana Whitfield", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    const both = await say("Both", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", topic: "both", reply: "Drafting." });
+    expect(posts.slice(1).map((p) => p.body.id)).toEqual(["ld_1", FAM]);
+    expect(both).toContain("I drafted an invoice for Dana Whitfield:");
+    expect(both).toContain("I drafted an invoice for The Whitfield family (family chart):");
+    // "Individual": hers alone.
+    await say("Draft an invoice for Dana Whitfield, individual", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", topic: "individual", reply: "Drafting." });
+    expect(posts.slice(3).map((p) => p.body.id)).toEqual(["ld_1"]);
+    // Asked for by the family's own name: no question.
+    await say("Draft an invoice for the Whitfield family", { action: "ehr_draft", to: "The Whitfield family", target: "invoice", reply: "Drafting." });
+    expect(posts.slice(4).map((p) => p.body.id)).toEqual([FAM]);
+    // A client with no shared chart is never asked.
+    await say("Draft an invoice for Priya Raman", { action: "ehr_draft", to: "Priya Raman", target: "invoice", reply: "Drafting." });
+    expect(posts.slice(5).map((p) => p.body.id)).toEqual(["ld_3"]);
+
+    // Told to send, then asked which chart: answering the question is not a new request, so it goes without a second "are you sure".
+    const sq = await say("Send the invoice to Dana Whitfield", { action: "ehr_send", to: "Dana Whitfield", target: "invoice", reply: "Sending." });
+    expect(sq).toContain("Do you want the individual chart, the family chart, or both?");
+    expect(posts).toHaveLength(6);
+    const sent = await say("Family", { action: "ehr_send", to: "Dana Whitfield", target: "invoice", reply: "Sending." });
+    expect(posts[6]).toMatchObject({ url: "act/send", body: { id: FAM, kind: "invoice" } });
+    expect(sent).toContain("I sent the invoice (INV-50) notice for The Whitfield family (family chart) by email, to d***@example.com, m***@example.com.");
+    // But answering "which chart?" never turns a question into a send.
+    await say("What does Dana Whitfield owe?", { action: "ehr_lookup", to: "Dana Whitfield", target: "money", reply: "Looking." });
+    await say("Family", { action: "ehr_send", to: "Dana Whitfield", target: "invoice", reply: "Sending." });
+    expect(posts).toHaveLength(7);
+
+    // A lookup asks the same question, then reads both charts and keeps them apart.
+    const lq = await say("What does Dana Whitfield owe?", { action: "ehr_lookup", to: "Dana Whitfield", target: "money", reply: "Looking." });
+    expect(lq).toContain("Do you want the individual chart, the family chart, or both?");
+    const n = asked.filter((u) => u.startsWith("lookup/money")).length;
+    await say("Both", { action: "ehr_lookup", to: "Dana Whitfield", target: "money", reply: "Looking." }, { reply: "Dana owes $40.00 on her own chart and the family chart owes $90.00." });
+    expect(asked.filter((u) => u.startsWith("lookup/money")).slice(n)).toEqual(["lookup/money?id=ld_1", `lookup/money?id=${FAM}`]);
+
+    expect(ehr.whichChart("the couple one")).toBe("shared");
+    expect(ehr.whichChart("Both please")).toBe("both");
+    expect(ehr.whichChart("just her own")).toBe("individual");
+    expect(ehr.whichChart("yes")).toBe("");
   });
 
   it("Harper reads the revenue forecast and what each service brings in before he answers how to close the gap", async () => {

@@ -228,7 +228,7 @@ const ACTION_HELP: Record<string, string> = {
   remind_cancel: "remind_cancel: stop a reminder that hasn't gone out, or the rest of a repeating one (\"cancel it\", \"stop the Monday reminder\"). Put words from its subject or a person on it in `target` ('' for the newest).",
   remind_list: "remind_list: the person asks what reminders are waiting, scheduled or went out lately.",
   ehr_read: "ehr_read: read LeadDash EHR to answer a question with real numbers (how much came in today, today against last Thursday, this week against last week, what a payer paid, claims denied this month, sessions this week, no-shows by clinician). Put `payments` (money that came in: insurance and client payments, refunds), `claims` (by date of service, any status), `appointments` (the practice's sessions on the LeadDash EHR calendar; each comes back with the client's balance and any paperwork sent and not finished, so one read answers \"who tomorrow has a balance or forms out\"), `forecast` (the revenue goal, where the month is headed, the gap, open hours by clinician, what clients owe, sessions with no claim sent, and what each service has actually brought in per paid session and in the last two weeks; any day of the month you want in `date`, 1 in `count`), `referrals` (where new clients came from and what each source's clients paid) or `retention` (who came back, who stopped and at which session, by clinician; the first day of the period in `date`) in `target`, the first day as YYYY-MM-DD in `date`, and how many days in `count` (1 for one day; read last Thursday through today in one read to compare them). Read as many times as the question needs, one range each time, and say so in `plan`. You get every row back and answer from it yourself: add it up, compare it, name the clients. Never guess a number you have not read.",
-  ehr_lookup: "ehr_lookup: look one client up in LeadDash EHR and work out the answer from their records, for any question about a particular client that the practice-wide reads do not answer (\"why has Dana's balance sat for 60 days\", \"did her claim for the 18th get paid\", \"has he finished his paperwork\", \"when was she last in\", \"where is he on the pipeline\"). Put the client's name in `to`, as the person gave it or as it is in the bracketed line that came with the question. Put what to look up in `target`, one or several separated by commas: `money` (what they owe and why: invoices, each date of service split into the client's part and what is still with the payer, payments, payment plan, card on file), `claims` (each claim, its status, dates, and why one was denied or rejected), `sessions` (past and coming, kept or not), `forms` (paperwork sent and whether it is finished), `pipeline` (where they are on the practice's pipelines and what last happened). Ask for everything the question could turn on in one step. You are not limited to questions anyone planned for: read the records, line the dates up, add the amounts, and say what explains what you see and what you would do about it. When the first lookup raises a question another would answer, say so in `plan` and look that up next. Never state a figure you did not read.",
+  ehr_lookup: "ehr_lookup: look one client up in LeadDash EHR and work out the answer from their records, for any question about a particular client that the practice-wide reads do not answer (\"why has Dana's balance sat for 60 days\", \"did her claim for the 18th get paid\", \"has he finished his paperwork\", \"when was she last in\", \"where is he on the pipeline\"). Put the client's name in `to`, as the person gave it or as it is in the bracketed line that came with the question. Put what to look up in `target`, one or several separated by commas: `money` (what they owe and why: invoices, each date of service split into the client's part and what is still with the payer, payments, payment plan, card on file), `claims` (each claim, its status, dates, and why one was denied or rejected), `sessions` (past and coming, kept or not), `forms` (paperwork sent and whether it is finished), `pipeline` (where they are on the practice's pipelines and what last happened). Ask for everything the question could turn on in one step. A client may also have a couples or family chart with its own sessions and balance: you will be told, and you ask the person which they mean before anything else; when they answer, choose the same action again with `individual`, `shared` (the couple's or family's chart) or `both` in `topic`. The same goes for ehr_draft, ehr_note and ehr_send. You are not limited to questions anyone planned for: read the records, line the dates up, add the amounts, and say what explains what you see and what you would do about it. When the first lookup raises a question another would answer, say so in `plan` and look that up next. Never state a figure you did not read.",
   ehr_draft: "ehr_draft: draft an invoice or a statement for one client in LeadDash EHR, when the person tells you to (\"draft an invoice for Dana\", \"make her a statement for October\") or when your own reading of the records says one is needed and the person agrees. Put the client's name in `to` and `invoice` or `statement` in `target`. An invoice takes every session of theirs not yet invoiced; for a line that is not a session (a late cancellation fee, a records fee), put one per line in `notes` as `what it is = amount` (`Late cancellation fee = 50`), and put `lines only` in `focus` when the invoice should hold those lines and no sessions. A statement covers the 90 days up to today unless the person names a period: the first day in `date` (YYYY-MM-DD) and the number of days in `count`. A draft is only a draft: it sits on the chart's Billing tab, nothing is issued and nothing is sent, so you do not need to ask before drafting.",
   ehr_note: "ehr_note: add an administrative note to one client's chart in LeadDash EHR (office and billing matters: what you found, who was called, what was agreed; never anything clinical). Put the client's name in `to` and the note itself in `notes`, written as it should read on the chart, with the dates and amounts you read. Use it when the person tells you to note something, or offer it after you work something out; it is written only once the person says to.",
   ehr_send: "ehr_send: send a client the invoice or statement you drafted for them, by the practice's own email notice. Put the client's name in `to` and `invoice` or `statement` in `target`. Only when the person tells you to send it. A draft invoice is issued as it is sent, which cannot be undone, so never choose this on your own.",
@@ -1996,10 +1996,16 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       if (d.action !== "ehr_note" && emp.kind !== "billing") return { text: "Invoices and statements are the Billing Specialist's to draft and send.", cards: [], queries: [] };
       const client = (d.to || d.title || d.subject).trim();
       const kind = /statement/i.test(d.target) ? "statement" : "invoice";
-      const told = ctx.canAsk ? saidToAct(ctx.said ?? "") : "";
       /* A bare "yes" approves only what this employee asked in its last message, never something else. */
-      const lastAsked = [...(ctx.history ?? [])].reverse().find((m) => m.role === "employee")?.content ?? "";
+      const past = ctx.history ?? [];
+      const lastAt = past.map((m) => m.role).lastIndexOf("employee");
+      const lastAsked = lastAt === -1 ? "" : past[lastAt].content ?? "";
+      /* Answering "which chart?" is not a new request: what the person said to do just before that question still stands. */
+      const answeredWhich = /Do you want the individual chart, the .* chart, or both\?/.test(lastAsked);
+      const before = answeredWhich ? [...past.slice(0, lastAt)].reverse().find((m) => m.role === "user")?.content ?? "" : "";
+      const told = !ctx.canAsk ? "" : saidToAct(ctx.said ?? "") || (answeredWhich ? saidToAct(before) : "");
       const yesTo = (asked: RegExp) => told === "yes" && asked.test(lastAsked);
+      const which = (await import("../ehr")).whichChart(d.topic) || (answeredWhich ? (await import("../ehr")).whichChart(ctx.said ?? "") : "");
       if (d.action === "ehr_note" && told !== "note" && !yesTo(/Should I add it\?/)) {
         const draft = d.notes.trim();
         if (!draft) return { text: "What should the note say?", cards: [], queries: [] };
@@ -2013,16 +2019,17 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       await hrs.gate(org);
       const by = { employee: emp.name, title: emp.roleTitle, askedBy: ctx.who ?? "" };
       let r: Awaited<ReturnType<typeof ehr.act>>;
-      if (d.action === "ehr_note") r = await ehr.act(org, "note", client, { text: d.notes }, by);
-      else if (d.action === "ehr_send") r = await ehr.act(org, "send", client, { kind }, by);
+      if (d.action === "ehr_note") r = await ehr.act(org, "note", client, { text: d.notes }, by, which);
+      else if (d.action === "ehr_send") r = await ehr.act(org, "send", client, { kind }, by, which);
       else if (kind === "statement") {
         const from = /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : "";
         const days = Math.max(1, Math.min(730, d.count || 0));
         const toDay = from && d.count ? new Date(new Date(`${from}T12:00:00Z`).getTime() + (days - 1) * 86_400_000).toISOString().slice(0, 10) : "";
-        r = await ehr.act(org, "draft-statement", client, { ...(from ? { from } : {}), ...(toDay ? { to: toDay } : {}) }, by);
+        r = await ehr.act(org, "draft-statement", client, { ...(from ? { from } : {}), ...(toDay ? { to: toDay } : {}) }, by, which);
       } else {
-        r = await ehr.act(org, "draft-invoice", client, { items: invoiceLines(d.notes), sessions: !/lines only/i.test(d.focus) }, by);
+        r = await ehr.act(org, "draft-invoice", client, { items: invoiceLines(d.notes), sessions: !/lines only/i.test(d.focus) }, by, which);
       }
+      if (r.choices?.length) return { text: r.text, cards: [], queries: [], choices: r.choices };
       if (r.done) await hrs.charge(org, emp.id, "ehr", 1, d.action).catch(() => 0);
       const offer = r.done && d.action === "ehr_draft" ? [`Send the ${kind}`, "Leave it as a draft"] : undefined;
       return { text: r.text, cards: [], queries: [], facts: r.facts || undefined, choices: offer };
@@ -2035,7 +2042,12 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       const ehr = await import("../ehr");
       const hrs = await import("../workHours");
       await hrs.gate(org);
-      const r = await ehr.lookup(org, d.to || d.title || d.subject, d.target.split(/[,;]|\band\b/i));
+      /* The person's own answer to "which chart?" counts even if the field was left empty. */
+      const lastSaid = [...(ctx.history ?? [])].reverse().find((m) => m.role === "employee")?.content ?? "";
+      const pickedChart = ehr.whichChart(d.topic) || (/Do you want the individual chart, the .* chart, or both\?/.test(lastSaid) ? ehr.whichChart(ctx.said ?? "") : "");
+      const r = await ehr.lookup(org, d.to || d.title || d.subject, d.target.split(/[,;]|\band\b/i), pickedChart);
+      /* A question for the person (which of two charts, which of two people) is put to them as it is, with its choices. */
+      if (r.choices?.length) return { text: r.text, cards: [], queries: [], choices: r.choices };
       if (r.facts) await hrs.charge(org, emp.id, "ehr", 1, "lookup").catch(() => 0);
       return { text: r.text, cards: [], queries: [], facts: r.facts || undefined, quiet: Boolean(r.facts), answer: Boolean(r.facts) };
     }

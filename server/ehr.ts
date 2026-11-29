@@ -546,13 +546,30 @@ forms: paperwork sent, whether it is finished, and daysOut for one still open. T
 pipeline: the cards this client has on the practice's pipelines, the stage, days in that stage, and the last things that happened.
 Reason from these the way the practice's own staff would: line the dates up, add the amounts, and say what explains what you see (a claim denied and never resubmitted, a client part nobody was sent a statement for, a plan that stopped, no session since). If what you found raises a question another lookup would answer, look that up before you answer. Give every figure as you read it and say which record it came from. When the records do not hold something, say what is missing; never fill it in.`;
 
-type ClientHit = { id: string; name: string; active: boolean };
+type SharedChart = { id: string; name: string; kind: "couple" | "family" };
+type ClientHit = { id: string; name: string; active: boolean; kind: "client" | "couple" | "family"; shared: SharedChart[] };
+/** Which of a person's charts is meant: their own, the couple's or family's, or both. "" is not said yet. */
+export type WhichChart = "" | "individual" | "shared" | "both";
+export function whichChart(raw: string | null | undefined): WhichChart {
+  const t = String(raw ?? "").toLowerCase();
+  if (/\bboth\b/.test(t)) return "both";
+  if (/\b(shared|couple|couples|family|joint)\b/.test(t)) return "shared";
+  if (/\b(individual|own|personal|just (him|her|them))\b/.test(t)) return "individual";
+  return "";
+}
 const lookupFailed = (err: unknown) => {
   const why = (err instanceof Error ? err.message : String(err)).slice(0, 200);
   return { text: /404/.test(why) && !/not found at this practice/.test(why) ? "LeadDash EHR can't do that yet. It needs its latest update deployed." : `I couldn't reach that in LeadDash EHR: ${why}`, facts: "" };
 };
-/** One client of the practice by name: the client, or what to say when nobody or several match. Never a guess. */
-async function findClient(orgId: number, who: string): Promise<{ pick: ClientHit; url: string; key: string } | { text: string; facts: string }> {
+type Asked = { text: string; facts: string; choices?: string[] };
+/**
+ * The chart or charts a request is about, by name. Never a guess: nobody
+ * found, several people found, or a person who also has a couples or family
+ * chart with no word yet on which is meant, each come back as what to say.
+ * The owner's rule (2026-11-29): when there is a couples or family chart
+ * too, ask "individual, couple or both" before doing anything.
+ */
+async function findClient(orgId: number, who: string, which: WhichChart = ""): Promise<{ picks: ClientHit[]; url: string; key: string } | Asked> {
   const c = await connection(orgId);
   if (!c) return { text: "LeadDash EHR isn't connected yet. Connect it on Integrations with the key from LeadDash EHR, and I can do that.", facts: "" };
   const s = settingsOf(c);
@@ -563,7 +580,11 @@ async function findClient(orgId: number, who: string): Promise<{ pick: ClientHit
   try {
     const found = (await tools.fetchJson(`${s.url}/api/employees/lookup/client?q=${encodeURIComponent(name)}`, key, 60_000)) as Record<string, unknown>;
     if (!found || found.ok === false) return { text: `LeadDash EHR said: ${String(found?.error ?? "no answer")}`, facts: "" };
-    hits = rows(found.clients).map((r) => ({ id: String(r.id ?? ""), name: String(r.name ?? ""), active: r.active !== false })).filter((h) => h.id && h.name);
+    const kindOf = (v: unknown) => (v === "couple" || v === "family" ? v : "client");
+    hits = rows(found.clients).map((r) => ({
+      id: String(r.id ?? ""), name: String(r.name ?? ""), active: r.active !== false, kind: kindOf(r.kind) as ClientHit["kind"],
+      shared: rows(r.shared).map((x) => ({ id: String(x.id ?? ""), name: String(x.name ?? ""), kind: (x.kind === "family" ? "family" : "couple") as SharedChart["kind"] })).filter((x) => x.id && x.name),
+    })).filter((h) => h.id && h.name);
   } catch (err) {
     return lookupFailed(err);
   }
@@ -572,41 +593,61 @@ async function findClient(orgId: number, who: string): Promise<{ pick: ClientHit
   const pick = exact.length === 1 ? exact[0] : hits.length === 1 ? hits[0] : null;
   rememberNames(orgId, hits.map((h) => h.name));
   if (!pick) {
-    return { text: `More than one client matches ${name}.`, facts: `${hits.length} clients of this practice match "${name}": ${hits.map((h) => `${h.name}${h.active ? "" : " (not active)"}`).join("; ")}. Ask which one is meant, giving these names as the choices. Do nothing else until the person says.` };
+    return { text: `More than one client matches ${name}.`, facts: `${hits.length} charts at this practice match "${name}": ${hits.map((h) => `${h.name}${h.kind === "client" ? "" : ` (${h.kind} chart)`}${h.active ? "" : " (not active)"}`).join("; ")}. Ask which one is meant, giving these names as the choices. Do nothing else until the person says.`, choices: hits.slice(0, 4).map((h) => h.name) };
   }
-  return { pick, url: String(s.url ?? ""), key };
+  const url = String(s.url ?? "");
+  /* Asked for by the couple's or family's own name: that chart, no question. */
+  if (pick.kind !== "client" || !pick.shared.length) return { picks: [pick], url, key };
+  const joint: ClientHit[] = pick.shared.map((x) => ({ id: x.id, name: x.name, active: true, kind: x.kind, shared: [] }));
+  if (which === "individual") return { picks: [pick], url, key };
+  if (which === "shared") return { picks: joint, url, key };
+  if (which === "both") return { picks: [pick, ...joint], url, key };
+  const kinds = Array.from(new Set(joint.map((x) => x.kind)));
+  const word = kinds.length === 1 ? kinds[0] : "couple or family";
+  const label = word === "couple" ? "Couple" : word === "family" ? "Family" : "Couple or family";
+  const named = joint.map((x) => x.name).join(" and ");
+  return {
+    text: `${pick.name} also has a ${word} chart (${named}). Do you want the individual chart, the ${word} chart, or both?`,
+    facts: `${pick.name} has an individual chart and a ${word} chart (${named}). Nothing was done. Ask the person which is meant: individual, ${word}, or both. When they answer, choose the same action again with \`individual\`, \`shared\` or \`both\` in \`topic\`.`,
+    choices: ["Individual", label, "Both"],
+  };
 }
+const chartLabel = (h: ClientHit) => (h.kind === "client" ? h.name : `${h.name} (${h.kind} chart)`);
 
-export async function lookup(orgId: number, who: string, wants: readonly string[]): Promise<{ text: string; facts: string }> {
-  const got0 = await findClient(orgId, who);
-  if (!("pick" in got0)) return got0;
-  const { pick } = got0;
-  const ask = async (path: string) => (await tools.fetchJson(`${got0.url}/api/employees/lookup/${path}`, got0.key, 60_000)) as Record<string, unknown>;
-  const failed = lookupFailed;
+export async function lookup(orgId: number, who: string, wants: readonly string[], which: WhichChart = ""): Promise<{ text: string; facts: string; choices?: string[] }> {
+  const found = await findClient(orgId, who, which);
+  if (!("picks" in found)) return found;
   const asked = wants.map((w) => String(w).trim().toLowerCase()).filter((w): w is EhrLookup => (LOOKUPS as readonly string[]).includes(w));
   const kinds: EhrLookup[] = asked.length ? Array.from(new Set(asked)) : ["money"];
-  const got: Record<string, unknown> = {};
-  const missed: string[] = [];
-  for (const k of kinds) {
-    try {
-      const raw = await ask(`${k}?id=${encodeURIComponent(pick.id)}`);
-      if (!raw || raw.ok === false) { missed.push(`${k}: ${String(raw?.error ?? "no answer")}`); continue; }
-      const { ok: _ok, practice: _practice, client: _client, ...data } = raw;
-      got[k] = data;
-    } catch (err) {
-      const f = failed(err);
-      if (!Object.keys(got).length && kinds.indexOf(k) === kinds.length - 1) return f;
-      missed.push(`${k}: ${f.text}`);
+  const texts: string[] = [];
+  const parts: string[] = [];
+  for (const pick of found.picks) {
+    const got: Record<string, unknown> = {};
+    const missed: string[] = [];
+    for (const k of kinds) {
+      try {
+        const raw = (await tools.fetchJson(`${found.url}/api/employees/lookup/${k}?id=${encodeURIComponent(pick.id)}`, found.key, 60_000)) as Record<string, unknown>;
+        if (!raw || raw.ok === false) { missed.push(`${k}: ${String(raw?.error ?? "no answer")}`); continue; }
+        const { ok: _ok, practice: _practice, client: _client, ...data } = raw;
+        got[k] = data;
+      } catch (err) {
+        missed.push(`${k}: ${lookupFailed(err).text}`);
+      }
     }
+    if (!Object.keys(got).length) {
+      if (found.picks.length === 1) return { text: `I couldn't look ${pick.name} up in LeadDash EHR. ${missed.join(" ")}`.trim(), facts: "" };
+      parts.push(`Chart: ${chartLabel(pick)}. Nothing could be read: ${missed.join("; ")}.`);
+      continue;
+    }
+    const list = Object.keys(got);
+    texts.push(`I looked up ${list.join(", ")} for ${chartLabel(pick)} in LeadDash EHR.`);
+    parts.push(`${found.picks.length > 1 ? "Chart" : "Client"}: ${chartLabel(pick)}${pick.active ? "" : " (not active)"}. Looked up: ${list.join(", ")}.${missed.length ? ` Could not be read: ${missed.join("; ")}.` : ""}\n${JSON.stringify(got)}`);
   }
-  if (!Object.keys(got).length) return { text: `I couldn't look ${pick.name} up in LeadDash EHR. ${missed.join(" ")}`.trim(), facts: "" };
-  let body = JSON.stringify(got);
+  if (!texts.length) return { text: "I couldn't look that up in LeadDash EHR.", facts: "" };
+  let body = parts.join("\n\n");
   if (body.length > 24_000) body = `${body.slice(0, 24_000)} (cut here: the rest did not fit)`;
-  const list = Object.keys(got);
-  return {
-    text: `I looked up ${list.join(", ")} for ${pick.name} in LeadDash EHR.`,
-    facts: `${LOOKUP_HELP}\nClient: ${pick.name}${pick.active ? "" : " (not active)"}. Looked up: ${list.join(", ")}.${missed.length ? ` Could not be read: ${missed.join("; ")}.` : ""}\n${body}`,
-  };
+  const two = found.picks.length > 1 ? "\nThese are separate charts with separate balances and sessions. Keep them apart in your answer and say which chart each figure is from." : "";
+  return { text: texts.join(" "), facts: `${LOOKUP_HELP}${two}\n${body}` };
 }
 
 /**
@@ -618,43 +659,54 @@ export async function lookup(orgId: number, who: string, wants: readonly string[
 export type EhrAct = "note" | "draft-invoice" | "draft-statement" | "send";
 export type ActBy = { employee: string; title: string; askedBy: string };
 const usd = (cents: unknown) => dollars(Number(cents) || 0);
-export async function act(orgId: number, what: EhrAct, who: string, body: Record<string, unknown>, by: ActBy): Promise<{ text: string; facts: string; done: boolean; url?: string }> {
-  const found = await findClient(orgId, who);
-  if (!("pick" in found)) return { ...found, done: false };
-  const { pick } = found;
+export async function act(orgId: number, what: EhrAct, who: string, body: Record<string, unknown>, by: ActBy, which: WhichChart = ""): Promise<{ text: string; facts: string; done: boolean; choices?: string[] }> {
+  const found = await findClient(orgId, who, which);
+  if (!("picks" in found)) return { ...found, done: false };
+  const texts: string[] = [];
+  const facts: string[] = [];
+  let done = false;
+  for (const pick of found.picks) {
+    const r = await actOn(found.url, found.key, what, pick, body, by);
+    texts.push(r.text);
+    facts.push(r.facts);
+    done = done || r.done;
+  }
+  return { text: texts.join("\n\n"), facts: facts.join("\n\n"), done };
+}
+async function actOn(url: string, key: string, what: EhrAct, pick: ClientHit, body: Record<string, unknown>, by: ActBy): Promise<{ text: string; facts: string; done: boolean }> {
+  const whose = chartLabel(pick);
   let raw: Record<string, unknown>;
   try {
-    raw = ((await tools.postJson(`${found.url}/api/employees/act/${what}`, found.key, { ...body, id: pick.id, by })) ?? {}) as Record<string, unknown>;
+    raw = ((await tools.postJson(`${url}/api/employees/act/${what}`, key, { ...body, id: pick.id, by })) ?? {}) as Record<string, unknown>;
   } catch (err) {
     const why = (err instanceof Error ? err.message : String(err)).slice(0, 240);
     const text = /answered 404/.test(why) ? "LeadDash EHR can't do that yet. It needs its latest update deployed." : why;
-    return { text, facts: `LeadDash EHR did not do it: ${text} Tell the person exactly that; do not say it was done.`, done: false };
+    return { text: `${whose}: ${text}`, facts: `LeadDash EHR did not do it for ${whose}: ${text} Tell the person exactly that; do not say it was done.`, done: false };
   }
   if (!raw || raw.ok === false) {
     const text = String(raw?.error ?? "LeadDash EHR did not answer.");
-    return { text, facts: `LeadDash EHR did not do it: ${text} Tell the person exactly that; do not say it was done.`, done: false };
+    return { text: `${whose}: ${text}`, facts: `LeadDash EHR did not do it for ${whose}: ${text} Tell the person exactly that; do not say it was done.`, done: false };
   }
-  const url = String((raw.client as Row | undefined)?.url ?? "");
   if (what === "note") {
-    return { text: `I added the note to ${pick.name}'s chart.`, facts: `The administrative note is on ${pick.name}'s chart now, signed as written by you and asked for by ${by.askedBy || "the person"}.`, done: true, url };
+    return { text: `I added the note to the chart for ${whose}.`, facts: `The administrative note is on the chart for ${whose} now, signed as written by you and asked for by ${by.askedBy || "the person"}.`, done: true };
   }
   if (what === "draft-invoice") {
     const inv = (raw.invoice ?? {}) as Row;
     const lines = rows(inv.lines).map((l) => `${l.date ? `${longDate(String(l.date))}: ` : ""}${String(l.what ?? "Session")}, ${usd(l.amountCents)}`);
     const sessions = Number(raw.sessions) || 0;
     const added = Number(raw.addedLines) || 0;
-    const text = `I drafted an invoice for ${pick.name}: ${[sessions ? `${sessions} ${sessions === 1 ? "session" : "sessions"}` : "", added ? `${added} added ${added === 1 ? "line" : "lines"}` : ""].filter(Boolean).join(" and ")}, ${usd(inv.totalCents)} total, ${usd(inv.dueCents)} due from the client. It is a draft on the Billing tab of the chart. Nothing was issued or sent.`;
-    return { text, facts: `${text}\nLines: ${lines.join("; ") || "none listed"}.\nSay what is on it and that it is a draft. Do not send it unless the person says to.`, done: true, url };
+    const text = `I drafted an invoice for ${whose}: ${[sessions ? `${sessions} ${sessions === 1 ? "session" : "sessions"}` : "", added ? `${added} added ${added === 1 ? "line" : "lines"}` : ""].filter(Boolean).join(" and ")}, ${usd(inv.totalCents)} total, ${usd(inv.dueCents)} due from the client. It is a draft on the Billing tab of the chart. Nothing was issued or sent.`;
+    return { text, facts: `${text}\nLines: ${lines.join("; ") || "none listed"}.\nSay what is on it and that it is a draft. Do not send it unless the person says to.`, done: true };
   }
   if (what === "draft-statement") {
     const st = (raw.statement ?? {}) as Row;
-    const text = `I drafted a statement for ${pick.name} for ${longDate(String(st.from ?? ""))} to ${longDate(String(st.to ?? ""))}, showing ${usd(st.dueCents)} due. It is on the Billing tab of the chart. Nothing was sent.`;
-    return { text, facts: `${text}\nDo not send it unless the person says to.`, done: true, url };
+    const text = `I drafted a statement for ${whose} for ${longDate(String(st.from ?? ""))} to ${longDate(String(st.to ?? ""))}, showing ${usd(st.dueCents)} due. It is on the Billing tab of the chart. Nothing was sent.`;
+    return { text, facts: `${text}\nDo not send it unless the person says to.`, done: true };
   }
   const sent = (raw.sent ?? {}) as Row;
   const kind = sent.kind === "statement" ? "statement" : "invoice";
-  const text = `I sent ${pick.name} the ${kind}${sent.number ? ` (${String(sent.number)})` : ""} notice by email, to ${String(sent.to ?? "the address on file")}.${kind === "invoice" ? " The invoice is issued now." : ""}`;
-  return { text, facts: text, done: true, url };
+  const text = `I sent the ${kind}${sent.number ? ` (${String(sent.number)})` : ""} notice for ${whose} by email, to ${String(sent.to ?? "the address on file")}.${kind === "invoice" ? " The invoice is issued now." : ""}`;
+  return { text, facts: text, done: true };
 }
 
 const NO_NAMES = "\nYou read the practice's totals. No client is named to you and no single client's row is included; answer from the totals and never ask for a client's name.";
