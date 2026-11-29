@@ -552,11 +552,23 @@ type ClientHit = { id: string; name: string; active: boolean; kind: "client" | "
 export type WhichChart = "" | "individual" | "shared" | "both";
 export function whichChart(raw: string | null | undefined): WhichChart {
   const t = String(raw ?? "").toLowerCase();
-  if (/\bboth\b/.test(t)) return "both";
+  if (/\b(both|all)\b/.test(t)) return "both";
   if (/\b(shared|couple|couples|family|joint)\b/.test(t)) return "shared";
   if (/\b(individual|own|personal|just (him|her|them))\b/.test(t)) return "individual";
   return "";
 }
+/**
+ * The same choice read from the field the employee fills in: one of the
+ * exact words and nothing looser, so a stray word in that field ("family
+ * paperwork", "both claims") can never pick a chart the person did not name.
+ */
+export function chartField(raw: string | null | undefined): WhichChart {
+  const t = String(raw ?? "").trim().toLowerCase();
+  if (t === "individual" || t === "both") return t;
+  return t === "shared" || t === "couple" || t === "family" ? "shared" : "";
+}
+/** The employee's own question about which chart, so the person's next message is read as its answer. */
+export const WHICH_ASKED = /Do you want the individual chart, .* or (both|all of them)\?/;
 const lookupFailed = (err: unknown) => {
   const why = (err instanceof Error ? err.message : String(err)).slice(0, 200);
   return { text: /404/.test(why) && !/not found at this practice/.test(why) ? "LeadDash EHR can't do that yet. It needs its latest update deployed." : `I couldn't reach that in LeadDash EHR: ${why}`, facts: "" };
@@ -569,7 +581,7 @@ type Asked = { text: string; facts: string; choices?: string[] };
  * The owner's rule (2026-11-29): when there is a couples or family chart
  * too, ask "individual, couple or both" before doing anything.
  */
-async function findClient(orgId: number, who: string, which: WhichChart = ""): Promise<{ picks: ClientHit[]; url: string; key: string } | Asked> {
+async function findClient(orgId: number, who: string, which: WhichChart = "", said = ""): Promise<{ picks: ClientHit[]; url: string; key: string } | Asked> {
   const c = await connection(orgId);
   if (!c) return { text: "LeadDash EHR isn't connected yet. Connect it on Integrations with the key from LeadDash EHR, and I can do that.", facts: "" };
   const s = settingsOf(c);
@@ -600,22 +612,35 @@ async function findClient(orgId: number, who: string, which: WhichChart = ""): P
   if (pick.kind !== "client" || !pick.shared.length) return { picks: [pick], url, key };
   const joint: ClientHit[] = pick.shared.map((x) => ({ id: x.id, name: x.name, active: true, kind: x.kind, shared: [] }));
   if (which === "individual") return { picks: [pick], url, key };
-  if (which === "shared") return { picks: joint, url, key };
+  if (joint.length === 1) {
+    if (which === "shared") return { picks: joint, url, key };
+    if (which === "both") return { picks: [pick, ...joint], url, key };
+    const word = joint[0].kind;
+    return {
+      text: `${pick.name} also has a ${word} chart (${joint[0].name}). Do you want the individual chart, the ${word} chart, or both?`,
+      facts: `${pick.name} has an individual chart and a ${word} chart (${joint[0].name}). Nothing was done. Ask the person which is meant: individual, ${word}, or both. When they answer, choose the same action again with \`individual\`, \`shared\` or \`both\` in \`topic\`.`,
+      choices: ["Individual", word === "couple" ? "Couple" : "Family", "Both"],
+    };
+  }
+  /* In more than one couples or family chart: the person names the one, by its name or its kind when only one is of that kind. */
   if (which === "both") return { picks: [pick, ...joint], url, key };
-  const kinds = Array.from(new Set(joint.map((x) => x.kind)));
-  const word = kinds.length === 1 ? kinds[0] : "couple or family";
-  const label = word === "couple" ? "Couple" : word === "family" ? "Family" : "Couple or family";
-  const named = joint.map((x) => x.name).join(" and ");
+  const t = said.trim().toLowerCase();
+  const byName = t ? joint.filter((x) => x.name.toLowerCase() === t) : [];
+  if (byName.length === 1) return { picks: byName, url, key };
+  const kind = /\bfamily\b/.test(t) ? "family" : /\bcouples?\b/.test(t) ? "couple" : "";
+  const ofKind = kind ? joint.filter((x) => x.kind === kind) : [];
+  if (ofKind.length === 1) return { picks: ofKind, url, key };
+  const named = joint.map((x) => x.name).join(", ");
   return {
-    text: `${pick.name} also has a ${word} chart (${named}). Do you want the individual chart, the ${word} chart, or both?`,
-    facts: `${pick.name} has an individual chart and a ${word} chart (${named}). Nothing was done. Ask the person which is meant: individual, ${word}, or both. When they answer, choose the same action again with \`individual\`, \`shared\` or \`both\` in \`topic\`.`,
-    choices: ["Individual", label, "Both"],
+    text: `${pick.name} also has ${joint.length} other charts (${named}). Do you want the individual chart, one of those, or all of them?`,
+    facts: `${pick.name} has an individual chart and ${joint.length} couples or family charts (${named}). Nothing was done. Ask the person which is meant. When they name a couples or family chart, choose the same action again with that chart's own name in \`to\`; for the individual chart put \`individual\` in \`topic\`; for all of them put \`both\`.`,
+    choices: ["Individual", ...joint.slice(0, 3).map((x) => x.name), "All"],
   };
 }
 const chartLabel = (h: ClientHit) => (h.kind === "client" ? h.name : `${h.name} (${h.kind} chart)`);
 
-export async function lookup(orgId: number, who: string, wants: readonly string[], which: WhichChart = ""): Promise<{ text: string; facts: string; choices?: string[] }> {
-  const found = await findClient(orgId, who, which);
+export async function lookup(orgId: number, who: string, wants: readonly string[], which: WhichChart = "", said = ""): Promise<{ text: string; facts: string; choices?: string[] }> {
+  const found = await findClient(orgId, who, which, said);
   if (!("picks" in found)) return found;
   const asked = wants.map((w) => String(w).trim().toLowerCase()).filter((w): w is EhrLookup => (LOOKUPS as readonly string[]).includes(w));
   const kinds: EhrLookup[] = asked.length ? Array.from(new Set(asked)) : ["money"];
@@ -659,8 +684,8 @@ export async function lookup(orgId: number, who: string, wants: readonly string[
 export type EhrAct = "note" | "draft-invoice" | "draft-statement" | "send";
 export type ActBy = { employee: string; title: string; askedBy: string };
 const usd = (cents: unknown) => dollars(Number(cents) || 0);
-export async function act(orgId: number, what: EhrAct, who: string, body: Record<string, unknown>, by: ActBy, which: WhichChart = ""): Promise<{ text: string; facts: string; done: boolean; choices?: string[] }> {
-  const found = await findClient(orgId, who, which);
+export async function act(orgId: number, what: EhrAct, who: string, body: Record<string, unknown>, by: ActBy, which: WhichChart = "", said = ""): Promise<{ text: string; facts: string; done: boolean; choices?: string[] }> {
+  const found = await findClient(orgId, who, which, said);
   if (!("picks" in found)) return { ...found, done: false };
   const texts: string[] = [];
   const facts: string[] = [];

@@ -491,6 +491,32 @@ describe("A healthcare practice workspace", () => {
     expect(ehr.whichChart("Both please")).toBe("both");
     expect(ehr.whichChart("just her own")).toBe("individual");
     expect(ehr.whichChart("yes")).toBe("");
+    // The field the employee fills in picks a chart only with one of the exact words.
+    expect(ehr.chartField("family paperwork")).toBe("");
+    expect(ehr.chartField("why both claims were denied")).toBe("");
+    expect(ehr.chartField(" Shared ")).toBe("shared");
+    const before = posts.length;
+    const stray = await say("Draft an invoice for Dana Whitfield", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", topic: "family session billing", reply: "Drafting." });
+    expect(stray).toContain("Do you want the individual chart, the family chart, or both?");
+    expect(posts).toHaveLength(before);
+
+    // In two shared charts: she names them, and the person picks one by its name.
+    const CPL = "cpl_bbbbbbbbbbbbbbbb";
+    vi.spyOn(ehr.tools, "fetchJson").mockImplementation(async (url: string) => {
+      if (url.includes("/lookup/client?q=")) return { ok: true, found: 1, clients: [{ id: "ld_1", name: "Dana Whitfield", active: true, kind: "client", shared: [{ id: FAM, name: "The Whitfield family", kind: "family" }, { id: CPL, name: "Dana and Marcus Whitfield", kind: "couple" }] }] };
+      return snapshot();
+    });
+    const two = await say("Draft an invoice for Dana Whitfield", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    expect(two).toContain("Dana Whitfield also has 2 other charts (The Whitfield family, Dana and Marcus Whitfield). Do you want the individual chart, one of those, or all of them?");
+    expect(posts).toHaveLength(before);
+    await say("Dana and Marcus Whitfield", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    expect(posts.slice(before).map((p) => p.body.id)).toEqual([CPL]);
+    await say("Draft an invoice for Dana Whitfield", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    await say("Family", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    expect(posts.slice(before + 1).map((p) => p.body.id)).toEqual([FAM]);
+    await say("Draft an invoice for Dana Whitfield", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    await say("All", { action: "ehr_draft", to: "Dana Whitfield", target: "invoice", reply: "Drafting." });
+    expect(posts.slice(before + 2).map((p) => p.body.id)).toEqual(["ld_1", FAM, CPL]);
   });
 
   it("Harper reads the revenue forecast and what each service brings in before he answers how to close the gap", async () => {
