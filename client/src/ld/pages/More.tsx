@@ -11,17 +11,18 @@ export default function More() {
   const [switcher, setSwitcher] = React.useState(false);
   const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", borderBottom: "1px solid #eef2f0", textDecoration: "none", color: "var(--ld-ink)", fontSize: 15, fontWeight: 700, background: "none", border: 0, width: "100%", font: "inherit", cursor: "pointer", textAlign: "left" };
   const items: [string, string, React.ReactNode][] = [
-    ["Bench", "/bench", Icons.bench],
+    ["Training", "/training", Icons.goals],
+    ["AI Team", "/bench", Icons.bench],
     ["Calendar", "/calendar", Icons.calendar],
     ["Goals", "/goals", Icons.goals],
     ["Launches", "/tasks", Icons.tasks],
     ["Huddle", "/huddle", Icons.huddle],
     ["Activity", "/activity", Icons.activity],
     ["Brain", "/brain", Icons.brain],
-    ["Workspace", "/workspace", Icons.workspace],
+    ["Settings", "/workspace", Icons.workspace],
     ["Handbook", "/handbook", Icons.workspace],
     ["Integrations", "/integrations", Icons.integrations],
-    ["Team", "/team", Icons.team],
+    ["People", "/team", Icons.team],
   ];
   return (
     <Page rail="more">

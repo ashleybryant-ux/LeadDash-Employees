@@ -12,7 +12,7 @@ const hoursText = (minutes: number) => (minutes < 60 ? `${Math.round(minutes)} m
 const tile: React.CSSProperties = { border: "1px solid var(--ld-line)", borderRadius: 12, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4, background: "var(--ld-surface)", minWidth: 0 };
 const lbl: React.CSSProperties = { fontSize: 13, color: "var(--ld-muted)", fontWeight: 600 };
 const num: React.CSSProperties = { fontSize: 28, fontWeight: 800, color: "var(--ld-ink)", lineHeight: 1.1 };
-const head: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--ld-muted)" };
+const head: React.CSSProperties = { fontSize: 11, fontWeight: 700, color: "var(--ld-muted)" };
 const COLS = "40px minmax(0,1fr) 90px 70px";
 const JOB_COLS = "36px minmax(0,1fr) 120px 72px";
 

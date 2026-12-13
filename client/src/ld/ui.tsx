@@ -164,101 +164,72 @@ export const Icons = {
 // Rail
 // ==========================================
 
-export type RailKey = "chats" | "bench" | "calendar" | "goals" | "projects" | "huddle" | "activity" | "approvals" | "tasks" | "brain" | "workspace" | "integrations" | "team" | "account" | "more";
+export type RailKey = "chats" | "training" | "bench" | "calendar" | "goals" | "projects" | "huddle" | "activity" | "approvals" | "tasks" | "brain" | "workspace" | "integrations" | "team" | "account" | "more";
 
 export function Rail({ active }: { active: RailKey }) {
   const count = useApprovalCount();
   const { user, logout } = useAuth();
-  const { chatOnly } = useTenant();
+  const { chatOnly, currentOrg } = useTenant();
   const railUnread = useUnreadElsewhere();
   const [switcher, setSwitcher] = React.useState(false);
   const [menu, setMenu] = React.useState(false);
-  const base: React.CSSProperties = {
-    width: 68,
-    minHeight: 56,
-    boxSizing: "border-box",
-    borderRadius: 12,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    textDecoration: "none",
-    fontSize: 10.5,
-    fontWeight: 700,
-  };
-  const item = (key: RailKey, label: string, href: string, icon: React.ReactNode, badge?: number) => (
-    <Link
-      key={key}
-      href={href}
-      aria-current={active === key ? "page" : undefined}
-      style={{ ...base, background: active === key ? "#24403a" : "transparent", color: active === key ? "#ffffff" : "#a9c0b6" }}
-    >
-      <span style={{ position: "relative", display: "flex" }}>
-        {icon}
-        {badge ? (
-          <span style={{ position: "absolute", top: -6, right: -10, background: "#e88a3a", color: "#1a1209", fontSize: 10, fontWeight: 800, borderRadius: 999, padding: "0 5px", lineHeight: "16px" }}>
-            {badge}
-          </span>
-        ) : null}
-      </span>
-      <span>{label}</span>
+  const item = (key: RailKey, label: string, href: string, badge?: number) => (
+    <Link key={key} href={href} aria-current={active === key ? "page" : undefined} className={`ld-nav ${active === key ? "on" : ""}`}>
+      <span className="gp-ell">{label}</span>
+      {badge ? <span className="ld-nav-n" aria-label={`${badge} waiting`}>{badge}</span> : null}
     </Link>
   );
   return (
     <>
     <NextUpBar />
-    <nav
-      aria-label="Main"
-      className="ld-rail"
-      style={{ width: 76, flexShrink: 0, boxSizing: "border-box", background: "#12211d", display: "flex", flexDirection: "column", alignItems: "center", padding: "14px 0", gap: 6, position: "sticky", top: 0, zIndex: 40 }}
-    >
-      <button
-        type="button"
-        aria-label="Switch workspace"
-        aria-haspopup="menu"
-        aria-expanded={switcher}
-        onClick={() => setSwitcher((v) => !v)}
-        style={{ width: 44, height: 44, borderRadius: 11, background: "transparent", border: 0, padding: 0, cursor: "pointer", marginBottom: 12, flexShrink: 0 }}
-      >
-        <img src="/brand/icon.png" alt="LeadDash Employees" width={44} height={44} style={{ display: "block", width: 44, height: 44, borderRadius: 11 }} />
+    <nav aria-label="Main" className="ld-rail">
+      <button type="button" className="ld-rail-ws" aria-label="Switch workspace" aria-haspopup="menu" aria-expanded={switcher} onClick={() => setSwitcher((v) => !v)}>
+        <img src="/brand/icon.png" alt="" width={36} height={36} style={{ display: "block", width: 36, height: 36, borderRadius: 9, flexShrink: 0 }} />
+        <span style={{ minWidth: 0, flex: 1 }}>
+          <span className="ld-rail-wsn gp-ell">{currentOrg?.name ?? "Choose a workspace"}</span>
+          <span className="ld-rail-wsp">LeadDash Employees</span>
+        </span>
+        {Icons.chevron}
       </button>
-      {item("chats", "Chats", "/chats", Icons.chats, railUnread.total)}
-      {!chatOnly && item("bench", "Bench", "/bench", Icons.bench)}
-      {!chatOnly && item("calendar", "Calendar", "/calendar", Icons.calendar)}
-      {!chatOnly && item("goals", "Goals", "/goals", Icons.goals)}
-      {!chatOnly && item("projects", "Projects", "/projects", Icons.projects)}
-      {!chatOnly && item("huddle", "Huddle", "/huddle", Icons.huddle)}
-      {!chatOnly && item("activity", "Activity", "/activity", Icons.activity)}
-      {!chatOnly && item("approvals", "Approvals", "/approvals", Icons.approvals, count)}
-      {!chatOnly && item("brain", "Brain", "/brain", Icons.brain)}
-      {!chatOnly && item("workspace", "Workspace", "/workspace", Icons.workspace)}
-      {!chatOnly && item("integrations", "Integrations", "/integrations", Icons.integrations)}
-      {item("team", "Team", "/team", Icons.team)}
-      <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", alignItems: "center", gap: 10, position: "relative" }}>
-        {chatOnly && item("account", "Account", "/account", Icons.account)}
-        <a href="mailto:info@leaddash.io" style={{ ...base, color: "#a9c0b6" }}>
-          {Icons.help}
-          <span>Help</span>
-        </a>
-        <button type="button" aria-label="My account" onClick={() => setMenu((v) => !v)} style={{ border: 0, padding: 0, background: "none", cursor: "pointer", display: "flex" }}>
-          <PersonAvatar name={user?.name || user?.email || "?"} src={user?.avatarUrl} size={36} />
+      <div className="ld-rail-g">
+        {item("chats", "Chat", "/chats", railUnread.total)}
+        {!chatOnly && item("training", "Training", "/training")}
+        {!chatOnly && item("bench", "AI Team", "/bench")}
+        {!chatOnly && item("projects", "Project Management", "/projects")}
+        {!chatOnly && item("calendar", "Calendar", "/calendar")}
+        {!chatOnly && item("goals", "Goals", "/goals")}
+        {!chatOnly && item("huddle", "Huddle", "/huddle")}
+        {!chatOnly && item("approvals", "Approvals", "/approvals", count)}
+        {!chatOnly && item("brain", "Brain", "/brain")}
+      </div>
+      <div className="ld-rail-g ld-rail-g2">
+        {!chatOnly && item("activity", "Activity", "/activity")}
+        {item("team", "People", "/team")}
+        {!chatOnly && item("integrations", "Integrations", "/integrations")}
+        {!chatOnly && item("workspace", "Settings", "/workspace")}
+        {chatOnly && item("account", "Account", "/account")}
+      </div>
+      <div className="ld-rail-foot">
+        <a href="mailto:info@leaddash.io" className="ld-nav">Help</a>
+        <button type="button" className="ld-rail-me" aria-label="My account" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+          <PersonAvatar name={user?.name || user?.email || "?"} src={user?.avatarUrl} size={32} />
+          <span className="gp-ell" style={{ fontWeight: 700 }}>{user?.name || user?.email || "My account"}</span>
         </button>
         {menu && (
-          <div className="ld-card" style={{ position: "fixed", left: 84, bottom: 16, width: 260, padding: 12, display: "flex", flexDirection: "column", gap: 8, boxShadow: "0 12px 32px var(--ld-shadow)", zIndex: 5 }}>
+          <div className="ld-card ld-rail-pop" style={{ bottom: 16, width: 260, padding: 12, display: "flex", flexDirection: "column", gap: 8, boxShadow: "0 12px 32px var(--ld-shadow)", zIndex: 5 }}>
             <span className="ld-strong">{user?.name || "Signed in"}</span>
             <span className="ld-small ld-muted">{user?.email}</span>
             <ThemePick />
             <Link href="/account" className="ld-btn" style={{ width: "100%" }} onClick={() => setMenu(false)}>
-              My account
+              My Account
             </Link>
             <button type="button" className="ld-btn" style={{ width: "100%" }} onClick={() => logout()}>
-              Sign out
+              Sign Out
             </button>
           </div>
         )}
       </div>
-      {switcher && <Switcher onClose={() => setSwitcher(false)} className="ld-switcher-pop" style={{ position: "fixed", left: 84, top: 12, zIndex: 95 }} />}
+      {switcher && <Switcher onClose={() => setSwitcher(false)} className="ld-switcher-pop ld-rail-pop" style={{ top: 12, zIndex: 95 }} />}
     </nav>
     </>
   );
@@ -336,7 +307,7 @@ export function WorkspaceHead({ popStyle }: { popStyle?: React.CSSProperties }) 
         {elsewhere.elsewhere > 0 && <span style={badge} aria-label={`${elsewhere.elsewhere} unread in other workspaces`}>{elsewhere.elsewhere}</span>}
         {Icons.chevron}
       </button>
-      {switcher && <Switcher onClose={() => setSwitcher(false)} className="ld-switcher-pop" style={{ position: "fixed", left: 88, top: 52, zIndex: 95, ...popStyle }} />}
+      {switcher && <Switcher onClose={() => setSwitcher(false)} className="ld-switcher-pop" style={{ position: "fixed", left: "calc(var(--ld-railw) + 12px)", top: 52, zIndex: 95, ...popStyle }} />}
     </div>
   );
 }
@@ -526,7 +497,7 @@ export function ChatList({ activeKind }: { activeKind: string | null }) {
         <Link href="/account" className="ld-mobile-only" aria-label="My account" style={{ textDecoration: "none" }}>
           <PersonAvatar name={user?.name || user?.email || "?"} src={user?.avatarUrl} size={32} />
         </Link>
-        {switcher && <Switcher onClose={() => setSwitcher(false)} className="ld-switcher-pop" style={{ position: "fixed", left: 88, top: 52 }} />}
+        {switcher && <Switcher onClose={() => setSwitcher(false)} className="ld-switcher-pop" style={{ position: "fixed", left: "calc(var(--ld-railw) + 12px)", top: 52 }} />}
       </div>
       <TeamGroup activeKind={activeKind} />
       {!chatOnly && (DEPARTMENT_ORDER[currentOrg?.orgType ?? "business"] ?? DEPARTMENT_ORDER.business).map((group) => {
@@ -535,7 +506,7 @@ export function ChatList({ activeKind }: { activeKind: string | null }) {
         if (people.length === 0) return null;
         return (
           <div key={group}>
-            <div style={{ padding: "10px 18px 4px 18px", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--ld-muted)" }}>{group}</div>
+            <div style={{ padding: "10px 18px 4px 18px", fontSize: 11, fontWeight: 700, color: "var(--ld-muted)" }}>{group}</div>
             {people.map((e) => {
               const s = summaries.data?.find((x) => x.employeeId === e.id);
               const href = e.kind === "custom" ? `/chats/e/${e.id}` : `/chats/${e.kind}`;
@@ -869,7 +840,7 @@ const MoreIcon = I(<><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r=
 export function BottomNav({ active }: { active: RailKey }) {
   const count = useApprovalCount();
   const { chatOnly } = useTenant();
-  const on = (k: RailKey) => (k === "more" ? ["bench", "calendar", "goals", "tasks", "huddle", "activity", "brain", "workspace", "integrations", "team", "account", "more"].includes(active) : active === k);
+  const on = (k: RailKey) => (k === "more" ? ["training", "bench", "calendar", "goals", "tasks", "huddle", "activity", "brain", "workspace", "integrations", "team", "account", "more"].includes(active) : active === k);
   const item = (key: RailKey, label: string, href: string, icon: React.ReactNode, badge?: number) => (
     <Link key={key} href={href} className={`ld-bn-item ${on(key) ? "on" : ""}`} aria-current={on(key) ? "page" : undefined}>
       <span style={{ position: "relative", display: "flex" }}>

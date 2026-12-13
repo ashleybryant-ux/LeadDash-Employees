@@ -16,8 +16,12 @@ afterEach(() => {
   ehr.forgetTeam();
 });
 
+// A license date 30 days out, so "expires" stays true whenever the test runs.
+const SOON_DATE = new Date(Date.now() + 30 * 86400_000);
+const SOON = SOON_DATE.toISOString().slice(0, 10);
+const SOON_TEXT = new Date(`${SOON}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const TEAM: ehr.EhrTeamMember[] = [
-  { id: "u1", name: "Dana Whitfield", email: "dana@brightpath.test", phone: "", role: "Clinician", seesClients: true, signsAs: "Dana Whitfield, LPC", npi: "", licenses: [{ type: "LPC", state: "CO", number: "123", expires: "2026-11-30", primary: true }] },
+  { id: "u1", name: "Dana Whitfield", email: "dana@brightpath.test", phone: "", role: "Clinician", seesClients: true, signsAs: "Dana Whitfield, LPC", npi: "", licenses: [{ type: "LPC", state: "CO", number: "123", expires: SOON, primary: true }] },
   { id: "u2", name: "Marcus Lee", email: "marcus@brightpath.test", phone: "", role: "Biller", seesClients: false, signsAs: "", npi: "", licenses: [] },
   { id: "u3", name: "Priya Shah", email: "", phone: "", role: "Intern", seesClients: true, signsAs: "", npi: "", licenses: [] },
   { id: "u4", name: "Dana Ortiz", email: "dortiz@brightpath.test", phone: "", role: "Practice Administrator", seesClients: false, signsAs: "", npi: "", licenses: [] },
@@ -170,7 +174,7 @@ describe("Camille's reminders", () => {
     await rm.draft(orgId, { to: "everyone", subject: "HIPAA training", body: "HIPAA training is due by Oct 30, 2026.", date: "", time: "", repeat: "" });
     const facts = await rm.remindersFacts(orgId);
     expect(facts).toContain("The team in LeadDash EHR (4)");
-    expect(facts).toContain("Dana Whitfield: LPC CO license expires Nov 30, 2026");
+    expect(facts).toContain(`Dana Whitfield: LPC CO license expires ${SOON_TEXT}`);
     expect(facts).toContain("Priya Shah (Intern, sees clients; no email on file)");
     expect(facts).toContain('"HIPAA training" to Dana Whitfield, Marcus Lee, Priya Shah and Dana Ortiz (draft, waiting for the person)');
   });

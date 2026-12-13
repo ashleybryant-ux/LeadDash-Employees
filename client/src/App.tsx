@@ -21,6 +21,10 @@ import Activity from "./ld/pages/Activity";
 import Tasks from "./ld/pages/Tasks";
 import Calendar from "./ld/pages/Calendar";
 import Goals from "./ld/pages/Goals";
+import Training from "./ld/training/Training";
+import TrainingLesson from "./ld/training/Lesson";
+import TrainingPath from "./ld/training/Path";
+import TrainingEdit from "./ld/training/CourseEdit";
 import Projects from "./ld/pages/Projects";
 import Brain from "./ld/pages/Brain";
 import Workspace from "./ld/pages/Workspace";
@@ -97,6 +101,10 @@ function Router() {
       <Route path="/chats/:kind/:tab?" component={ChatPage} />
       <Route path="/calendar" component={Calendar} />
       <Route path="/goals" component={Goals} />
+      <Route path="/training" component={Training} />
+      <Route path="/training/lesson/:id" component={TrainingLesson} />
+      <Route path="/training/path/:id" component={TrainingPath} />
+      <Route path="/training/edit/:id" component={TrainingEdit} />
       <Route path="/projects" component={Projects} />
       <Route path="/huddle" component={Huddle} />
       <Route path="/bench" component={Bench} />

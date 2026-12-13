@@ -540,6 +540,13 @@
       "when": 1794771675114,
       "tag": "0076_avery_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1797204790850,
+      "tag": "0077_training",
+      "breakpoints": true
     }
   ]
 }

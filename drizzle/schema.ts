@@ -4071,3 +4071,90 @@ export const scheduledMessages = sqliteTable(
   (t) => [index("scheduled_messages_due_idx").on(t.status, t.sendAt), index("scheduled_messages_user_idx").on(t.organizationId, t.userId, t.status)]
 );
 export type ScheduledMessage = typeof scheduledMessages.$inferSelect;
+
+// ==========================================
+// Training: courses, modules, enrollment and sign-off
+// ==========================================
+
+/** A course a workspace trains its people with (for example Front Desk and Billing). */
+export const trCourses = sqliteTable(
+  "tr_courses",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    title: text("title").notNull(),
+    blurb: text("blurb").notNull().default(""),
+    /** The big word on the course card (for example "Front Desk"). */
+    word: text("word").notNull().default(""),
+    color: text("color").notNull().default("#0d3b2e"),
+    /** The person who signs skills off. */
+    trainerUserId: integer("trainerUserId"),
+    position: integer("position").notNull().default(0),
+    archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+    createdBy: text("createdBy").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("tr_courses_org_idx").on(t.organizationId, t.archived)]
+);
+export type TrCourse = typeof trCourses.$inferSelect;
+
+/** One module of a course: a video, the steps, a quick check and a practice task. It is also one skill on the skill path. */
+export const trModules = sqliteTable(
+  "tr_modules",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    courseId: integer("courseId").notNull(),
+    position: integer("position").notNull().default(0),
+    title: text("title").notNull(),
+    /** The one line shown on the video card. */
+    summary: text("summary").notNull().default(""),
+    videoUrl: text("videoUrl").notNull().default(""),
+    /** JSON string[] */
+    steps: text("steps").notNull().default("[]"),
+    /** JSON { question, options: string[], answer: number, right, wrong } or "" for none. */
+    quiz: text("quiz").notNull().default(""),
+    /** What the learner does on the practice (demo) account. */
+    practice: text("practice").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("tr_modules_course_idx").on(t.organizationId, t.courseId, t.position)]
+);
+export type TrModule = typeof trModules.$inferSelect;
+
+/** Who takes a course. */
+export const trEnrollments = sqliteTable(
+  "tr_enrollments",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    courseId: integer("courseId").notNull(),
+    userId: integer("userId").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("tr_enrollments_unique").on(t.courseId, t.userId)]
+);
+
+/** A learner's progress on one module, and the trainer's sign-off stage. */
+export const trProgress = sqliteTable(
+  "tr_progress",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    moduleId: integer("moduleId").notNull(),
+    userId: integer("userId").notNull(),
+    lessonDoneAt: integer("lessonDoneAt", { mode: "timestamp" }),
+    quizPassedAt: integer("quizPassedAt", { mode: "timestamp" }),
+    practiceText: text("practiceText").notNull().default(""),
+    practiceAt: integer("practiceAt", { mode: "timestamp" }),
+    /** none, shown (the trainer showed it), help (done with help), alone (done alone: signed off). */
+    stage: text("stage", { enum: ["none", "shown", "help", "alone"] }).notNull().default("none"),
+    signedBy: text("signedBy").notNull().default(""),
+    signedAt: integer("signedAt", { mode: "timestamp" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("tr_progress_unique").on(t.moduleId, t.userId), index("tr_progress_org_idx").on(t.organizationId, t.userId)]
+);
+export type TrProgress = typeof trProgress.$inferSelect;

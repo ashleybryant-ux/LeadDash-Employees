@@ -6019,6 +6019,176 @@ export const appRouter = router({
   // ==========================================
   // The bench: read a bio, interview, bring on
   // ==========================================
+  training: router({
+    /** My Learning: the courses I take (managers see every course), with my progress on each. */
+    home: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
+      const m = await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const manage = RANK[m.role] >= RANK.admin;
+      const all = tr.courses(input.organizationId);
+      const mine = all.filter((c) => manage || c.trainerUserId === ctx.user.id || tr.isEnrolled(input.organizationId, c.id, ctx.user.id));
+      const members = await db.listMembers(input.organizationId);
+      const nameOf = (id: number | null) => {
+        const u = members.find((x) => x.userId === id);
+        return u ? u.name || u.email : "";
+      };
+      return {
+        canManage: manage,
+        firstName: (ctx.user.name || "").split(" ")[0] || "",
+        courses: mine.map((c) => ({ ...tr.courseView(input.organizationId, c, ctx.user.id), trainerName: nameOf(c.trainerUserId), enrolled: tr.isEnrolled(input.organizationId, c.id, ctx.user.id), canSign: manage || c.trainerUserId === ctx.user.id, learners: tr.enrolled(input.organizationId, c.id).length })),
+      };
+    }),
+    /** One lesson: the module, my standing on it, and the course outline beside it. */
+    lesson: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int() })).query(async ({ ctx, input }) => {
+      const m = await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const mod = tr.moduleById(input.organizationId, input.moduleId);
+      const c = mod && tr.course(input.organizationId, mod.courseId);
+      if (!mod || !c || c.archived) throw new TRPCError({ code: "NOT_FOUND", message: "That lesson is gone." });
+      const manage = RANK[m.role] >= RANK.admin;
+      if (!manage && c.trainerUserId !== ctx.user.id && !tr.isEnrolled(input.organizationId, c.id, ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN", message: "You are not in this course." });
+      const view = tr.courseView(input.organizationId, c, ctx.user.id);
+      const row = view.modules.find((x) => x.id === mod.id)!;
+      const quiz = tr.quizOf(mod);
+      const coach = (await db.listEmployeesByOrg(input.organizationId)).find((e) => e.kind === "hiring" && e.status !== "paused");
+      const i = view.modules.findIndex((x) => x.id === mod.id);
+      return {
+        course: { id: c.id, title: c.title, total: view.total, done: view.done, percent: view.percent },
+        outline: view.modules.map((x) => ({ id: x.id, number: x.number, title: x.title, complete: x.complete })),
+        module: { id: mod.id, number: row.number, title: mod.title, summary: mod.summary, videoUrl: mod.videoUrl, steps: tr.stepsOf(mod), practice: mod.practice, quiz: quiz ? { question: quiz.question, options: quiz.options } : null },
+        mine: { lessonDone: row.lessonDone, quizPassed: row.quizPassed, complete: row.complete, practiceText: row.practiceText, practiceAt: row.practiceAt, stage: row.stage },
+        nextModuleId: view.modules[i + 1]?.id ?? null,
+        coach: coach ? { name: coach.name, kind: coach.kind } : null,
+      };
+    }),
+    markLesson: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      if (!tr.moduleById(input.organizationId, input.moduleId)) throw new TRPCError({ code: "NOT_FOUND", message: "That lesson is gone." });
+      tr.markLesson(input.organizationId, input.moduleId, ctx.user.id);
+      return { ok: true };
+    }),
+    answer: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int(), choice: z.number().int().min(0).max(9) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const mod = tr.moduleById(input.organizationId, input.moduleId);
+      if (!mod) throw new TRPCError({ code: "NOT_FOUND", message: "That lesson is gone." });
+      return tr.answerQuiz(input.organizationId, mod, ctx.user.id, input.choice);
+    }),
+    practice: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int(), text: z.string().trim().min(1).max(4000) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      if (!tr.moduleById(input.organizationId, input.moduleId)) throw new TRPCError({ code: "NOT_FOUND", message: "That lesson is gone." });
+      tr.submitPractice(input.organizationId, input.moduleId, ctx.user.id, input.text);
+      return { ok: true };
+    }),
+    /** The skill path for one course: my own, or everyone's for the trainer and managers. */
+    path: protectedProcedure.input(orgInput.extend({ courseId: z.number().int() })).query(async ({ ctx, input }) => {
+      const m = await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const c = tr.course(input.organizationId, input.courseId);
+      if (!c || c.archived) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+      const canSign = RANK[m.role] >= RANK.admin || c.trainerUserId === ctx.user.id;
+      if (!canSign && !tr.isEnrolled(input.organizationId, c.id, ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN", message: "You are not in this course." });
+      const team = await tr.teamView(input.organizationId, c);
+      const skills = tr.modules(input.organizationId, c.id).map((x, i) => ({ id: x.id, number: i + 1, title: x.title }));
+      return { course: { id: c.id, title: c.title }, canSign, skills, people: canSign ? team : team.filter((p) => p.userId === ctx.user.id), stages: tr.STAGES.map((k) => ({ key: k, label: tr.STAGE_LABEL[k] })) };
+    }),
+    signOff: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int(), userId: z.number().int(), stage: z.enum(["none", "shown", "help", "alone"]) })).mutation(async ({ ctx, input }) => {
+      const m = await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const mod = tr.moduleById(input.organizationId, input.moduleId);
+      const c = mod && tr.course(input.organizationId, mod.courseId);
+      if (!mod || !c) throw new TRPCError({ code: "NOT_FOUND", message: "That skill is gone." });
+      if (!(RANK[m.role] >= RANK.admin || c.trainerUserId === ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN", message: "Only the trainer or an admin signs skills off." });
+      if (!tr.isEnrolled(input.organizationId, c.id, input.userId)) throw new TRPCError({ code: "BAD_REQUEST", message: "That person is not in this course." });
+      tr.signOff(input.organizationId, mod.id, input.userId, input.stage, ctx.user.name || ctx.user.email);
+      return { ok: true };
+    }),
+    /** Everything the course editor needs: the course, its modules in full, and who is in it. */
+    edit: protectedProcedure.input(orgInput.extend({ courseId: z.number().int() })).query(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      const tr = await import("./work/training");
+      const c = tr.course(input.organizationId, input.courseId);
+      if (!c || c.archived) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+      const members = await db.listMembers(input.organizationId);
+      const inCourse = tr.enrolled(input.organizationId, c.id);
+      return {
+        course: { id: c.id, title: c.title, blurb: c.blurb, word: c.word, color: c.color, trainerUserId: c.trainerUserId },
+        modules: tr.modules(input.organizationId, c.id).map((x, i) => ({ id: x.id, number: i + 1, title: x.title, summary: x.summary, videoUrl: x.videoUrl, steps: tr.stepsOf(x), quiz: tr.quizOf(x), practice: x.practice })),
+        people: members.map((u) => ({ userId: u.userId, name: u.name || u.email, enrolled: inCourse.includes(u.userId) })),
+      };
+    }),
+    saveCourse: protectedProcedure
+      .input(orgInput.extend({ id: z.number().int().optional(), title: z.string().trim().min(1).max(120), blurb: z.string().trim().max(240), word: z.string().trim().max(24), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), trainerUserId: z.number().int().nullable() }))
+      .mutation(async ({ ctx, input }) => {
+        await requireMember(ctx, input.organizationId, "admin");
+        const tr = await import("./work/training");
+        const { organizationId, id, ...rest } = input;
+        if (id) {
+          if (!tr.course(organizationId, id)) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+          tr.saveCourse(organizationId, id, rest);
+          return { id };
+        }
+        return { id: tr.createCourse(organizationId, rest, ctx.user.name || ctx.user.email).id };
+      }),
+    archiveCourse: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      (await import("./work/training")).archiveCourse(input.organizationId, input.id);
+      return { ok: true };
+    }),
+    addStarter: protectedProcedure.input(orgInput).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      const tr = await import("./work/training");
+      return { id: tr.addStarter(input.organizationId, ctx.user.name || ctx.user.email, ctx.user.id).id };
+    }),
+    saveModule: protectedProcedure
+      .input(
+        orgInput.extend({
+          courseId: z.number().int(),
+          id: z.number().int().optional(),
+          title: z.string().trim().min(1).max(160),
+          summary: z.string().trim().max(200),
+          videoUrl: z.string().trim().max(500),
+          steps: z.array(z.string().max(400)).max(30),
+          quiz: z.object({ question: z.string().trim().min(1).max(400), options: z.array(z.string().trim().min(1).max(200)).min(2).max(6), answer: z.number().int().min(0).max(5), right: z.string().trim().max(300), wrong: z.string().trim().max(300) }).nullable(),
+          practice: z.string().trim().max(1000),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        await requireMember(ctx, input.organizationId, "admin");
+        const tr = await import("./work/training");
+        const { organizationId, courseId, id, ...rest } = input;
+        if (!tr.course(organizationId, courseId)) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+        if (rest.quiz && rest.quiz.answer >= rest.quiz.options.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick which answer is right." });
+        if (id) {
+          const mod = tr.moduleById(organizationId, id);
+          if (!mod || mod.courseId !== courseId) throw new TRPCError({ code: "NOT_FOUND", message: "That module is gone." });
+          tr.saveModule(organizationId, id, rest);
+          return { id };
+        }
+        return { id: tr.addModule(organizationId, courseId, rest).id };
+      }),
+    removeModule: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      (await import("./work/training")).removeModule(input.organizationId, input.id);
+      return { ok: true };
+    }),
+    moveModule: protectedProcedure.input(orgInput.extend({ id: z.number().int(), dir: z.union([z.literal(-1), z.literal(1)]) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      (await import("./work/training")).moveModule(input.organizationId, input.id, input.dir);
+      return { ok: true };
+    }),
+    enroll: protectedProcedure.input(orgInput.extend({ courseId: z.number().int(), userId: z.number().int(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      const tr = await import("./work/training");
+      if (!tr.course(input.organizationId, input.courseId)) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+      if (!(await db.getOrganizationMembership(input.organizationId, input.userId))) throw new TRPCError({ code: "BAD_REQUEST", message: "That person is not in this workspace." });
+      tr.setEnrolled(input.organizationId, input.courseId, input.userId, input.on);
+      return { ok: true };
+    }),
+  }),
+
   bench: router({
     view: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);

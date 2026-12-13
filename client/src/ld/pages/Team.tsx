@@ -241,7 +241,7 @@ export default function Team() {
 
       <div className="ld-card" style={{ overflow: "hidden" }}>
         {members.length > 0 && (
-          <div className="ld-keep" style={{ display: "grid", gridTemplateColumns: COLS, gap: 16, padding: "12px 18px 8px", borderBottom: "1px solid #eef2f0", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--ld-muted)" }}>
+          <div className="ld-keep" style={{ display: "grid", gridTemplateColumns: COLS, gap: 16, padding: "12px 18px 8px", borderBottom: "1px solid #eef2f0", fontSize: 11, fontWeight: 700, color: "var(--ld-muted)" }}>
             <span />
             <span>Person</span>
             <span>Work hours this month</span>

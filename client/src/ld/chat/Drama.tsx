@@ -503,7 +503,7 @@ function Timeline({ e }: { e: Ep }) {
   const fmt = (x: number) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, "0")}`;
   return (
     <div style={{ border: "1px solid var(--ld-line)", borderRadius: 10, overflow: "hidden", background: "var(--ld-surface)" }}>
-      <div className="ld-tl" style={{ display: "grid", gridTemplateColumns: "100px minmax(0,1.6fr) minmax(0,1.3fr) minmax(0,1fr)", gap: 12, padding: "9px 16px", fontSize: 11, fontWeight: 700, color: "var(--ld-muted)", textTransform: "uppercase", letterSpacing: "0.06em", borderBottom: "1px solid #eef2f0" }}>
+      <div className="ld-tl" style={{ display: "grid", gridTemplateColumns: "100px minmax(0,1.6fr) minmax(0,1.3fr) minmax(0,1fr)", gap: 12, padding: "9px 16px", fontSize: 11, fontWeight: 700, color: "var(--ld-muted)", borderBottom: "1px solid #eef2f0" }}>
         <span>Time</span><span>Shot</span><span>Voice-over and caption</span><span>Sound</span>
       </div>
       {e.shots.map((s) => {

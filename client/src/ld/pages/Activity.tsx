@@ -94,7 +94,7 @@ export default function Activity() {
         {shown.length === 0 && <div className="ld-empty">{feed.isLoading ? "Loading..." : tab === "you" ? "Nothing needs you right now." : "Nothing here yet. Your employees' handoffs and finished work show up here."}</div>}
         {groups.map((g) => (
           <React.Fragment key={g.label}>
-            <div style={{ padding: "10px 18px", fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", textTransform: "uppercase", letterSpacing: ".06em", background: "var(--ld-page)", borderBottom: "1px solid var(--ld-line)" }}>{g.label}</div>
+            <div style={{ padding: "10px 18px", fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", letterSpacing: ".06em", background: "var(--ld-page)", borderBottom: "1px solid var(--ld-line)" }}>{g.label}</div>
             {g.rows.map((r) => {
               const emp = employees.find((e) => e.id === r.employeeId);
               const tag = TAGS[r.tag];
@@ -162,7 +162,7 @@ function PeopleTab({ tz }: { tz: string }) {
       {rows.length === 0 && <div className="ld-empty">{q.isLoading ? "Loading..." : "Nothing yet. What people do in the app shows up here."}</div>}
       {groups.map((g) => (
         <React.Fragment key={g.label}>
-          <div style={{ padding: "10px 18px", fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", textTransform: "uppercase", letterSpacing: ".06em", background: "var(--ld-page)", borderBottom: "1px solid var(--ld-line)" }}>{g.label}</div>
+          <div style={{ padding: "10px 18px", fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", letterSpacing: ".06em", background: "var(--ld-page)", borderBottom: "1px solid var(--ld-line)" }}>{g.label}</div>
           {g.rows.map((r) => {
             const isOpen = open === r.id;
             const expandable = !!r.before;

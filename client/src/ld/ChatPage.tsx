@@ -846,7 +846,7 @@ function ScheduleCard({ events }: { events: NonNullable<Card["events"]> }) {
         if (e.day) lastDay = e.day;
         return (
           <React.Fragment key={i}>
-            {header && <div style={{ padding: "10px 16px 6px", fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", textTransform: "uppercase", letterSpacing: "0.06em", borderTop: i ? "1px solid var(--ld-line)" : 0 }}>{header}</div>}
+            {header && <div style={{ padding: "10px 16px 6px", fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", borderTop: i ? "1px solid var(--ld-line)" : 0 }}>{header}</div>}
             <div className="ld-sched" style={{ display: "grid", gridTemplateColumns: "170px minmax(0,1fr) 200px", gap: 14, padding: "11px 16px", borderBottom: i < events.length - 1 ? "1px solid #eef2f0" : 0, fontSize: 14, alignItems: "center", background: e.clash ? "#fdf6ee" : undefined }}>
               <b>{e.when}</b>
               <span style={{ overflowWrap: "anywhere" }}>{e.title}{e.clash ? <span className="ld-small" style={{ color: "var(--ld-warn)", marginLeft: 8, fontWeight: 700 }}>Overlaps</span> : null}</span>

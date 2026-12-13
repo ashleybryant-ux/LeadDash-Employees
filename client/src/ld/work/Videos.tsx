@@ -214,7 +214,7 @@ function PlanView({
           <span className="ld-lbl">Hook (first 2 seconds)</span>
           <span style={{ fontSize: 15, fontWeight: 700 }}>{p.hook || "Not written."}</span>
         </div>
-        <div style={{ ...sh, fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", textTransform: "uppercase", letterSpacing: "0.06em", paddingTop: 10, paddingBottom: 10 }}>
+        <div style={{ ...sh, fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", paddingTop: 10, paddingBottom: 10 }}>
           <span>Time</span>
           <span>Shot</span>
           <span>Say</span>

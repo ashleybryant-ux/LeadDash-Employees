@@ -419,7 +419,7 @@ function Calendar({ all, drafts, tz, emp }: { all: PostRow[]; drafts: PostRow[];
       <div className="ld-calwrap" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 250px", gap: 16, alignItems: "start" }}>
         <div className="ld-cal ld-keep" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", borderLeft: "1px solid var(--ld-line)", borderTop: "1px solid var(--ld-line)", background: "var(--ld-surface)" }}>
           {DOW.map((d) => (
-            <div key={d} style={{ fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", textTransform: "uppercase", letterSpacing: ".06em", padding: 8, borderRight: "1px solid var(--ld-line)", borderBottom: "1px solid var(--ld-line)", background: "var(--ld-page)" }}>{d}</div>
+            <div key={d} style={{ fontSize: 12, fontWeight: 700, color: "var(--ld-muted)", letterSpacing: ".06em", padding: 8, borderRight: "1px solid var(--ld-line)", borderBottom: "1px solid var(--ld-line)", background: "var(--ld-page)" }}>{d}</div>
           ))}
           {days.map((day) => {
             const key = day.y * 10000 + day.m * 100 + day.d;
