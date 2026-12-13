@@ -92,7 +92,7 @@ export function OnboardingQuestionCard({ emp, qkey }: { emp: EmployeeRow; qkey: 
         ))}
         {!done && (
           <div className="ld-row" style={{ gap: 8, paddingTop: 4 }}>
-            <button type="button" className="ld-btn p" style={{ width: 128 }} disabled={answer.isPending} onClick={() => send(f)}>Looks right</button>
+            <button type="button" className="ld-btn p" style={{ width: 128 }} disabled={answer.isPending} onClick={() => send(f)}>Looks Right</button>
             <Link href={`${emp.kind === "custom" ? `/chats/e/${emp.id}` : `/chats/${emp.kind}`}/onboarding`} className="ld-btn" style={{ width: 150 }}>Fix on Onboarding</Link>
           </div>
         )}

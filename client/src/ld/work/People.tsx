@@ -17,7 +17,7 @@ type Tab = "hires" | "leaving" | "customers";
 
 const COLS = "minmax(0,2fr) minmax(0,1.3fr) 130px 160px 128px";
 const STATUS: Record<Item["status"], { label: string; cls: string }> = {
-  to_do: { label: "To do", cls: "gray" },
+  to_do: { label: "To Do", cls: "gray" },
   waiting: { label: "Waiting", cls: "amber" },
   pending: { label: "Pending", cls: "amber" },
   done: { label: "Done", cls: "green" },
@@ -46,7 +46,7 @@ function planText(plan: Plan, fallback: string) {
 
 function OpenPlan({ plan }: { plan: Plan }) {
   if (!plan) return null;
-  return <Link className="ld-btn" href={plan.listId ? `/projects?list=${plan.listId}` : "/chats/projects/work"}>Open plan</Link>;
+  return <Link className="ld-btn" href={plan.listId ? `/projects?list=${plan.listId}` : "/chats/projects/work"}>Open Plan</Link>;
 }
 
 function Lists<K extends string>({ groups }: { groups: Group<K>[] }) {
@@ -360,7 +360,7 @@ function Customers({ list, loading, name }: { list: View["customers"]; loading: 
           <span className="ld-strong">{c.name}</span>
           <span>{fmtDate(c.goLive)}</span>
           <Progress done={c.done} total={c.total} />
-          <Link className="ld-btn" href={c.listId ? `/projects?list=${c.listId}` : "/chats/projects/work"}>Open plan</Link>
+          <Link className="ld-btn" href={c.listId ? `/projects?list=${c.listId}` : "/chats/projects/work"}>Open Plan</Link>
         </div>
       ))}
     </div>

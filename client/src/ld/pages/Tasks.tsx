@@ -9,10 +9,10 @@ const COLS = "minmax(0,2.4fr) 130px minmax(0,1.3fr) 130px 128px";
 type Repeat = "once" | "daily" | "weekdays" | "weekly" | "monthly";
 
 const REPEAT_OPTIONS: { value: Repeat; label: string }[] = [
-  { value: "daily", label: "Every day" },
-  { value: "weekdays", label: "Every weekday" },
-  { value: "weekly", label: "Every week" },
-  { value: "monthly", label: "Every month" },
+  { value: "daily", label: "Every Day" },
+  { value: "weekdays", label: "Every Weekday" },
+  { value: "weekly", label: "Every Week" },
+  { value: "monthly", label: "Every Month" },
   { value: "once", label: "Once" },
 ];
 
@@ -128,7 +128,7 @@ export default function Tasks() {
             setEditing("new");
           }}
         >
-          Add task
+          Add Task
         </button>
       </div>
 

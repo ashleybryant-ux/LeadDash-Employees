@@ -32,7 +32,7 @@ export function PortfoliosPage({ orgId, onPick }: { orgId: number; onPick: (w: W
       <div className="gp-head" style={{ paddingBottom: 14 }}>
         <div className="gp-hrow">
           <span className="gp-ttl" style={{ fontSize: 18 }}>Portfolios</span>
-          <button type="button" className="ld-btn p gp-auto" onClick={() => setMaking(true)}>+ New portfolio</button>
+          <button type="button" className="ld-btn p gp-auto" onClick={() => setMaking(true)}>+ New Portfolio</button>
         </div>
       </div>
       <div className="gp-canvas" style={{ flexDirection: "column" }}>
@@ -52,7 +52,7 @@ export function PortfoliosPage({ orgId, onPick }: { orgId: number; onPick: (w: W
               </span>
             </button>
           ))}
-          <button type="button" className="gp-pcard add" onClick={() => setMaking(true)}>+ New portfolio</button>
+          <button type="button" className="gp-pcard add" onClick={() => setMaking(true)}>+ New Portfolio</button>
         </div>
         {!rows.length && !q.isLoading && <p className="ld-muted" style={{ marginTop: 14 }}>A portfolio holds projects from any folder, so you can watch their status, progress, owners and dates in one place.</p>}
       </div>
@@ -138,13 +138,13 @@ export function PortfolioPage({ orgId, id, onPick, onOpenTask }: { orgId: number
           </span>
           <span className="ld-row">
             {d.canEdit && <button type="button" className="ld-btn" onClick={() => setStatus({ kind: "portfolio", itemId: p.id, name: p.name })}>{d.status ? "Update status" : "Set status"}</button>}
-            {d.canEdit && <button type="button" className="ld-btn p" onClick={() => setAdding(true)}>+ Add work</button>}
+            {d.canEdit && <button type="button" className="ld-btn p" onClick={() => setAdding(true)}>+ Add Work</button>}
             {d.canEdit && (
               <Menu label="Portfolio options">
                 {(close) => (
                   <>
-                    <button type="button" role="menuitem" onClick={() => { setEditing(true); close(); }}>Edit name, color or owner</button>
-                    <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?page=portfolio&id=${p.id}`); close(); }}>Copy link</button>
+                    <button type="button" role="menuitem" onClick={() => { setEditing(true); close(); }}>Edit Name, Color or Owner</button>
+                    <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?page=portfolio&id=${p.id}`); close(); }}>Copy Link</button>
                     <button type="button" role="menuitem" onClick={() => { archive.mutate({ organizationId: orgId, id: p.id, on: true }); close(); }}>Archive</button>
                     <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete the ${p.name} portfolio? The projects in it stay.`)) remove.mutate({ organizationId: orgId, id: p.id }); close(); }}>Delete</button>
                   </>
@@ -196,9 +196,9 @@ export function PortfolioPage({ orgId, id, onPick, onOpenTask }: { orgId: number
                       {(close) => (
                         <>
                           <button type="button" role="menuitem" onClick={() => { openRow(r); close(); }}>Open</button>
-                          {r.kind === "list" && (r.level === "edit" || r.level === "full") && <button type="button" role="menuitem" onClick={() => { setStatus({ kind: "list", itemId: r.id, name: r.name }); close(); }}>Update status</button>}
-                          <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?${r.kind === "list" ? `list=${r.id}` : `page=portfolio&id=${r.id}`}`); close(); }}>Copy link</button>
-                          <button type="button" role="menuitem" className="danger" onClick={() => { removeWork.mutate({ organizationId: orgId, portfolioId: p.id, rowId: r.itemId }); close(); }}>Remove from portfolio</button>
+                          {r.kind === "list" && (r.level === "edit" || r.level === "full") && <button type="button" role="menuitem" onClick={() => { setStatus({ kind: "list", itemId: r.id, name: r.name }); close(); }}>Update Status</button>}
+                          <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?${r.kind === "list" ? `list=${r.id}` : `page=portfolio&id=${r.id}`}`); close(); }}>Copy Link</button>
+                          <button type="button" role="menuitem" className="danger" onClick={() => { removeWork.mutate({ organizationId: orgId, portfolioId: p.id, rowId: r.itemId }); close(); }}>Remove from Portfolio</button>
                         </>
                       )}
                     </Menu>
@@ -255,8 +255,8 @@ function AddWork({ orgId, d, onClose, onDone }: { orgId: number; d: Portfolio; o
         <div className="ld-between gp-mhead"><b>Add work to {d.portfolio.name}</b><button type="button" className="ld-btn sm" onClick={onClose}>Close</button></div>
         <div style={{ padding: "4px 20px 18px", display: "flex", flexDirection: "column", gap: 10 }}>
           <div className="gp-ftabs" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === "list"} className={tab === "list" ? "on" : ""} onClick={() => setTab("list")}>Existing project</button>
-            <button type="button" role="tab" aria-selected={tab === "new"} className={tab === "new" ? "on" : ""} onClick={() => setTab("new")}>New project</button>
+            <button type="button" role="tab" aria-selected={tab === "list"} className={tab === "list" ? "on" : ""} onClick={() => setTab("list")}>Existing Project</button>
+            <button type="button" role="tab" aria-selected={tab === "new"} className={tab === "new" ? "on" : ""} onClick={() => setTab("new")}>New Project</button>
             <button type="button" role="tab" aria-selected={tab === "portfolio"} className={tab === "portfolio" ? "on" : ""} onClick={() => setTab("portfolio")}>Portfolio</button>
           </div>
           {tab === "list" && (
@@ -276,7 +276,7 @@ function AddWork({ orgId, d, onClose, onDone }: { orgId: number; d: Portfolio; o
           {tab === "new" && (
             <span className="ld-row">
               <input className="ld-in xs" autoFocus style={{ flex: 1 }} aria-label="Project name" placeholder="Project name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && makeList.mutate({ organizationId: orgId, name, folderId: null })} />
-              <button type="button" className="ld-btn p sm gp-auto" disabled={!name.trim() || makeList.isPending || add.isPending} onClick={() => makeList.mutate({ organizationId: orgId, name, folderId: null })}>Make and add</button>
+              <button type="button" className="ld-btn p sm gp-auto" disabled={!name.trim() || makeList.isPending || add.isPending} onClick={() => makeList.mutate({ organizationId: orgId, name, folderId: null })}>Make and Add</button>
             </span>
           )}
           {tab === "portfolio" && (
@@ -355,7 +355,7 @@ function Dashboard({ rows }: { rows: Row[] }) {
       </div>
       <div className="gp-gl">
         <div className="gp-sec"><b>Projects by status</b></div>
-        {[...byStatus.map((s) => ({ label: STATUS_TEXT[s.k], n: s.n, k: s.k })), { label: "No status", n: none, k: "none" }].map((s) => (
+        {[...byStatus.map((s) => ({ label: STATUS_TEXT[s.k], n: s.n, k: s.k })), { label: "No Status", n: none, k: "none" }].map((s) => (
           <div key={s.k} className="gp-bar">
             <span><span className={`gp-status ${s.k} sm`}>{s.label}</span></span>
             <span className="gp-barlane"><i style={{ width: `${(s.n / Math.max(1, rows.length)) * 100}%`, background: s.k === "on" ? "var(--ld-accent)" : s.k === "risk" ? "#d97706" : s.k === "off" ? "#c2253c" : "var(--ld-soft)" }} /></span>

@@ -293,13 +293,13 @@ export default function Huddle() {
       <section style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", minHeight: "100vh", background: "var(--ld-page)" }}>
         <header className="ld-hud-head">
           <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-            <h1 style={{ margin: 0, fontWeight: 800, fontSize: 18 }}>Team huddle</h1>
+            <h1 style={{ margin: 0, fontWeight: 800, fontSize: 18 }}>Team Huddle</h1>
             {live && <span className="ld-pill green">{`${live.inMeeting ? "In your meeting" : "Live"} · ${elapsed(live.createdAt, now)}`}</span>}
           </div>
           {live &&
             (live.inMeeting ? (
               <button type="button" className="ld-btn" disabled={takeOut.isPending} onClick={() => takeOut.mutate({ organizationId: currentOrgId, id: live.id })}>
-                Take them out
+                Take Them Out
               </button>
             ) : (
               <form
@@ -326,7 +326,7 @@ export default function Huddle() {
                   <span className="ld-lbl">Last huddle</span>
                   <span style={{ fontWeight: 800 }}>{`${last.lines.length} lines · notes and action items went to Simone and Nora`}</span>
                 </div>
-                <Link href="/chats/coo/work" className="ld-btn p">Open notes</Link>
+                <Link href="/chats/coo/work" className="ld-btn p">Open Notes</Link>
               </div>
             )}
             <div className="ld-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
@@ -350,7 +350,7 @@ export default function Huddle() {
             <div style={{ padding: "22px 28px", display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span className="ld-lbl">{`In the huddle (${inHuddle.length})`}</span>
-                <button type="button" className="ld-btn" aria-expanded={whoOpen} onClick={() => setWhoOpen(!whoOpen)}>Who's in</button>
+                <button type="button" className="ld-btn" aria-expanded={whoOpen} onClick={() => setWhoOpen(!whoOpen)}>Who's In</button>
               </div>
               {whoOpen && whoPicker}
               <div className="ld-hud-tiles">
@@ -379,7 +379,7 @@ export default function Huddle() {
               {blocked && (
                 <div className="ld-card" style={{ padding: "12px 16px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                   <span style={{ fontSize: 14, flex: 1, minWidth: 0 }}>{`Your browser blocked ${blocked.name}'s voice.`}</span>
-                  <button type="button" className="ld-btn p" onClick={playBlocked}>Play sound</button>
+                  <button type="button" className="ld-btn p" onClick={playBlocked}>Play Sound</button>
                 </div>
               )}
               <ErrorLine error={say.error || bring.error || takeOut.error || members.error} />

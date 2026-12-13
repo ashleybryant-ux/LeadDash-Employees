@@ -391,9 +391,9 @@ function DecisionRow({ d, owner, open, onToggle }: { d: Q; owner: string; open: 
                     {decide.isPending ? "Saving..." : picked ? `Approve ${picked.label.replace(/^Option /, "")}` : "Approve"}
                   </button>
                 )}
-                {d.canDecide && <button type="button" className="ld-btn" onClick={() => setMode("back")}>Send back</button>}
-                <button type="button" className="ld-btn" onClick={() => setMode("note")}>Add note</button>
-                {d.link && <Link href={d.link} className="ld-btn">Open work</Link>}
+                {d.canDecide && <button type="button" className="ld-btn" onClick={() => setMode("back")}>Send Back</button>}
+                <button type="button" className="ld-btn" onClick={() => setMode("note")}>Add Note</button>
+                {d.link && <Link href={d.link} className="ld-btn">Open Work</Link>}
                 <button type="button" className="ld-btn" disabled={later.isPending} onClick={() => later.mutate({ organizationId: orgId, id: d.id! })}>Later</button>
               </>
             )}
@@ -597,16 +597,16 @@ function WaitingRow({ w, open, onToggle }: { w: W; open: boolean; onToggle: () =
               </>
             ) : owed ? (
               <>
-                <button type="button" className="ld-btn" onClick={startEdit}>Edit nudge</button>
+                <button type="button" className="ld-btn" onClick={startEdit}>Edit Nudge</button>
                 {w.ownerLabel === null && <button type="button" className="ld-btn" disabled={send.isPending || !w.email} onClick={() => send.mutate({ organizationId: orgId, id: w.id })}>{send.isPending ? "Sending..." : "Send now"}</button>}
-                <button type="button" className="ld-btn" disabled={finish.isPending} onClick={() => finish.mutate({ organizationId: orgId, id: w.id, how: "done" })}>Mark done</button>
+                <button type="button" className="ld-btn" disabled={finish.isPending} onClick={() => finish.mutate({ organizationId: orgId, id: w.id, how: "done" })}>Mark Done</button>
               </>
             ) : (
               <>
                 <button type="button" className="ld-btn" onClick={startEdit}>Edit</button>
-                {w.owner !== "you" && <button type="button" className="ld-btn" disabled={finish.isPending} onClick={() => finish.mutate({ organizationId: orgId, id: w.id, how: "mine" })}>I'll do it</button>}
-                <button type="button" className="ld-btn" disabled={finish.isPending} onClick={() => finish.mutate({ organizationId: orgId, id: w.id, how: "done" })}>Mark done</button>
-                <button type="button" className="ld-btn" disabled={finish.isPending} onClick={() => finish.mutate({ organizationId: orgId, id: w.id, how: "dismissed" })}>Not a promise</button>
+                {w.owner !== "you" && <button type="button" className="ld-btn" disabled={finish.isPending} onClick={() => finish.mutate({ organizationId: orgId, id: w.id, how: "mine" })}>I'll Do It</button>}
+                <button type="button" className="ld-btn" disabled={finish.isPending} onClick={() => finish.mutate({ organizationId: orgId, id: w.id, how: "done" })}>Mark Done</button>
+                <button type="button" className="ld-btn" disabled={finish.isPending} onClick={() => finish.mutate({ organizationId: orgId, id: w.id, how: "dismissed" })}>Not a Promise</button>
               </>
             )}
           </Buttons>
@@ -819,7 +819,7 @@ function RulesTab() {
               <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>Drafts replies for</span>
               <Chips label="Drafts replies for" options={inboxChoices.drafts.map((f) => ({ key: f.key, label: f.label }))} value={draft.inbox.drafts} onToggle={(k) => setDraft({ ...draft, inbox: { ...draft.inbox, drafts: toggle(draft.inbox.drafts, k as string) } })} />
               <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>Sends without asking</span>
-              <Chips label="Sends without asking" options={[{ key: "yes", label: "Meeting confirmations" }, { key: "no", label: "Nothing" }]} value={[draft.inbox.autoSend ? "yes" : "no"]} onToggle={(k) => setDraft({ ...draft, inbox: { ...draft.inbox, autoSend: k === "yes" } })} />
+              <Chips label="Sends without asking" options={[{ key: "yes", label: "Meeting Confirmations" }, { key: "no", label: "Nothing" }]} value={[draft.inbox.autoSend ? "yes" : "no"]} onToggle={(k) => setDraft({ ...draft, inbox: { ...draft.inbox, autoSend: k === "yes" } })} />
               <label htmlFor="inbox-never" style={{ fontWeight: 700 }}>Never opens mail labeled</label>
               <input id="inbox-never" className="ld-in" style={{ maxWidth: 260 }} value={draft.inbox.never} onChange={(e) => setDraft({ ...draft, inbox: { ...draft.inbox, never: e.target.value } })} />
               <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>Checks for new mail every</span>

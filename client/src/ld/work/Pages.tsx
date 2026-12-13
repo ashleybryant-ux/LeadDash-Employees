@@ -12,9 +12,9 @@ const COLS = "minmax(0,1.6fr) 140px 150px 160px 128px";
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   building: { label: "Building", cls: "gray" },
-  ready: { label: "Ready for review", cls: "amber" },
+  ready: { label: "Ready for Review", cls: "amber" },
   approved: { label: "Approved", cls: "green" },
-  failed: { label: "Didn't finish", cls: "red" },
+  failed: { label: "Didn't Finish", cls: "red" },
 };
 
 /** Jordan's Work tab: landing and website pages built as HTML, previewed, copied into the site builder. */
@@ -58,8 +58,8 @@ export default function Pages({ emp }: { emp: EmployeeRow }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="ld-lbl" id="pg-type">Type</span>
           <div className="ld-row" role="group" aria-labelledby="pg-type">
-            <button type="button" className={`ld-btn sm ${pageType === "landing" ? "p" : ""}`} style={{ width: 120 }} aria-pressed={pageType === "landing"} onClick={() => setPageType("landing")}>Landing page</button>
-            <button type="button" className={`ld-btn sm ${pageType === "website" ? "p" : ""}`} style={{ width: 120 }} aria-pressed={pageType === "website"} onClick={() => setPageType("website")}>Website page</button>
+            <button type="button" className={`ld-btn sm ${pageType === "landing" ? "p" : ""}`} style={{ width: 120 }} aria-pressed={pageType === "landing"} onClick={() => setPageType("landing")}>Landing Page</button>
+            <button type="button" className={`ld-btn sm ${pageType === "website" ? "p" : ""}`} style={{ width: 120 }} aria-pressed={pageType === "website"} onClick={() => setPageType("website")}>Website Page</button>
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -201,8 +201,8 @@ function PagePanel({ id, status, progress }: { id: number; status: string; progr
       <div className="ld-pg-actions">
         <button type="button" className="ld-btn p" disabled={!hasPage} onClick={copy}>{copied ? "Copied" : "Copy HTML"}</button>
         <button type="button" className="ld-btn" disabled={!hasPage} onClick={download}>Download</button>
-        <a className={`ld-btn ${hasPage ? "" : "disabled"}`} href={docUrl || undefined} target="_blank" rel="noreferrer" aria-disabled={!hasPage}>Full screen</a>
-        <button type="button" className="ld-btn" disabled={!hasPage || status === "building"} onClick={() => setAsking((v) => !v)}>Ask for changes</button>
+        <a className={`ld-btn ${hasPage ? "" : "disabled"}`} href={docUrl || undefined} target="_blank" rel="noreferrer" aria-disabled={!hasPage}>Full Screen</a>
+        <button type="button" className="ld-btn" disabled={!hasPage || status === "building"} onClick={() => setAsking((v) => !v)}>Ask for Changes</button>
         <button type="button" className="ld-btn" disabled={!hasPage || status === "building" || d?.page.status === "approved"} onClick={() => approve.mutate({ organizationId: currentOrgId, id })}>{d?.page.status === "approved" ? "Approved" : "Approve"}</button>
       </div>
     </div>

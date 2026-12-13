@@ -17,12 +17,12 @@ type NewHire = { offerLetter?: string; paperwork: ChecklistItem[]; credentialing
 const LICENSES = ["LPC", "LMFT", "LCSW", "Licensed candidate", "LADC", "LMHC", "Psychologist", "None"];
 const CHECK_PILL: Record<Check["status"], { label: string; cls: string }> = {
   clear: { label: "Clear", cls: "green" },
-  flag: { label: "Look closer", cls: "red" },
-  manual: { label: "Check by hand", cls: "amber" },
-  needs_setup: { label: "Needs setup", cls: "gray" },
+  flag: { label: "Look Closer", cls: "red" },
+  manual: { label: "Check by Hand", cls: "amber" },
+  needs_setup: { label: "Needs Setup", cls: "gray" },
 };
 const ITEM_PILL: Record<ChecklistItem["status"], { label: string; cls: string }> = {
-  to_do: { label: "To do", cls: "gray" },
+  to_do: { label: "To Do", cls: "gray" },
   waiting: { label: "Waiting", cls: "amber" },
   pending: { label: "Pending", cls: "amber" },
   done: { label: "Done", cls: "green" },
@@ -172,17 +172,17 @@ function TopActions({ tab, roles, applicants, onTab }: { tab: string; roles: Rol
         {(busy || note) && <span className="ld-small ld-muted">{busy ?? note}</span>}
         {tab === "roles" && (
           <button type="button" className="ld-btn p" onClick={() => window.dispatchEvent(new CustomEvent("ld-add-role"))}>
-            Add role
+            Add Role
           </button>
         )}
         {tab === "candidates" && (
           <>
             <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.txt,.md" style={{ display: "none" }} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
             <button type="button" className="ld-btn" disabled={!!busy} onClick={() => fileRef.current?.click()}>
-              Add resumes
+              Add Resumes
             </button>
             <button type="button" className="ld-btn p" disabled={!!busy || !applicants.some((p) => p.stage === "new")} onClick={screenNew}>
-              Screen new
+              Screen New
             </button>
           </>
         )}
@@ -702,7 +702,7 @@ function OfferBox({ p }: { p: Person }) {
             <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Edit</button>
             <button type="button" className="ld-btn" onClick={async () => setCopied(await copy(hire.offerLetter ?? ""))}>{copied ? "Copied" : "Copy letter"}</button>
             {p.email && (
-              <button type="button" className="ld-btn" disabled={email.isPending || p.queued} onClick={() => email.mutate({ organizationId: currentOrgId, id: p.id, purpose: "offer" })}>Offer email</button>
+              <button type="button" className="ld-btn" disabled={email.isPending || p.queued} onClick={() => email.mutate({ organizationId: currentOrgId, id: p.id, purpose: "offer" })}>Offer Email</button>
             )}
           </div>
           <span className="ld-small ld-muted">Have your attorney review offer letters before they go out.</span>
@@ -775,15 +775,15 @@ function ProspectRow({ p, open, onToggle }: { p: Person; open: boolean; onToggle
         {p.queued ? "In Approvals" : "Send email"}
       </button>
     ) : (
-      <button type="button" className="ld-btn p" disabled={!p.sourceUrl} onClick={openProfile}>Open profile</button>
+      <button type="button" className="ld-btn p" disabled={!p.sourceUrl} onClick={openProfile}>Open Profile</button>
     );
     b = <button type="button" className="ld-btn" disabled={move.isPending} onClick={() => go("passed")}>Pass</button>;
   } else if (p.stage === "contacted") {
     a = <button type="button" className="ld-btn p" disabled={move.isPending} onClick={() => go("replied")}>Replied</button>;
-    b = <button type="button" className="ld-btn" disabled={move.isPending} onClick={() => go("dnc")}>Do not contact</button>;
+    b = <button type="button" className="ld-btn" disabled={move.isPending} onClick={() => go("dnc")}>Do Not Contact</button>;
   } else if (p.stage === "replied") {
     a = <button type="button" className="ld-btn p" disabled={move.isPending} onClick={() => go("interview")}>Interview</button>;
-    b = <button type="button" className="ld-btn" disabled={move.isPending} onClick={() => go("dnc")}>Not interested</button>;
+    b = <button type="button" className="ld-btn" disabled={move.isPending} onClick={() => go("dnc")}>Not Interested</button>;
   } else {
     a = <span className="ld-pill gray">Do not contact</span>;
     b = <span />;
@@ -860,7 +860,7 @@ function ProspectDetail({ p }: { p: Person }) {
               <button type="button" className="ld-btn" disabled={rewrite.isPending} onClick={() => rewrite.mutate({ organizationId: currentOrgId, id: p.id })}>{rewrite.isPending ? "Writing..." : "Rewrite"}</button>
               <button type="button" className="ld-btn" disabled={!p.message} onClick={async () => setCopied(await copy(p.message ?? ""))}>{copied ? "Copied" : "Copy message"}</button>
               {p.stage === "prospect" && (
-                <button type="button" className="ld-btn p" disabled={sent.isPending} onClick={() => sent.mutate({ organizationId: currentOrgId, id: p.id })}>Mark sent</button>
+                <button type="button" className="ld-btn p" disabled={sent.isPending} onClick={() => sent.mutate({ organizationId: currentOrgId, id: p.id })}>Mark Sent</button>
               )}
             </>
           )}
@@ -868,8 +868,8 @@ function ProspectDetail({ p }: { p: Person }) {
         <ErrorLine error={rewrite.error || saveMsg.error || sent.error} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {p.stage === "prospect" && p.email && p.sourceUrl && <a className="ld-btn" href={p.sourceUrl} target="_blank" rel="noreferrer noopener">Open profile</a>}
-        {p.stage === "prospect" && <button type="button" className="ld-btn" disabled={move.isPending} onClick={() => move.mutate({ organizationId: currentOrgId, id: p.id, stage: "dnc" })}>Do not contact</button>}
+        {p.stage === "prospect" && p.email && p.sourceUrl && <a className="ld-btn" href={p.sourceUrl} target="_blank" rel="noreferrer noopener">Open Profile</a>}
+        {p.stage === "prospect" && <button type="button" className="ld-btn" disabled={move.isPending} onClick={() => move.mutate({ organizationId: currentOrgId, id: p.id, stage: "dnc" })}>Do Not Contact</button>}
       </div>
     </div>
   );
@@ -960,7 +960,7 @@ function Checklist({ p, list, title, items }: { p: Person; list: "paperwork" | "
               </select>
             </div>
           ))}
-          <button type="button" className="ld-btn sm" style={{ marginTop: 6 }} onClick={() => setRows((r) => [...r, { item: "", detail: "", status: "to_do" }])}>Add item</button>
+          <button type="button" className="ld-btn sm" style={{ marginTop: 6 }} onClick={() => setRows((r) => [...r, { item: "", detail: "", status: "to_do" }])}>Add Item</button>
           <ErrorLine error={save.error} />
         </>
       )}

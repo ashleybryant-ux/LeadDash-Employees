@@ -55,7 +55,7 @@ export function ColdReviewCard({ id }: { id: number }) {
         <ErrorLine error={apply.error} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {r.status === "waiting" && <button type="button" className="ld-btn p" disabled={apply.isPending} onClick={() => apply.mutate({ organizationId: currentOrgId, id })}>Approve changes</button>}
+        {r.status === "waiting" && <button type="button" className="ld-btn p" disabled={apply.isPending} onClick={() => apply.mutate({ organizationId: currentOrgId, id })}>Approve Changes</button>}
         <Link href={work} className="ld-btn ld-av-link-plain">Open</Link>
       </div>
     </div>
@@ -81,7 +81,7 @@ export function PrecallCard({ id }: { id: number }) {
         )}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <Link href={`${work}?tab=precall&report=${id}`} className="ld-btn p ld-av-link-plain">Open report</Link>
+        <Link href={`${work}?tab=precall&report=${id}`} className="ld-btn p ld-av-link-plain">Open Report</Link>
       </div>
     </div>
   );

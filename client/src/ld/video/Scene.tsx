@@ -19,7 +19,7 @@ type Shot = SceneV["shots"][number];
 
 const PILL: Record<SceneV["status"], { cls: string; label: string }> = {
   script: { cls: "amber", label: "Draft" },
-  keyframes: { cls: "amber", label: "Ready to make" },
+  keyframes: { cls: "amber", label: "Ready to Make" },
   making: { cls: "blue", label: "Making" },
   ready: { cls: "green", label: "Ready" },
   failed: { cls: "red", label: "Stopped" },
@@ -291,7 +291,7 @@ export function SceneCard({ id, bare = false }: { id: number; bare?: boolean }) 
           ) : (
             <>
               <button type="button" className="ld-btn" style={{ width: 150 }} disabled={style.isPending} onClick={() => setPicking(true)}>{style.isPending ? "Changing..." : "Change style"}</button>
-              <button type="button" className="ld-btn" style={{ width: 150 }} aria-pressed={rewriting} onClick={() => setRewriting(!rewriting)}>Rewrite scene</button>
+              <button type="button" className="ld-btn" style={{ width: 150 }} aria-pressed={rewriting} onClick={() => setRewriting(!rewriting)}>Rewrite Scene</button>
               {bare && <button type="button" className="ld-btn" style={{ width: 150 }} disabled={remove.isPending} onClick={() => remove.mutate({ organizationId: orgId, id: v.id })}>Remove</button>}
               <button type="button" className="ld-btn p" style={{ width: 150 }} disabled={make.isPending || (!allPictures && v.status !== "failed")} onClick={() => make.mutate({ organizationId: orgId, id: v.id })}>
                 {make.isPending ? "Starting..." : v.status === "failed" ? "Try again" : ready ? "Make it again" : "Make the scene"}

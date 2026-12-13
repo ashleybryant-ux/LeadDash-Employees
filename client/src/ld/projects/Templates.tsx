@@ -55,7 +55,7 @@ export function TemplatesPage({ orgId, onPick, onOpenTask, refresh }: { orgId: n
                   <button type="button" className="ld-btn sm" onClick={() => setEditing(null)}>Cancel</button>
                   <button type="button" className="ld-btn p sm" disabled={update.isPending} onClick={() => update.mutate({ organizationId: orgId, ...editing })}>Save</button>
                 </span>
-                <button type="button" className="gp-link danger" style={{ alignSelf: "flex-start" }} onClick={() => window.confirm(`Delete the template "${t.name}"?`) && remove.mutate({ organizationId: orgId, id: t.id })}>Delete template</button>
+                <button type="button" className="gp-link danger" style={{ alignSelf: "flex-start" }} onClick={() => window.confirm(`Delete the template "${t.name}"?`) && remove.mutate({ organizationId: orgId, id: t.id })}>Delete Template</button>
               </div>
             ) : (
               <div key={t.id} className="gp-tpl">
@@ -120,7 +120,7 @@ function UseTemplate({ orgId, t, folders, lists, onClose, onMade }: { orgId: num
           <b style={{ fontSize: 17 }}>Use "{t.name}"</b>
           <span className="ld-row">
             <button type="button" className="ld-btn" onClick={onClose}>Cancel</button>
-            <button type="button" className="ld-btn p" disabled={use.isPending || (t.kind === "task" && !listId)} onClick={go}>Make it</button>
+            <button type="button" className="ld-btn p" disabled={use.isPending || (t.kind === "task" && !listId)} onClick={go}>Make It</button>
           </span>
         </div>
         <div className="gp-xedit" style={{ padding: "4px 20px 20px" }}>
@@ -222,7 +222,7 @@ export function UseTaskTemplate({ orgId, listId, lists, onClose, onMade }: { org
           <b style={{ fontSize: 17 }}>New task from a template</b>
           <span className="ld-row">
             <button type="button" className="ld-btn" onClick={onClose}>Cancel</button>
-            <button type="button" className="ld-btn p" disabled={!id || !list || use.isPending} onClick={() => id && list && use.mutate({ organizationId: orgId, id, listId: list })}>Make it</button>
+            <button type="button" className="ld-btn p" disabled={!id || !list || use.isPending} onClick={() => id && list && use.mutate({ organizationId: orgId, id, listId: list })}>Make It</button>
           </span>
         </div>
         <div className="gp-xedit" style={{ padding: "4px 20px 20px" }}>

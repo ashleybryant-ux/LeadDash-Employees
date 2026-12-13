@@ -112,12 +112,12 @@ export function DocPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: num
               <Menu label="Doc options">
                 {(close) => (
                   <>
-                    <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?page=doc&id=${d.doc.id}`); close(); }}>Copy link</button>
-                    <button type="button" role="menuitem" onClick={() => { window.print(); close(); }}>Print or save as PDF</button>
-                    {canEdit && <button type="button" role="menuitem" onClick={() => { addPage.mutate({ organizationId: orgId, parentId: d.doc.id, title: "New page" }); close(); }}>Add a page</button>}
-                    {canEdit && <button type="button" role="menuitem" onClick={() => { setSaveTpl(true); close(); }}>Save as a template</button>}
+                    <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?page=doc&id=${d.doc.id}`); close(); }}>Copy Link</button>
+                    <button type="button" role="menuitem" onClick={() => { window.print(); close(); }}>Print or Save as PDF</button>
+                    {canEdit && <button type="button" role="menuitem" onClick={() => { addPage.mutate({ organizationId: orgId, parentId: d.doc.id, title: "New page" }); close(); }}>Add a Page</button>}
+                    {canEdit && <button type="button" role="menuitem" onClick={() => { setSaveTpl(true); close(); }}>Save as a Template</button>}
                     {canEdit && <button type="button" role="menuitem" onClick={() => { archive.mutate({ organizationId: orgId, id: d.doc.id, on: !d.doc.archived }); close(); }}>{d.doc.archived ? "Restore" : "Archive"}</button>}
-                    {canEdit && <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete "${d.doc.title}"${d.pages.length ? " and its pages" : ""}?`)) removeDoc.mutate({ organizationId: orgId, id: d.doc.id }); close(); }}>Delete doc</button>}
+                    {canEdit && <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete "${d.doc.title}"${d.pages.length ? " and its pages" : ""}?`)) removeDoc.mutate({ organizationId: orgId, id: d.doc.id }); close(); }}>Delete Doc</button>}
                   </>
                 )}
               </Menu>
@@ -214,7 +214,7 @@ function DocRead({ orgId, d, pageRef, onOpenTask }: { orgId: number; d: D; pageR
                 ))}
               </select>
               <button type="button" onClick={() => setMode("")}>Cancel</button>
-              <button type="button" className="on" disabled={!listId || makeTask.isPending} onClick={() => listId && makeTask.mutate({ organizationId: orgId, id: d.doc.id, text: sel.text, listId })}>Make it</button>
+              <button type="button" className="on" disabled={!listId || makeTask.isPending} onClick={() => listId && makeTask.mutate({ organizationId: orgId, id: d.doc.id, text: sel.text, listId })}>Make It</button>
             </span>
           ) : (
             <span className="gp-pop-form">
@@ -280,7 +280,7 @@ function DocSide({ orgId, d, onPick, onOpenTask, heads, onJump, addPage }: { org
       {d.pages.map((p) => (
         <button key={p.id} type="button" className="gp-doc-out" style={{ paddingLeft: 12 }} onClick={() => onPick({ scope: "doc", id: p.id })}>· {p.title}</button>
       ))}
-      <button type="button" className="gp-doc-out add" onClick={addPage}>+ Add a page</button>
+      <button type="button" className="gp-doc-out add" onClick={addPage}>+ Add a Page</button>
       {d.comments.length > 0 && (
         <>
           <h4>Comments</h4>
@@ -337,8 +337,8 @@ const SLASH: PopItem[] = [
   { label: "Heading 1", sub: "Big section title", icon: "H1", run: (e) => e.chain().focus().setHeading({ level: 1 }).run() },
   { label: "Heading 2", sub: "Section title", icon: "H2", run: (e) => e.chain().focus().setHeading({ level: 2 }).run() },
   { label: "Heading 3", sub: "Small title", icon: "H3", run: (e) => e.chain().focus().setHeading({ level: 3 }).run() },
-  { label: "Bulleted list", icon: "•", run: (e) => e.chain().focus().toggleBulletList().run() },
-  { label: "Numbered list", icon: "1.", run: (e) => e.chain().focus().toggleOrderedList().run() },
+  { label: "Bulleted List", icon: "•", run: (e) => e.chain().focus().toggleBulletList().run() },
+  { label: "Numbered List", icon: "1.", run: (e) => e.chain().focus().toggleOrderedList().run() },
   { label: "Checklist", icon: "☑", run: (e) => e.chain().focus().toggleTaskList().run() },
   { label: "Table", sub: "3 columns, 3 rows", icon: "▦", run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { label: "Quote", icon: "“", run: (e) => e.chain().focus().toggleBlockquote().run() },

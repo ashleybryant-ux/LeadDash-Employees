@@ -128,7 +128,7 @@ function BenchPage() {
         <span className="l">{e.bio.support[0] ?? ""}</span>
         {manage && <button type="button" className="ld-btn p bring" disabled={bring.isPending} onClick={() => onBring(e)}>{PLUS}{`Bring on ${e.name}`}</button>}
         {manage && <button type="button" className="ld-btn" onClick={() => navigate(`/bench/${e.kind === "custom" ? `e${e.id}` : e.kind}`)}>{MIC}Interview</button>}
-        <button type="button" className="ld-btn" onClick={() => setBio(e.kind)}>Read bio</button>
+        <button type="button" className="ld-btn" onClick={() => setBio(e.kind)}>Read Bio</button>
       </div>
     </div>
   );
@@ -138,20 +138,11 @@ function BenchPage() {
     <Page rail="bench" maxWidth={1240}>
       <div className="ld-between" style={{ alignItems: "flex-end", flexWrap: "wrap" }}>
         <div>
-          <h1 className="ld-h1" style={{ fontSize: 28 }}>The bench</h1>
+          <h1 className="ld-h1">AI Team</h1>
           <p className="ld-body" style={{ margin: "4px 0 0", color: "var(--ld-text2)" }}>
             {!manage ? "Everyone who can join the team. Read any bio." : v?.ehrStart ? "Your plan includes the three who work with LeadDash EHR. Interview anyone." : `Interview anyone. Bring on the ones you want.${v?.startLimit ? ` Start with up to ${v.startLimit}.` : ""}`}
           </p>
         </div>
-        {v && (
-          <Link href="/chats" className="ld-bench-meter">
-            <span className="faces">{team.slice(0, 6).map((e) => <Photo key={e.id} e={e} />)}</span>
-            <span>
-              <b>{v.startLimit ? `${team.length} of ${Math.max(v.startLimit, team.length)}` : team.length}</b>
-              <small>{onVacation.length ? `on your team · ${onVacation.length} on vacation` : "on your team"}</small>
-            </span>
-          </Link>
-        )}
       </div>
       {lim && (
         <div className="ld-bench-warn" role="alert">
@@ -160,17 +151,43 @@ function BenchPage() {
             <p>{lim.body}</p>
           </div>
           <div className="ld-row">
-            {lim.plans && <Link href="/workspace" className="ld-btn p">See plans</Link>}
+            {lim.plans && <Link href="/workspace" className="ld-btn p">See Plans</Link>}
             <button type="button" className="ld-btn" onClick={() => setWarn(null)}>{lim.plans ? "Not now" : "OK"}</button>
           </div>
         </div>
       )}
       <ErrorLine error={q.error || bring.error} />
       {v && <span className="ld-bench-hours">{manage ? "Interviews use work hours. Bios are free to read." : "Owners and admins interview and bring on employees. You can read every bio."}</span>}
+      {team.length > 0 && (
+        <section style={{ marginTop: 18 }}>
+          <h2 className="ld-hl" style={{ margin: "0 0 12px", fontSize: 24 }}>{`On Your Team (${v?.startLimit ? `${team.length} of ${Math.max(v.startLimit, team.length)}` : team.length})`}</h2>
+          <div className="ld-bench-grid">
+            {team.map((e) => {
+              const href = e.kind === "custom" ? `/chats/e/${e.id}` : `/chats/${e.kind}`;
+              return (
+                <div key={e.id} className="ld-bench-card">
+                  <button type="button" className="ld-bench-photo" aria-label={`Read ${e.name}'s bio`} onClick={() => setBio(e.kind === "custom" ? `e${e.id}` : e.kind)}>
+                    <Photo e={e} />
+                  </button>
+                  <div className="ld-bench-body">
+                    <b>{e.name}</b>
+                    <span className="r">{e.roleTitle}</span>
+                    <span className="l">{e.bio.support[0] ?? ""}</span>
+                    <Link href={href} className="ld-btn p" style={{ textDecoration: "none", textAlign: "center" }}>Open Chat</Link>
+                    <Link href={`${href}/work`} className="ld-btn" style={{ textDecoration: "none", textAlign: "center" }}>See Work</Link>
+                    <button type="button" className="ld-btn" onClick={() => setBio(e.kind === "custom" ? `e${e.id}` : e.kind)}>Read Bio</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {benched.length > 0 && <h2 className="ld-hl" style={{ margin: "28px 0 0", fontSize: 24 }}>Available to Bring On</h2>}
+        </section>
+      )}
       {onVacation.length > 0 && (
         <section className="ld-bench-vac" style={{ backgroundImage: `linear-gradient(180deg, rgba(3, 28, 46, .78) 0%, rgba(3, 28, 46, .35) 45%, rgba(3, 28, 46, .1) 100%), url(${BEACH})` }}>
           <div>
-            <h2><span aria-hidden="true">🏖️</span> On vacation</h2>
+            <h2><span aria-hidden="true">🏖️</span> On Vacation</h2>
             <p>No jobs, no work hours, no spot on the team.</p>
           </div>
           <div className="ld-bench-grid">{onVacation.map((e) => <AwayCard key={e.id} e={e} manage={manage} onBring={() => onBring(e)} onBio={() => setBio(e.kind)} busy={bring.isPending} />)}</div>
@@ -199,7 +216,7 @@ function BenchPage() {
       )}
       {rest.length > 0 && (
         <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {ehr.length > 0 && <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>The rest of the bench</h2>}
+          {ehr.length > 0 && <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>The Rest of the Bench</h2>}
           <FolderTabs tabs={["All", ...depts].map((d) => ({ key: d, label: d }))} value={depts.includes(tab) ? tab : "All"} onChange={setTab}>
             <div className="ld-bench-grid" style={{ padding: 16 }}>{shown.map(card)}</div>
           </FolderTabs>
@@ -250,10 +267,10 @@ function AwayCard({ e, manage, onBring, onBio, busy }: { e: Emp; manage: boolean
               <ErrorLine error={change.error} />
             </div>
           ) : (
-            <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Change date</button>
+            <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Change Date</button>
           )
         ) : (
-          <button type="button" className="ld-btn" onClick={onBio}>Read bio</button>
+          <button type="button" className="ld-btn" onClick={onBio}>Read Bio</button>
         )}
       </div>
     </div>
@@ -291,7 +308,7 @@ function BioBox({ e, manage, onClose, onBring, busy }: { e: Emp; manage: boolean
           )}
           <div className="ld-row" style={{ flexWrap: "wrap", marginTop: 14 }}>
             {e.onTeam ? (
-              <Link href={chatHref(e)} className="ld-btn p">Open chat</Link>
+              <Link href={chatHref(e)} className="ld-btn p">Open Chat</Link>
             ) : !manage ? null : e.away && !e.away.canReturn ? (
               <button type="button" className="ld-btn" style={{ width: "auto", padding: "0 16px" }} disabled>{e.away.kind === "vacation" ? `Back ${dayText(e.away.returnFrom)}` : `Rehirable ${dayText(e.away.until)}`}</button>
             ) : e.away ? (
@@ -390,7 +407,7 @@ function InterviewPage({ kind }: { kind: string }) {
       <Rail active="bench" />
       <section className="ld-iv">
         <aside className="ld-iv-side">
-          <Link href="/bench" className="ld-btn" style={{ width: "auto", padding: "0 14px", alignSelf: "flex-start" }}>Back to bench</Link>
+          <Link href="/bench" className="ld-btn" style={{ width: "auto", padding: "0 14px", alignSelf: "flex-start" }}>Back to Bench</Link>
           <div className="ld-iv-photo">
             <Photo e={e} />
             <span className={`ld-iv-speaking ${speaking ? "on" : ""}`}>
@@ -405,7 +422,7 @@ function InterviewPage({ kind }: { kind: string }) {
           <ul className="ld-iv-caps">{e.bio.support.map((s) => <li key={s}>{s}</li>)}</ul>
           <div className="ld-iv-btns">
             {e.onTeam ? (
-              <Link href={chatHref(e)} className="ld-btn p">Open chat</Link>
+              <Link href={chatHref(e)} className="ld-btn p">Open Chat</Link>
             ) : e.away && !e.away.canReturn ? (
               <button type="button" className="ld-btn" style={{ width: "auto", padding: "0 16px" }} disabled>{e.away.kind === "vacation" ? `Back ${dayText(e.away.returnFrom)}` : `Rehirable ${dayText(e.away.until)}`}</button>
             ) : e.away ? (
@@ -446,7 +463,7 @@ function InterviewPage({ kind }: { kind: string }) {
                 <p>{lim.body}</p>
               </div>
               <div className="ld-row">
-                {lim.plans && <Link href="/workspace" className="ld-btn p">See plans</Link>}
+                {lim.plans && <Link href="/workspace" className="ld-btn p">See Plans</Link>}
                 <button type="button" className="ld-btn" onClick={() => setWarn(false)}>{lim.plans ? "Not now" : "OK"}</button>
               </div>
             </div>
@@ -454,7 +471,7 @@ function InterviewPage({ kind }: { kind: string }) {
           {blocked && (
             <div className="ld-row" style={{ padding: "0 24px 10px", gap: 10 }}>
               <span className="ld-small">{`Your browser blocked ${e.name}'s voice.`}</span>
-              <button type="button" className="ld-btn" onClick={() => play(blocked)}>Play voice</button>
+              <button type="button" className="ld-btn" onClick={() => play(blocked)}>Play Voice</button>
             </div>
           )}
           <div style={{ padding: "0 24px" }}><ErrorLine error={ask.error || bring.error || q.error} /></div>

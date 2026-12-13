@@ -40,7 +40,7 @@ export function TaskModal({ orgId, id, onClose, onOpen, onEditFields, onSaveTemp
         <div className="gp-tpane-h">
           <span className="ld-small ld-muted gp-ell">{d ? [d.list.folderName, d.list.name].filter(Boolean).join(" › ") : ""}</span>
           <span className="ld-row">
-            {onFull && <button type="button" className="ld-btn sm" onClick={onFull}>Open full</button>}
+            {onFull && <button type="button" className="ld-btn sm" onClick={onFull}>Open Full</button>}
             <button type="button" className="ld-btn sm" onClick={onClose}>Close</button>
           </span>
         </div>
@@ -150,7 +150,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
       </div>
         <span className="ld-row">
           {canEdit && doneStatus && t.status !== doneStatus.name && (
-            <button type="button" className="ld-btn sm" disabled={up.isPending} onClick={() => up.mutate({ organizationId: orgId, id: t.id, patch: { status: doneStatus.name } })}>Mark done</button>
+            <button type="button" className="ld-btn sm" disabled={up.isPending} onClick={() => up.mutate({ organizationId: orgId, id: t.id, patch: { status: doneStatus.name } })}>Mark Done</button>
           )}
           {meW && canComment && (
             <button type="button" className="ld-btn sm" aria-pressed={watching} onClick={() => up.mutate({ organizationId: orgId, id: t.id, patch: { watchers: watching ? t.watchers.filter((w) => !(w.type === "user" && w.id === meW.id)) : [...t.watchers, meW] } })}>
@@ -162,8 +162,8 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
             <Menu label="Task options">
               {(close) => (
                 <>
-                  <button type="button" role="menuitem" onClick={() => { onSaveTemplate(t.id); close(); }}>Save as a template</button>
-                  <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?task=${t.id}`); close(); }}>Copy link</button>
+                  <button type="button" role="menuitem" onClick={() => { onSaveTemplate(t.id); close(); }}>Save as a Template</button>
+                  <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?task=${t.id}`); close(); }}>Copy Link</button>
                 </>
               )}
             </Menu>
@@ -207,7 +207,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
         <div className="gp-xsec">
           <b className="gp-sub-h ld-between">
             Custom fields
-            {onEditFields && d.level === "full" && <button type="button" className="gp-link" onClick={onEditFields}>Edit list fields</button>}
+            {onEditFields && d.level === "full" && <button type="button" className="gp-link" onClick={onEditFields}>Edit List Fields</button>}
           </b>
           <div className="gp-tf2">
             {d.list.fields.map((f) => (
@@ -389,7 +389,7 @@ function TimeBox({ orgId, d, canEdit, me, person, refresh }: { orgId: number; d:
     <div className="gp-xsec">
       <b className="gp-sub-h ld-between">
         Time
-        {canEdit && !form && <button type="button" className="gp-link" onClick={() => setForm({ who: me ? `user:${me.id}` : "", day: todayMdy(), dur: "", note: "", billable: true })}>+ Add time</button>}
+        {canEdit && !form && <button type="button" className="gp-link" onClick={() => setForm({ who: me ? `user:${me.id}` : "", day: todayMdy(), dur: "", note: "", billable: true })}>+ Add Time</button>}
       </b>
       <div className="gp-timer">
         {mine ? (
@@ -796,7 +796,7 @@ function EditTask({ orgId, d, onDone, onClose }: { orgId: number; d: Detail; onD
             onClose();
           }}
         >
-          Delete task
+          Delete Task
         </button>
       </div>
     </>

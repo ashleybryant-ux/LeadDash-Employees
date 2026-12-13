@@ -192,7 +192,7 @@ export default function Calendar() {
           { key: "day", label: "Day" },
           { key: "week", label: "Week" },
           { key: "month", label: "Month" },
-          { key: "who", label: "Who's on what" },
+          { key: "who", label: "Who's on What" },
         ]}
         value={view}
         onChange={go}
@@ -301,7 +301,7 @@ function NextBar() {
       <span className="ld-cal-next-btns">
         {m.precallId ? (
           <Link href={`/chats/outreach/work?tab=precall&report=${m.precallId}`} className="ld-btn" style={{ background: "#24403a", borderColor: "#24403a", color: "#fff" }}>
-            Pre-call report
+            Pre-Call Report
           </Link>
         ) : null}
         {startZoom ? (
@@ -587,7 +587,7 @@ function Detail({ item, tz, onClose }: { item: Item; tz: string; onClose: () => 
         ))}
         {item.precallId ? (
           <Link href={`/chats/outreach/work?tab=precall&report=${item.precallId}`} className="ld-btn" style={{ width: "100%" }}>
-            Pre-call report
+            Pre-Call Report
           </Link>
         ) : null}
         {n && !n.locked && upcoming && n.status !== "ready" && (
@@ -597,7 +597,7 @@ function Detail({ item, tz, onClose }: { item: Item; tz: string; onClose: () => 
         )}
         {n && n.status === "ready" && (
           <Link href="/chats/coo/work" className="ld-btn" style={{ width: "100%" }}>
-            Read the notes
+            Read the Notes
           </Link>
         )}
         {item.link && item.kind !== "event" && (
@@ -626,7 +626,7 @@ function DaySide({ ymd, today, tz, items, onWho, onPick }: { ymd: string; today:
       <span className="ld-lbl" style={{ marginTop: 6 }}>Team</span>
       {team.length ? team.map((i) => line({ ...i, title: i.title.replace(/^[^:]+:\s*/, "") }, i.who)) : <span className="ld-small ld-muted">Nothing scheduled.</span>}
       <button type="button" className="ld-btn" style={{ width: "100%" }} onClick={onWho}>
-        Who's on what
+        Who's on What
       </button>
     </aside>
   );
@@ -654,7 +654,7 @@ function WhoView() {
         tabs={[
           { key: "all", label: "Everyone" },
           { key: "people", label: "People" },
-          { key: "ai", label: "AI team" },
+          { key: "ai", label: "AI Team" },
           { key: "needs", label: `Needs you (${needs.length})` },
         ]}
         value={tab}
@@ -716,12 +716,12 @@ function WhoLine({ r, tz, open, onToggle }: { r: WhoRow; tz: string; open: boole
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {r.chat && (
               <Link href={r.chat} className="ld-btn p">
-                Open chat
+                Open Chat
               </Link>
             )}
             {r.work && (
               <Link href={r.work} className="ld-btn">
-                See work
+                See Work
               </Link>
             )}
           </div>

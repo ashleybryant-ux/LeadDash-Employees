@@ -205,12 +205,12 @@ export default function Articles({ emp }: { emp: EmployeeRow }) {
                       </>
                     ) : a.status === "published" && a.externalReference ? (
                       <a className="ld-btn p" href={a.externalReference} target="_blank" rel="noreferrer noopener">
-                        View post
+                        View Post
                       </a>
                     ) : failed ? (
                       <>
                         <button type="button" className="ld-btn p" disabled={review.isPending} onClick={() => review.mutate({ organizationId: currentOrgId, itemId: a.id, action: "retry" })}>
-                          Try again
+                          Try Again
                         </button>
                         <span className="ld-small ld-muted">{failed}</span>
                       </>
@@ -221,7 +221,7 @@ export default function Articles({ emp }: { emp: EmployeeRow }) {
                             Approve
                           </button>
                           <button type="button" className="ld-btn" disabled={review.isPending} onClick={() => review.mutate({ organizationId: currentOrgId, itemId: a.id, action: "request_revisions" })}>
-                            Send back
+                            Send Back
                           </button>
                         </>
                       )

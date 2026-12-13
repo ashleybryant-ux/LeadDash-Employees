@@ -45,13 +45,13 @@ export function PlatformTag({ platform, name, size = 22 }: { platform: Platform;
 
 export function SetStatus({ status }: { status: SetRow["status"] | "none" | "left" }) {
   const map: Record<string, { cls: string; label: string }> = {
-    review: { cls: "amber", label: "Waiting for you" },
+    review: { cls: "amber", label: "Waiting for You" },
     approved: { cls: "green", label: "Approved" },
     skipped: { cls: "gray", label: "Skipped" },
     writing: { cls: "gray", label: "Writing" },
     replaced: { cls: "gray", label: "Replaced" },
-    none: { cls: "gray", label: "Not yet" },
-    left: { cls: "gray", label: "Left out" },
+    none: { cls: "gray", label: "Not Yet" },
+    left: { cls: "gray", label: "Left Out" },
   };
   const m = map[status] ?? map.none;
   return <span className={`ld-pill ${m.cls}`}>{m.label}</span>;
@@ -153,13 +153,13 @@ export function SetActions({ s, text, onEdit }: { s: SetRow; text: string; onEdi
         <div className="ld-row" style={{ flexWrap: "wrap" }}>
           <button type="button" className="ld-btn p sm gp-auto" disabled={busy} onClick={() => approve.mutate({ organizationId: currentOrgId, id: s.id })}>Approve</button>
           <button type="button" className="ld-btn sm gp-auto" disabled={busy} onClick={onEdit}>Edit</button>
-          <button type="button" className="ld-btn sm gp-auto" disabled={busy} onClick={() => setAsking((v) => !v)}>Another version</button>
+          <button type="button" className="ld-btn sm gp-auto" disabled={busy} onClick={() => setAsking((v) => !v)}>Another Version</button>
           <button type="button" className="ld-btn sm gp-auto" disabled={busy} onClick={() => skip.mutate({ organizationId: currentOrgId, id: s.id })}>Skip {s.name}</button>
         </div>
         {asking && (
           <div className="ld-row" style={{ gap: 8 }}>
             <input className="ld-in" style={{ maxWidth: 360 }} placeholder="What to change (optional)" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && rewrite.mutate({ organizationId: currentOrgId, id: s.id, note })} />
-            <button type="button" className="ld-btn p sm gp-auto" disabled={busy} onClick={() => rewrite.mutate({ organizationId: currentOrgId, id: s.id, note })}>Write it</button>
+            <button type="button" className="ld-btn p sm gp-auto" disabled={busy} onClick={() => rewrite.mutate({ organizationId: currentOrgId, id: s.id, note })}>Write It</button>
             <button type="button" className="ld-btn sm gp-auto" onClick={() => setAsking(false)}>Cancel</button>
           </div>
         )}
@@ -173,7 +173,7 @@ export function SetActions({ s, text, onEdit }: { s: SetRow; text: string; onEdi
         <SetStatus status="approved" />
         <button type="button" className="ld-btn sm gp-auto" onClick={copy}>{copied ? "Copied" : s.audio ? "Copy script" : "Copy text"}</button>
         {s.imageUrl && <a className="ld-btn sm gp-auto" href={s.imageUrl} download target="_blank" rel="noreferrer noopener">{s.video ? "Download cover" : "Download image"}</a>}
-        {s.audioUrl && <a className="ld-btn sm gp-auto" href={s.audioUrl} download target="_blank" rel="noreferrer noopener">Download audio</a>}
+        {s.audioUrl && <a className="ld-btn sm gp-auto" href={s.audioUrl} download target="_blank" rel="noreferrer noopener">Download Audio</a>}
         <button type="button" className="ld-btn sm gp-auto" onClick={onEdit}>Edit</button>
         <ErrorLine error={err} />
       </div>
@@ -266,9 +266,9 @@ export function AdBudgetCard({ id }: { id: number }) {
           <div className="ld-row" style={{ padding: "10px 14px 14px", flexWrap: "wrap" }}>
             {!taken ? (
               <>
-                <button type="button" className="ld-btn p sm gp-auto" disabled={start.isPending} onClick={() => start.mutate({ organizationId: currentOrgId, id: c.id, mode: c.splitMode === "even" ? "even" : "reese" })}>Use this split</button>
-                <button type="button" className="ld-btn sm gp-auto" onClick={() => setEditing(true)}>Change it</button>
-                <button type="button" className="ld-btn sm gp-auto" disabled={start.isPending} onClick={() => start.mutate({ organizationId: currentOrgId, id: c.id, mode: "even" })}>Split evenly</button>
+                <button type="button" className="ld-btn p sm gp-auto" disabled={start.isPending} onClick={() => start.mutate({ organizationId: currentOrgId, id: c.id, mode: c.splitMode === "even" ? "even" : "reese" })}>Use This Split</button>
+                <button type="button" className="ld-btn sm gp-auto" onClick={() => setEditing(true)}>Change It</button>
+                <button type="button" className="ld-btn sm gp-auto" disabled={start.isPending} onClick={() => start.mutate({ organizationId: currentOrgId, id: c.id, mode: "even" })}>Split Evenly</button>
               </>
             ) : (
               <button type="button" className="ld-btn sm gp-auto" onClick={() => setEditing(true)}>Edit</button>
@@ -306,8 +306,8 @@ export function BudgetEditor({ c, onDone, onSaved }: { c: CampaignView; onDone: 
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       <div className="ld-row" style={{ padding: "10px 14px 0", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" className="ld-btn sm gp-auto" onClick={reese}>Use Reese's split</button>
-        <button type="button" className="ld-btn sm gp-auto" onClick={even}>Split evenly</button>
+        <button type="button" className="ld-btn sm gp-auto" onClick={reese}>Use Reese's Split</button>
+        <button type="button" className="ld-btn sm gp-auto" onClick={even}>Split Evenly</button>
       </div>
       <div className="ad-form" style={{ gridTemplateColumns: "150px 140px 140px 80px" }}>
         <label className="ad-f"><span className="k">Total budget</span><input className="ld-in" value={budget} onChange={(e) => setBudget(e.target.value)} /></label>

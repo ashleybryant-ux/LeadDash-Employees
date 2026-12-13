@@ -7,7 +7,7 @@ import { fmtDate } from "../meta";
 import { StatusActions, StatusPill, StepList, longDate, mdy, type SopFull, type SopStep } from "./shared";
 
 const AREAS = [
-  { key: "front_desk", label: "Front desk" },
+  { key: "front_desk", label: "Front Desk" },
   { key: "billing", label: "Billing" },
   { key: "clinical", label: "Clinical" },
   { key: "marketing", label: "Marketing" },
@@ -170,7 +170,7 @@ function Editor({ s, onDone }: { s: SopFull; onDone: () => void }) {
         </div>
       </section>
       <section className="ld-card">
-        <div className="sop-hd"><b>Steps</b><button type="button" className="ld-btn" onClick={() => setSteps((all) => [...all, { title: "", detail: "", imageUrl: null }])}>Add step</button></div>
+        <div className="sop-hd"><b>Steps</b><button type="button" className="ld-btn" onClick={() => setSteps((all) => [...all, { title: "", detail: "", imageUrl: null }])}>Add Step</button></div>
         <div style={{ padding: "4px 18px 14px" }}>
           {steps.map((st, i) => (
             <div key={i} className="sop-estep">
@@ -185,7 +185,7 @@ function Editor({ s, onDone }: { s: SopFull; onDone: () => void }) {
                   Replace
                   <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => void replace(i, e.target.files?.[0])} />
                 </label>
-                <button type="button" className="ld-btn xs" onClick={() => set(i, { imageUrl: null })} disabled={!st.imageUrl}>No shot</button>
+                <button type="button" className="ld-btn xs" onClick={() => set(i, { imageUrl: null })} disabled={!st.imageUrl}>No Shot</button>
                 <button type="button" className="ld-btn xs" onClick={() => move(i, -1)} disabled={i === 0}>Up</button>
                 <button type="button" className="ld-btn xs" onClick={() => move(i, 1)} disabled={i === steps.length - 1}>Down</button>
                 <button type="button" className="ld-btn xs" style={{ color: "var(--ld-bad)" }} onClick={() => setSteps((all) => all.filter((_, k) => k !== i))}>Remove</button>

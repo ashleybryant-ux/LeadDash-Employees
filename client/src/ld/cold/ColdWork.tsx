@@ -162,7 +162,7 @@ export default function ColdWork({ emp }: { emp: EmployeeRow }) {
         value={tab}
         onChange={setTab}
         tabs={[
-          { key: "cold", label: "Cold email" },
+          { key: "cold", label: "Cold Email" },
           { key: "leads", label: `Lead list (${n(leads.data?.counts.total)})` },
           { key: "campaigns", label: `Campaigns (${camps.data?.list.length ?? 0})` },
           { key: "replies", label: `Replies (${(replies.data ?? []).filter((r) => r.status === "open").length})` },
@@ -213,7 +213,7 @@ function ColdEmail({ v }: { v: Overview }) {
         label={`Today, ${today}`}
         buttons={
           <>
-            {!v.paused && <button type="button" className="ld-btn" disabled={pause.isPending} onClick={() => pause.mutate({ organizationId: orgId, paused: true })}>Pause sending</button>}
+            {!v.paused && <button type="button" className="ld-btn" disabled={pause.isPending} onClick={() => pause.mutate({ organizationId: orgId, paused: true })}>Pause Sending</button>}
             <button type="button" className="ld-btn" onClick={() => setSettings(!settings)}>{settings ? "Close settings" : "Settings"}</button>
           </>
         }
@@ -298,9 +298,9 @@ function Inboxes({ v }: { v: Overview }) {
               <KV rows={[["Last 7 days", `${n(i.sent7)} sent, ${n(i.bounced7)} bounced, ${n(i.replies7)} replies`], ["Warmup score", i.warmupScore != null ? String(i.warmupScore) : ""], ["Why", i.reason ?? ""], ["Resting since", fmt(i.restedAt)]]} />
               <Buttons>
                 {i.status === "healthy" ? (
-                  <button type="button" className="ld-btn" disabled={rest.isPending} onClick={() => rest.mutate({ organizationId: orgId, id: i.id, rest: true })}>Rest it</button>
+                  <button type="button" className="ld-btn" disabled={rest.isPending} onClick={() => rest.mutate({ organizationId: orgId, id: i.id, rest: true })}>Rest It</button>
                 ) : (
-                  <button type="button" className="ld-btn p" disabled={rest.isPending} onClick={() => rest.mutate({ organizationId: orgId, id: i.id, rest: false })}>Put it back</button>
+                  <button type="button" className="ld-btn p" disabled={rest.isPending} onClick={() => rest.mutate({ organizationId: orgId, id: i.id, rest: false })}>Put it Back</button>
                 )}
               </Buttons>
             </div>
@@ -331,8 +331,8 @@ function Review({ r }: { r: NonNullable<Overview["review"]> }) {
       buttons={
         waiting ? (
           <>
-            <button type="button" className="ld-btn p" disabled={apply.isPending} onClick={() => apply.mutate({ organizationId: orgId, id: r.id })}>Approve changes</button>
-            <button type="button" className="ld-btn" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ organizationId: orgId, id: r.id })}>Not now</button>
+            <button type="button" className="ld-btn p" disabled={apply.isPending} onClick={() => apply.mutate({ organizationId: orgId, id: r.id })}>Approve Changes</button>
+            <button type="button" className="ld-btn" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ organizationId: orgId, id: r.id })}>Not Now</button>
           </>
         ) : (
           <Link href="/chats/outreach" className="ld-btn ld-av-link-plain">Ask Jada</Link>
@@ -469,8 +469,8 @@ function ColdSettings({ v }: { v: Overview }) {
         buttons={
           adding === null ? (
             <>
-              <button type="button" className="ld-btn" disabled={dl.isPending} onClick={() => dl.mutate({ organizationId: orgId })}>Download list</button>
-              <button type="button" className="ld-btn" onClick={() => setAdding("")}>Add people</button>
+              <button type="button" className="ld-btn" disabled={dl.isPending} onClick={() => dl.mutate({ organizationId: orgId })}>Download List</button>
+              <button type="button" className="ld-btn" onClick={() => setAdding("")}>Add People</button>
             </>
           ) : (
             <>
@@ -499,8 +499,8 @@ function ColdSettings({ v }: { v: Overview }) {
 
 const QUICK: { key: string; label: string }[] = [
   { key: "", label: "All" },
-  { key: "group_owner", label: "Group owners" },
-  { key: "solo_owner", label: "Solo owners" },
+  { key: "group_owner", label: "Group Owners" },
+  { key: "solo_owner", label: "Solo Owners" },
   { key: "ehr_simplepractice", label: "SimplePractice" },
   { key: "hiring", label: "Hiring" },
 ];
@@ -644,9 +644,9 @@ function LeadRow({ l, open, onToggle, cols }: { l: Lead; open: boolean; onToggle
             {pre.isSuccess && <span className="ld-small" style={{ color: "var(--ld-accent-dark)" }}>The pre-call report is on its way. It shows on the Pre-call tab.</span>}
           </div>
           <Buttons>
-            {(l.stage === "in_campaign" || l.stage === "queued") && <button type="button" className="ld-btn" disabled={stop.isPending} onClick={() => stop.mutate({ organizationId: orgId, id: l.id })}>Stop emails</button>}
-            <button type="button" className="ld-btn" disabled={pre.isPending} onClick={() => pre.mutate({ organizationId: orgId, leadId: l.id })}>Pre-call report</button>
-            {l.stage !== "dnc" && <button type="button" className="ld-btn" disabled={dnc.isPending} onClick={() => dnc.mutate({ organizationId: orgId, emails: [l.email], reason: "Added by you" })}>Do not contact</button>}
+            {(l.stage === "in_campaign" || l.stage === "queued") && <button type="button" className="ld-btn" disabled={stop.isPending} onClick={() => stop.mutate({ organizationId: orgId, id: l.id })}>Stop Emails</button>}
+            <button type="button" className="ld-btn" disabled={pre.isPending} onClick={() => pre.mutate({ organizationId: orgId, leadId: l.id })}>Pre-Call Report</button>
+            {l.stage !== "dnc" && <button type="button" className="ld-btn" disabled={dnc.isPending} onClick={() => dnc.mutate({ organizationId: orgId, emails: [l.email], reason: "Added by you" })}>Do Not Contact</button>}
           </Buttons>
         </div>
       )}
@@ -690,7 +690,7 @@ function AddLeads({ onDone }: { onDone: () => void }) {
         </>
       }
     >
-      <Seg label="Source" value={source} onChange={(x) => { setSource(x); setResult(null); }} options={[{ key: "platform", label: "LeadDash platform" }, { key: "instantly", label: "Instantly" }, { key: "file", label: "Upload a file" }]} />
+      <Seg label="Source" value={source} onChange={(x) => { setSource(x); setResult(null); }} options={[{ key: "platform", label: "LeadDash Platform" }, { key: "instantly", label: "Instantly" }, { key: "file", label: "Upload a File" }]} />
       {source === "platform" && <span style={{ fontSize: 14, lineHeight: 1.6 }}>In the LeadDash platform, open Contacts, filter by the tag for your list, select all, and export them as a CSV. Then add that file here.</span>}
       {source === "file" && <span style={{ fontSize: 14, lineHeight: 1.6 }}>A CSV with an email column: a state license list, a spreadsheet saved as CSV, or any export.</span>}
       {source === "instantly" && <span style={{ fontSize: 14, lineHeight: 1.6 }}>Jada copies the leads already in your Instantly workspace onto the list (up to 5,000 at a time).</span>}
@@ -977,7 +977,7 @@ function ReplyRow({ r, open, onToggle, cols }: { r: Reply; open: boolean; onTogg
                   <>
                     {r.draft && <button type="button" className="ld-btn p" disabled={send.isPending} onClick={() => send.mutate({ organizationId: orgId, id: r.id })}>{send.isPending ? "Sending..." : "Approve"}</button>}
                     <button type="button" className="ld-btn" onClick={() => setText(r.draft ?? "")}>{r.draft ? "Edit" : "Write answer"}</button>
-                    <button type="button" className="ld-btn" disabled={take.isPending} onClick={() => take.mutate({ organizationId: orgId, id: r.id })}>I'll take it</button>
+                    <button type="button" className="ld-btn" disabled={take.isPending} onClick={() => take.mutate({ organizationId: orgId, id: r.id })}>I'll Take It</button>
                   </>
                 )}
               </>
@@ -1041,7 +1041,7 @@ function Precalls({ list }: { list: Precall[] }) {
           <ErrorLine error={run.error} />
         </Card>
       ) : (
-        <Card buttons={<button type="button" className="ld-btn p" onClick={() => setForm({ person: "", practice: "", website: "", meetingAt: "" })}>Run a report</button>}>
+        <Card buttons={<button type="button" className="ld-btn p" onClick={() => setForm({ person: "", practice: "", website: "", meetingAt: "" })}>Run a Report</button>}>
           <span className="ld-small" style={{ color: "var(--ld-text2)", lineHeight: 1.6 }}>Public business information only. No home addresses, family, health or personal accounts. Every fact shows where it came from, and anything not confirmed is marked Likely or Unknown. Any employee can run one in chat: "Run a pre-call report on Bayou Family Therapy."</span>
         </Card>
       )}
@@ -1189,7 +1189,7 @@ function PrecallRow({ r, open, onToggle, cols }: { r: Precall; open: boolean; on
           <Buttons>
             {(r.status === "ready" || r.status === "done") && <button type="button" className="ld-btn p" disabled={doc.isPending} onClick={() => doc.mutate({ organizationId: orgId, id: r.id })}>Download</button>}
             {r.status !== "running" && <button type="button" className="ld-btn" disabled={refreshRun.isPending} onClick={() => refreshRun.mutate({ organizationId: orgId, id: r.id })}>Refresh</button>}
-            {r.status === "ready" && !r.after && after === null && <button type="button" className="ld-btn" onClick={() => setAfter("")}>After the call</button>}
+            {r.status === "ready" && !r.after && after === null && <button type="button" className="ld-btn" onClick={() => setAfter("")}>After the Call</button>}
             {r.status === "ready" && r.after && <button type="button" className="ld-btn p" disabled={approve.isPending} onClick={() => approve.mutate({ organizationId: orgId, id: r.id })}>Approve</button>}
             {r.status === "ready" && r.after && <button type="button" className="ld-btn" onClick={() => setAfter("")}>Redo</button>}
             <button type="button" className="ld-btn" disabled={remove.isPending} onClick={() => remove.mutate({ organizationId: orgId, id: r.id })}>Remove</button>
@@ -1223,23 +1223,23 @@ const FIELDS: Record<string, { key: string; label: string; rows?: number }[]> = 
     { key: "meaning", label: "What it usually means" },
     { key: "goal", label: "Goal of the answer" },
     { key: "facts", label: "Facts Jada can use", rows: 3 },
-    { key: "never", label: "Never say", rows: 2 },
+    { key: "never", label: "Never Say", rows: 2 },
     { key: "escalate", label: "Send to you when" },
-    { key: "example", label: "Example answer", rows: 4 },
+    { key: "example", label: "Example Answer", rows: 4 },
   ],
   battle: [
     { key: "doesWell", label: "What they do well" },
-    { key: "differs", label: "Where LeadDash differs", rows: 2 },
-    { key: "dontClaim", label: "Don't claim" },
-    { key: "whySwitch", label: "Why people switch" },
-    { key: "questions", label: "Questions to ask", rows: 2 },
+    { key: "differs", label: "Where LeadDash Differs", rows: 2 },
+    { key: "dontClaim", label: "Don't Claim" },
+    { key: "whySwitch", label: "Why People Switch" },
+    { key: "questions", label: "Questions to Ask", rows: 2 },
   ],
-  fact: [{ key: "text", label: "The fact", rows: 3 }],
+  fact: [{ key: "text", label: "The Fact", rows: 3 }],
   never: [],
   example: [
-    { key: "said", label: "They said", rows: 3 },
-    { key: "draft", label: "Jada's draft", rows: 3 },
-    { key: "better", label: "Your answer", rows: 3 },
+    { key: "said", label: "They Said", rows: 3 },
+    { key: "draft", label: "Jada's Draft", rows: 3 },
+    { key: "better", label: "Your Answer", rows: 3 },
     { key: "tag", label: "Type" },
   ],
 };
@@ -1262,8 +1262,8 @@ function Playbook({ v }: { v?: Overview }) {
   const tabs: { key: PTab; label: string }[] = [
     { key: "objection", label: `Objections (${count("objection")})` },
     { key: "battle", label: `Battle cards (${count("battle")})` },
-    { key: "fact", label: "Approved facts" },
-    { key: "never", label: "Never say" },
+    { key: "fact", label: "Approved Facts" },
+    { key: "never", label: "Never Say" },
     { key: "pricing", label: "Pricing" },
     { key: "example", label: `Real examples (${count("example")})` },
   ];

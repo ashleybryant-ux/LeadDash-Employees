@@ -23,7 +23,7 @@ export function SopCard({ id }: { id: number }) {
         <StepList steps={s.steps} limit={3} small />
       </div>
       <div className="sop-ft">
-        <Link href={`/handbook/sop/${s.id}`} className="ld-btn p" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>Open the draft</Link>
+        <Link href={`/handbook/sop/${s.id}`} className="ld-btn p" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>Open the Draft</Link>
         <StatusActions sop={s} reviewerName={s.reviewerName} />
       </div>
     </div>

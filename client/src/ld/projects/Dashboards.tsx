@@ -23,19 +23,19 @@ type Card = Outputs["pj"]["dashboards"]["dashboards"][number]["cards"][number];
 type CardData = Outputs["pj"]["dashboardData"]["cards"][number];
 const TYPES: { type: Card["type"]; label: string; title: string }[] = [
   { type: "count", label: "Number (count of tasks)", title: "Open tasks" },
-  { type: "status", label: "Tasks by status", title: "Tasks by status" },
-  { type: "person", label: "Tasks by person", title: "Open tasks by person" },
+  { type: "status", label: "Tasks by Status", title: "Tasks by status" },
+  { type: "person", label: "Tasks by Person", title: "Open tasks by person" },
   { type: "overdue", label: "Overdue", title: "Overdue by person" },
-  { type: "time", label: "Time tracked", title: "Time tracked" },
+  { type: "time", label: "Time Tracked", title: "Time tracked" },
   { type: "workload", label: "Workload", title: "Workload this week" },
   { type: "trend", label: "Done vs. added", title: "Done vs. added" },
   { type: "burndown", label: "Burndown for a list", title: "Burndown" },
-  { type: "tasks", label: "Task list", title: "Due this week" },
-  { type: "goal", label: "Goal progress", title: "Goal progress" },
+  { type: "tasks", label: "Task List", title: "Due this week" },
+  { type: "goal", label: "Goal Progress", title: "Goal progress" },
   { type: "doc", label: "A doc", title: "A doc" },
   { type: "fieldsum", label: "Custom field total (money, number)", title: "Total" },
   { type: "chart", label: "Chart", title: "Chart" },
-  { type: "ai", label: "AI card", title: "AI card" },
+  { type: "ai", label: "AI Card", title: "AI card" },
   { type: "notes", label: "Notes", title: "Notes" },
   { type: "embed", label: "Embed", title: "Embed" },
   { type: "table", label: "Table", title: "Table" },
@@ -46,9 +46,9 @@ type Row = Hub["dashboards"][number];
 type Tab = "all" | "mine" | "shared" | "private";
 const TABS: [Tab, string][] = [["all", "All"], ["mine", "Mine"], ["shared", "Shared with me"], ["private", "Private"]];
 const TEMPLATES: { key: "simple" | "ai" | "project"; label: string; blurb: string; color: string; icon: string }[] = [
-  { key: "simple", label: "Simple dashboard", blurb: "Open tasks, by status, by person, due this week", color: "#2563eb", icon: "▥" },
-  { key: "ai", label: "AI team center", blurb: "What each employee did, time, handoffs", color: "#7c3aed", icon: "✦" },
-  { key: "project", label: "Project management", blurb: "Progress, overdue, burndown, workload", color: "var(--ld-accent)", icon: "◔" },
+  { key: "simple", label: "Simple Dashboard", blurb: "Open tasks, by status, by person, due this week", color: "#2563eb", icon: "▥" },
+  { key: "ai", label: "AI Team Center", blurb: "What each employee did, time, handoffs", color: "#7c3aed", icon: "✦" },
+  { key: "project", label: "Project Management", blurb: "Progress, overdue, burndown, workload", color: "var(--ld-accent)", icon: "◔" },
 ];
 const fmtAt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 
@@ -107,13 +107,13 @@ function DashHub({ orgId, onPick }: { orgId: number; onPick: (w: Where) => void 
               <span className="ld-row">
                 <input className="ld-in xs" style={{ width: 260 }} autoFocus aria-label="Dashboard name" placeholder="Dashboard name" value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && naming.name.trim() && save.mutate({ organizationId: orgId, name: naming.name, template: naming.template })} />
                 <button type="button" className="ld-btn sm" onClick={() => setNaming(null)}>Cancel</button>
-                <button type="button" className="ld-btn p sm" disabled={!naming.name.trim() || save.isPending} onClick={() => save.mutate({ organizationId: orgId, name: naming.name, template: naming.template })}>Make it</button>
+                <button type="button" className="ld-btn p sm" disabled={!naming.name.trim() || save.isPending} onClick={() => save.mutate({ organizationId: orgId, name: naming.name, template: naming.template })}>Make It</button>
               </span>
             ) : (
               <Menu label="New dashboard" button="+ New dashboard ▾" buttonClass="ld-btn p gp-auto">
                 {(close) => (
                   <>
-                    <button type="button" role="menuitem" onClick={() => { startNaming(); close(); }}>Simple dashboard</button>
+                    <button type="button" role="menuitem" onClick={() => { startNaming(); close(); }}>Simple Dashboard</button>
                     {TEMPLATES.filter((t) => t.key !== "simple").map((t) => (
                       <button key={t.key} type="button" role="menuitem" onClick={() => { startNaming(t.key); close(); }}>{t.label}</button>
                     ))}
@@ -337,9 +337,9 @@ function DashView({ orgId, id, onPick, onOpenTask }: { orgId: number; id: number
               <Menu label="Dashboard options">
                 {(close) => (
                   <>
-                    <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?page=dash&id=${id}`); close(); }}>Copy link</button>
+                    <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?page=dash&id=${id}`); close(); }}>Copy Link</button>
                     {canEdit && <button type="button" role="menuitem" onClick={() => { setNaming(dash.name); close(); }}>Rename</button>}
-                    {canEdit && <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete the dashboard "${dash.name}"?`)) remove.mutate({ organizationId: orgId, id: dash.id }); close(); }}>Delete dashboard</button>}
+                    {canEdit && <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete the dashboard "${dash.name}"?`)) remove.mutate({ organizationId: orgId, id: dash.id }); close(); }}>Delete Dashboard</button>}
                   </>
                 )}
               </Menu>
@@ -352,7 +352,7 @@ function DashView({ orgId, id, onPick, onOpenTask }: { orgId: number; id: number
           <span className="ld-small ld-muted">This week · {data.data ? fmtYmd(data.data.today) : ""}</span>
         </span>
         <span className="gp-tool-r">
-          {dash && canEdit && <button type="button" className="ld-btn p" onClick={() => setLibrary(true)}>+ Add card</button>}
+          {dash && canEdit && <button type="button" className="ld-btn p" onClick={() => setLibrary(true)}>+ Add Card</button>}
         </span>
       </div>
       <div className="gp-canvas" style={{ display: "block" }}>
@@ -370,8 +370,8 @@ function DashView({ orgId, id, onPick, onOpenTask }: { orgId: number; id: number
                         <>
                           <button type="button" role="menuitem" onClick={() => { const cc = cards.find((x) => x.id === c.id); if (cc) setEditCard(cc); close(); }}>Edit</button>
                           <button type="button" role="menuitem" onClick={() => { setCards(cards.map((x) => (x.id === c.id ? { ...x, size: (((x.size ?? 1) % 3) + 1) as 1 | 2 | 3 } : x))); close(); }}>{(c.size ?? 1) === 3 ? "Make it narrow" : "Make it wider"}</button>
-                          {i > 0 && <button type="button" role="menuitem" onClick={() => { move(i, -1); close(); }}>Move earlier</button>}
-                          {i < cards.length - 1 && <button type="button" role="menuitem" onClick={() => { move(i, 1); close(); }}>Move later</button>}
+                          {i > 0 && <button type="button" role="menuitem" onClick={() => { move(i, -1); close(); }}>Move Earlier</button>}
+                          {i < cards.length - 1 && <button type="button" role="menuitem" onClick={() => { move(i, 1); close(); }}>Move Later</button>}
                           <button type="button" role="menuitem" className="danger" onClick={() => { setCards(cards.filter((x) => x.id !== c.id)); close(); }}>Remove</button>
                         </>
                       )}

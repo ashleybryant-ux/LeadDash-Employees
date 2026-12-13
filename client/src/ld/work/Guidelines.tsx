@@ -138,7 +138,7 @@ function GuidelineSections({ emp }: { emp: EmployeeRow }) {
                 {c.options.map((o, i) => (
                   <button key={i} type="button" className="ld-chip" title={o.keep} disabled={resolve.isPending} onClick={() => resolve.mutate({ organizationId: currentOrgId, employeeId: emp.id, conflictId: c.id, option: i })}>{o.label}</button>
                 ))}
-                <button type="button" className="ld-chip" disabled={resolve.isPending} onClick={() => resolve.mutate({ organizationId: currentOrgId, employeeId: emp.id, conflictId: c.id, option: -1 })}>Not a conflict</button>
+                <button type="button" className="ld-chip" disabled={resolve.isPending} onClick={() => resolve.mutate({ organizationId: currentOrgId, employeeId: emp.id, conflictId: c.id, option: -1 })}>Not a Conflict</button>
               </div>
             </div>
           ))}
@@ -218,7 +218,7 @@ function SectionEdit({ emp, section, onClose }: { emp: EmployeeRow; section: GVi
           </div>
         ))}
         <div style={{ paddingTop: 8, paddingLeft: 36 }}>
-          <button type="button" className="ld-btn" style={{ width: 150 }} disabled={rows.length >= 40} onClick={() => setRows([...rows, { id: undefined, text: "" }])}>Add guideline</button>
+          <button type="button" className="ld-btn" style={{ width: 150 }} disabled={rows.length >= 40} onClick={() => setRows([...rows, { id: undefined, text: "" }])}>Add Guideline</button>
         </div>
         <span className="ld-small ld-muted" style={{ paddingLeft: 36 }}>Edited interview lines become yours, and their onboarding answer is cleared.</span>
         <ErrorLine error={save.error} />

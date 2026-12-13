@@ -209,14 +209,14 @@ export function GanttView({ c }: { c: PjCtx }) {
             <option value="week">Week</option>
             <option value="month">Month</option>
           </select>
-          <button type="button" className={`ld-btn sm gp-auto ${fit ? "on" : ""}`} aria-pressed={!!fit} disabled={!dated.length} onClick={() => (fit ? goToday() : autoFit())}>Auto fit</button>
+          <button type="button" className={`ld-btn sm gp-auto ${fit ? "on" : ""}`} aria-pressed={!!fit} disabled={!dated.length} onClick={() => (fit ? goToday() : autoFit())}>Auto Fit</button>
           <button type="button" className="ld-btn sm gp-auto" disabled={fit !== null} onClick={() => setFrom(addDays(from, -Math.round(days / 2)))} aria-label="Earlier">‹</button>
           <button type="button" className="ld-btn sm gp-auto" disabled={fit !== null} onClick={() => setFrom(addDays(from, Math.round(days / 2)))} aria-label="Later">›</button>
           <span className="gp-qcell">
             <button type="button" className="ld-btn sm gp-auto" aria-expanded={exporting} disabled={exporter.busy} onClick={() => setExporting((v) => !v)}>Export ▾</button>
             {exporting && (
               <Pop onClose={() => setExporting(false)} width={220}>
-                <button type="button" className="gp-qi" onClick={() => { setExporting(false); window.print(); }}>Print or save as PDF</button>
+                <button type="button" className="gp-qi" onClick={() => { setExporting(false); window.print(); }}>Print or Save as PDF</button>
                 <button type="button" className="gp-qi" onClick={() => { setExporting(false); exportCsv("csv"); }}>CSV</button>
                 <button type="button" className="gp-qi" onClick={() => { setExporting(false); exportCsv("xlsx"); }}>Excel (.xlsx)</button>
               </Pop>

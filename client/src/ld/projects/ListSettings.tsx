@@ -97,7 +97,7 @@ export function ListSettings({ c, onClose, onRemoved }: { c: PjCtx; onClose: () 
         <div className="gp-tgt">
           <div className="ld-between">
             <b>Custom fields</b>
-            <button type="button" className="gp-link" onClick={() => setFields([...fields, { id: `f${Date.now().toString(36)}`, name: "", type: "text", options: "", setup: "", scope: "list" }])}>+ Add a field</button>
+            <button type="button" className="gp-link" onClick={() => setFields([...fields, { id: `f${Date.now().toString(36)}`, name: "", type: "text", options: "", setup: "", scope: "list" }])}>+ Add a Field</button>
           </div>
           {fields.length > 0 && (
             <div className="gp-cfh h">
@@ -130,7 +130,7 @@ export function ListSettings({ c, onClose, onRemoved }: { c: PjCtx; onClose: () 
         <div className="gp-tgt">
           <div className="ld-between">
             <b>Statuses, in order</b>
-            <button type="button" className="gp-link" onClick={() => setStatuses([...statuses.slice(0, -1), { name: "", color: "#f8ae00", type: "active" }, ...statuses.slice(-1)])}>+ Add a status</button>
+            <button type="button" className="gp-link" onClick={() => setStatuses([...statuses.slice(0, -1), { name: "", color: "#f8ae00", type: "active" }, ...statuses.slice(-1)])}>+ Add a Status</button>
           </div>
           {statuses.map((s, i) => (
             <div key={i} className="gp-trow" style={{ gridTemplateColumns: "40px minmax(0,1fr) 160px 96px" }}>
@@ -149,7 +149,7 @@ export function ListSettings({ c, onClose, onRemoved }: { c: PjCtx; onClose: () 
         </div>
         <ErrorLine error={save.error || remove.error} />
         <div style={{ padding: "0 20px 18px" }}>
-          <button type="button" className="ld-btn danger" onClick={() => window.confirm(`Delete ${l.name} and all of its tasks?`) && remove.mutate({ organizationId: c.orgId, id: l.id })}>Delete list</button>
+          <button type="button" className="ld-btn danger" onClick={() => window.confirm(`Delete ${l.name} and all of its tasks?`) && remove.mutate({ organizationId: c.orgId, id: l.id })}>Delete List</button>
         </div>
       </div>
     </div>

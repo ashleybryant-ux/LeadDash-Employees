@@ -41,7 +41,7 @@ export default function Welcome() {
             </Check>
             <Check>Client names: Show, Initial or Hide from any employee's header</Check>
             <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
-              <button type="button" className="ld-btn p" style={{ width: 160 }} onClick={() => navigate("/chats")}>Meet the team</button>
+              <button type="button" className="ld-btn p" style={{ width: 160 }} onClick={() => navigate("/bench")}>Meet the Team</button>
               <button type="button" className="ld-btn" onClick={() => navigate("/workspace")}>Workspace</button>
             </div>
           </div>

@@ -85,10 +85,10 @@ function Actions({ c }: { c: Change }) {
       {c.status === "ready" && (
         <>
           <button type="button" className="ld-btn p" disabled={a.merge.isPending} onClick={() => a.merge.mutate({ organizationId: a.orgId, id: c.id })}>{a.merge.isPending ? "Merging..." : "Merge"}</button>
-          <button type="button" className="ld-btn" onClick={() => setAsking(true)}>Ask for changes</button>
+          <button type="button" className="ld-btn" onClick={() => setAsking(true)}>Ask for Changes</button>
         </>
       )}
-      {c.status === "failed" && <button type="button" className="ld-btn" onClick={() => setAsking(true)}>Try again</button>}
+      {c.status === "failed" && <button type="button" className="ld-btn" onClick={() => setAsking(true)}>Try Again</button>}
       <GitHubLink c={c} />
       <ErrorLine error={a.merge.error} />
     </div>
@@ -185,7 +185,7 @@ function ReposCard() {
               </div>
             ))}
             <div>
-              <button type="button" className="ld-btn sm" style={{ width: 120 }} onClick={() => setRows([...rows, { label: "", repo: "", deploy: "" }])}>Add code</button>
+              <button type="button" className="ld-btn sm" style={{ width: 120 }} onClick={() => setRows([...rows, { label: "", repo: "", deploy: "" }])}>Add Code</button>
             </div>
           </div>
         )}

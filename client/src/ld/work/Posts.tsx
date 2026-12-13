@@ -127,7 +127,7 @@ function SideButtons({ p, a }: { p: PostRow; a: ReturnType<typeof usePostActions
         <button type="button" className="ld-btn" disabled={a.pending} onClick={() => a.unschedule(p.id)}>Unschedule</button>
       )}
       {st.key === "failed" && (
-        <button type="button" className="ld-btn p" disabled={a.pending} onClick={() => a.act(p.id, "retry")}>Try again</button>
+        <button type="button" className="ld-btn p" disabled={a.pending} onClick={() => a.act(p.id, "retry")}>Try Again</button>
       )}
       {st.key !== "posted" && st.key !== "posting" && (
         <button type="button" className="ld-btn danger" disabled={a.pending} onClick={() => window.confirm(`Delete "${p.title}"?`) && a.act(p.id, "cancel")}>Delete</button>
@@ -189,7 +189,7 @@ function PostTable({ tab, list, tz, open, setOpen, editOnOpen, loading, empty }:
               <button type="button" className="ld-btn p" disabled={a.pending} onClick={() => a.act(p.id, "approve_only")}>Approve</button>
             );
         } else if (tab === "posted") {
-          action = st.key === "failed" ? <button type="button" className="ld-btn p" disabled={a.pending} onClick={() => a.act(p.id, "retry")}>Try again</button> : viewUrl ? <a className="ld-btn" href={viewUrl} target="_blank" rel="noreferrer noopener">View post</a> : <span />;
+          action = st.key === "failed" ? <button type="button" className="ld-btn p" disabled={a.pending} onClick={() => a.act(p.id, "retry")}>Try Again</button> : viewUrl ? <a className="ld-btn" href={viewUrl} target="_blank" rel="noreferrer noopener">View Post</a> : <span />;
         } else action = <span className={`ld-pill ${st.cls}`}>{st.label}</span>;
         return (
           <React.Fragment key={p.id}>
@@ -404,7 +404,7 @@ function Calendar({ all, drafts, tz, emp }: { all: PostRow[]; drafts: PostRow[];
               setCreating("");
             }}
           >
-            New post
+            New Post
           </button>
         </div>
       </div>

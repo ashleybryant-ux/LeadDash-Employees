@@ -59,7 +59,7 @@ export default function TeamViewPage({ params }: { params: { kind: string } }) {
                   <div className="ld-between">
                     <b>{g.dm ? g.channelName : `# ${g.channelName}`} <span className="ld-small ld-muted">· {g.messages.length} new</span></b>
                     <span className="ld-row">
-                      <button type="button" className="ld-btn sm" onClick={() => markRead.mutate({ organizationId: currentOrgId, channel: g.channel, lastId: g.messages[g.messages.length - 1].id })}>Mark read</button>
+                      <button type="button" className="ld-btn sm" onClick={() => markRead.mutate({ organizationId: currentOrgId, channel: g.channel, lastId: g.messages[g.messages.length - 1].id })}>Mark Read</button>
                       <Link href={`/chats/team/${g.channel}`} className="ld-btn sm">Open</Link>
                     </span>
                   </div>

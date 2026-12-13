@@ -41,7 +41,7 @@ export function GoalPanel({ c, row, onClose }: { c: GoalsCtx; row: GoalRow; onCl
           <span className="ld-row">
             <button type="button" className="ld-btn p" disabled={approve.isPending} onClick={() => approve.mutate({ organizationId: c.orgId, id: g.id })}>Approve</button>
             <button type="button" className="ld-btn" onClick={() => c.edit(row)}>Edit</button>
-            <button type="button" className="ld-btn" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ organizationId: c.orgId, id: g.id })}>Not now</button>
+            <button type="button" className="ld-btn" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ organizationId: c.orgId, id: g.id })}>Not Now</button>
           </span>
         )}
         <ErrorLine error={approve.error || dismiss.error} />
@@ -109,9 +109,9 @@ export function GoalPanel({ c, row, onClose }: { c: GoalsCtx; row: GoalRow; onCl
         {!waiting && mode === "" && (
           <div className="gp-panel-btns">
             <button type="button" className="ld-btn" onClick={() => c.edit(row)}>Edit</button>
-            <button type="button" className="ld-btn" onClick={() => setMode("update")}>Add update</button>
+            <button type="button" className="ld-btn" onClick={() => setMode("update")}>Add Update</button>
             {row.targets.some((t) => t.kind === "number" || t.kind === "currency" || t.kind === "boolean") && (
-              <button type="button" className="ld-btn" onClick={() => setMode("numbers")}>New numbers</button>
+              <button type="button" className="ld-btn" onClick={() => setMode("numbers")}>New Numbers</button>
             )}
             <button type="button" className="ld-btn" disabled={topic.isPending || topic.isSuccess} onClick={() => topic.mutate({ organizationId: c.orgId, text: `Goal: ${g.title} (${row.status ? row.status : "no status"}, ${row.progress}% done)` })}>
               {topic.isSuccess ? "On the agenda" : "Add to meeting"}
@@ -231,7 +231,7 @@ function Work({ c, row }: { c: GoalsCtx; row: GoalRow }) {
       <b className="gp-sub-h ld-between">
         Supporting work · Projects
         {!adding && (
-          <button type="button" className="gp-link" onClick={() => setAdding(true)}>+ Add a task</button>
+          <button type="button" className="gp-link" onClick={() => setAdding(true)}>+ Add a Task</button>
         )}
       </b>
       {row.tasks.length === 0 && !adding && <span className="ld-small ld-muted">No tasks tied to this goal yet.</span>}

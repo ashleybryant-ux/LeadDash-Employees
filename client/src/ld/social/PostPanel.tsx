@@ -185,7 +185,7 @@ function FileBox({ kind, url, meta, onFile, onRemove, busy, thumb, onLibrary }: 
           </button>
           {onLibrary && (
             <button type="button" className="ld-btn" disabled={busy} aria-expanded={picking} onClick={() => setPicking(!picking)}>
-              From b-roll
+              From B-Roll
             </button>
           )}
           {url && (
@@ -485,8 +485,8 @@ export default function PostPanel({
         <div style={kv}>
           <span className="ld-lbl">Content</span>
           <div className="ld-row" style={{ flexWrap: "wrap" }}>
-            <button type="button" className={`ld-chip ${d.mode === "same" ? "on" : ""}`} aria-pressed={d.mode === "same"} onClick={() => setMode("same")}>Same post everywhere</button>
-            <button type="button" className={`ld-chip ${d.mode === "different" ? "on" : ""}`} aria-pressed={d.mode === "different"} onClick={() => setMode("different")}>Different for each account</button>
+            <button type="button" className={`ld-chip ${d.mode === "same" ? "on" : ""}`} aria-pressed={d.mode === "same"} onClick={() => setMode("same")}>Same Post Everywhere</button>
+            <button type="button" className={`ld-chip ${d.mode === "different" ? "on" : ""}`} aria-pressed={d.mode === "different"} onClick={() => setMode("different")}>Different for Each Account</button>
           </div>
         </div>
         <div style={kv}>
@@ -532,8 +532,8 @@ export default function PostPanel({
                   <div style={kv}>
                     <span className="ld-lbl">Cover</span>
                     <div className="ld-row" style={{ flexWrap: "wrap" }}>
-                      <button type="button" className={`ld-chip ${coverMode === "frame" ? "on" : ""}`} aria-pressed={coverMode === "frame"} onClick={() => setCoverMode("frame")}>Frame from the video</button>
-                      <button type="button" className={`ld-chip ${coverMode === "upload" ? "on" : ""}`} aria-pressed={coverMode === "upload"} onClick={() => setCoverMode("upload")}>Upload an image</button>
+                      <button type="button" className={`ld-chip ${coverMode === "frame" ? "on" : ""}`} aria-pressed={coverMode === "frame"} onClick={() => setCoverMode("frame")}>Frame from the Video</button>
+                      <button type="button" className={`ld-chip ${coverMode === "upload" ? "on" : ""}`} aria-pressed={coverMode === "upload"} onClick={() => setCoverMode("upload")}>Upload an Image</button>
                     </div>
                     {coverMode === "frame" ? (
                       <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
@@ -649,7 +649,7 @@ export default function PostPanel({
           <span style={help}>{reason ?? (item?.status === "scheduled" ? "Scheduled. It posts on its own at this time." : item?.status === "approved" ? (d.date ? "Approved. Goes on the calendar at this time." : "Approved. Pick a time to put it on the calendar.") : "Goes on the calendar once approved. Leave it blank to keep it in Drafts.")}</span>
           {(d.date || d.time) && (
             <button type="button" className="ld-btn sm" style={{ width: "auto", alignSelf: "flex-start" }} onClick={() => { set({ date: "", time: "" }); setReason(null); }}>
-              Clear time
+              Clear Time
             </button>
           )}
         </div>

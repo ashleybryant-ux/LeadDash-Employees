@@ -14,13 +14,13 @@ import type { Where } from "../pages/Projects";
 type F = Outputs["pj"]["form"];
 type Q = F["form"]["questions"][number];
 const TYPES: { v: Q["type"]; label: string }[] = [
-  { v: "text", label: "Short answer" },
-  { v: "longtext", label: "Long text" },
+  { v: "text", label: "Short Answer" },
+  { v: "longtext", label: "Long Text" },
   { v: "email", label: "Email" },
   { v: "phone", label: "Phone" },
   { v: "number", label: "Number" },
   { v: "dropdown", label: "Dropdown" },
-  { v: "labels", label: "Pick several" },
+  { v: "labels", label: "Pick Several" },
   { v: "date", label: "Date" },
   { v: "files", label: "Files" },
 ];
@@ -58,7 +58,7 @@ export function FormPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: nu
             </button>
             <Menu label="Form options">
               {(close) => (
-                <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete "${d.form.title}" and its answers? Tasks it made stay.`)) remove.mutate({ organizationId: orgId, id }); close(); }}>Delete form</button>
+                <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete "${d.form.title}" and its answers? Tasks it made stay.`)) remove.mutate({ organizationId: orgId, id }); close(); }}>Delete Form</button>
               )}
             </Menu>
           </span>
@@ -88,9 +88,9 @@ function Questions({ orgId, d, mapName, refresh }: { orgId: number; d: F; mapNam
   const [drag, setDrag] = React.useState<number | null>(null);
   const save = trpc.pj.saveForm.useMutation({ onSuccess: () => { setEdit(null); refresh(); } });
   const maps = [
-    { v: "name", label: "Task name" },
-    { v: "description", label: "Task description" },
-    { v: "due", label: "Due date" },
+    { v: "name", label: "Task Name" },
+    { v: "description", label: "Task Description" },
+    { v: "due", label: "Due Date" },
     { v: "attachments", label: "Attachments" },
     ...d.fields.map((f) => ({ v: `field:${f.id}`, label: `Custom field: ${f.name}` })),
   ];
@@ -157,7 +157,7 @@ function Questions({ orgId, d, mapName, refresh }: { orgId: number; d: F; mapNam
           {(x.type === "dropdown" || x.type === "labels") && <input className="ld-in xs opts" aria-label="Choices, separated by commas" placeholder="Choices, separated by commas" value={x.opts} onChange={(e) => put(i, { opts: e.target.value })} />}
         </div>
       ))}
-      <button type="button" className="gp-addrow" onClick={() => setEdit([...edit, { id: `q${Date.now().toString(36)}`, label: "", type: "text", required: false, mapTo: "description", opts: "" }])}>+ Add a question</button>
+      <button type="button" className="gp-addrow" onClick={() => setEdit([...edit, { id: `q${Date.now().toString(36)}`, label: "", type: "text", required: false, mapTo: "description", opts: "" }])}>+ Add a Question</button>
       <ErrorLine error={save.error} />
     </div>
   );
@@ -277,7 +277,7 @@ function Answers({ orgId, id, onOpenTask }: { orgId: number; id: number; onOpenT
                   </React.Fragment>
                 ))}
               </div>
-              {a.task && <button type="button" className="ld-btn sm" onClick={() => onOpenTask(a.task!.id)}>Open task</button>}
+              {a.task && <button type="button" className="ld-btn sm" onClick={() => onOpenTask(a.task!.id)}>Open Task</button>}
             </div>
           )}
         </React.Fragment>

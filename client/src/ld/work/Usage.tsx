@@ -51,9 +51,9 @@ export function UsageCard() {
       </div>
       <FolderTabs
         tabs={[
-          { key: "this" as Tab, label: "This month" },
-          { key: "last" as Tab, label: "Last month" },
-          { key: "person" as Tab, label: "By person" },
+          { key: "this" as Tab, label: "This Month" },
+          { key: "last" as Tab, label: "Last Month" },
+          { key: "person" as Tab, label: "By Person" },
         ]}
         value={tab}
         onChange={setTab}

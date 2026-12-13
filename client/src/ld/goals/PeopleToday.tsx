@@ -9,7 +9,7 @@ export function PeopleView({ c, onOwner }: { c: GoalsCtx; onOwner: (key: string)
   return (
     <div className="gp-gl">
       <div className="gp-sec">
-        <h3>Who owns what</h3>
+        <h3>Who Owns What</h3>
         <span className="ld-small ld-muted">People and employees, side by side</span>
       </div>
       <div className="gp-pch">

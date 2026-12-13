@@ -30,7 +30,7 @@ export function FilePreview({ orgId, file, onClose }: { orgId: number; file: Pre
           <b className="gp-ell" style={{ fontSize: 15 }}>{file.name}</b>
           <span className="ld-row">
             <a className="ld-btn sm" href={file.url} download={file.name}>Download</a>
-            <a className="ld-btn sm" href={file.url} target="_blank" rel="noreferrer noopener">Open in a tab</a>
+            <a className="ld-btn sm" href={file.url} target="_blank" rel="noreferrer noopener">Open in a Tab</a>
             <button type="button" className="ld-btn sm" onClick={onClose}>Close</button>
           </span>
         </div>

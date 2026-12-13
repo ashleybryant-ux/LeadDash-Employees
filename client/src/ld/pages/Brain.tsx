@@ -6,13 +6,13 @@ import BrainImport from "./BrainImport";
 import { fmtDate, uploadFile } from "../meta";
 
 const CATEGORIES = [
-  { value: "mission_profile", label: "Profile and mission" },
-  { value: "voice_tone", label: "Voice and signatures" },
-  { value: "services_offers", label: "Services and offers" },
-  { value: "past_performance", label: "Past results" },
-  { value: "certifications_licenses", label: "Licenses and certifications" },
+  { value: "mission_profile", label: "Profile and Mission" },
+  { value: "voice_tone", label: "Voice and Signatures" },
+  { value: "services_offers", label: "Services and Offers" },
+  { value: "past_performance", label: "Past Results" },
+  { value: "certifications_licenses", label: "Licenses and Certifications" },
   { value: "team_bios", label: "Team" },
-  { value: "financial_data", label: "Funding facts" },
+  { value: "financial_data", label: "Funding Facts" },
   { value: "speaking", label: "Speaking" },
   { value: "procedures", label: "Procedures (SOPs)" },
 ] as const;
@@ -89,7 +89,7 @@ export default function Brain() {
               setAdding(true);
             }}
           >
-            Add entry
+            Add Entry
           </button>
         )}
       </div>
@@ -103,7 +103,7 @@ export default function Brain() {
           { key: "image", label: `Images (${count("image")})` },
           { key: "document", label: `Documents (${count("document")})` },
           { key: "webpage", label: `Webpages (${count("webpage")})` },
-          { key: "import", label: "Import history" },
+          { key: "import", label: "Import History" },
         ]}
       >
         {tab === "import" ? (

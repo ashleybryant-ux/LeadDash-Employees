@@ -86,7 +86,7 @@ function TakeButton({ e, s, width }: { e: Ep; s: Shot; width?: number | string }
   if (!s.cast.length || e.status === "making") return null;
   if (s.takeUrl) {
     return (
-      <button type="button" className="ld-btn sm" style={{ width }} disabled={a.clearTake.isPending} onClick={() => a.clearTake.mutate({ organizationId: a.orgId, id: e.id, n: s.n })}>Remove take</button>
+      <button type="button" className="ld-btn sm" style={{ width }} disabled={a.clearTake.isPending} onClick={() => a.clearTake.mutate({ organizationId: a.orgId, id: e.id, n: s.n })}>Remove Take</button>
     );
   }
   return (
@@ -379,7 +379,7 @@ function RowActions({ e }: { e: Ep }) {
   const a = useActions();
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {e.status === "keyframes" && <button type="button" className="ld-btn p" disabled={a.approve.isPending} onClick={() => a.approve.mutate({ organizationId: a.orgId, id: e.id })}>Animate it</button>}
+      {e.status === "keyframes" && <button type="button" className="ld-btn p" disabled={a.approve.isPending} onClick={() => a.approve.mutate({ organizationId: a.orgId, id: e.id })}>Animate It</button>}
       {(e.status === "script" || e.status === "failed") && e.shots.length > 0 && (
         <button type="button" className="ld-btn p" disabled={a.make.isPending} onClick={() => a.make.mutate({ organizationId: a.orgId, id: e.id })}>{e.status === "failed" ? "Make again" : e.plan.approved ? "Make it" : "Make keyframes"}</button>
       )}
@@ -553,7 +553,7 @@ function CampaignRow({ e, open, onToggle }: { e: Ep; open: boolean; onToggle: ()
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <RowActions e={e} />
-            {e.shots.length > 0 && !editing && e.status !== "making" && <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Edit script</button>}
+            {e.shots.length > 0 && !editing && e.status !== "making" && <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Edit Script</button>}
           </div>
         </div>
       )}
@@ -754,7 +754,7 @@ export function StyleTab() {
           {refs.length > 0 && <span className="ld-small">Elena uses what you tag here in every plan. She can't watch the videos, so your words are what she learns from.</span>}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <button type="button" className="ld-btn p" onClick={() => setEdit({ name: "", link: "", likes: [], words: "" })}>Add video</button>
+          <button type="button" className="ld-btn p" onClick={() => setEdit({ name: "", link: "", likes: [], words: "" })}>Add Video</button>
         </div>
       </div>
       {edit && (

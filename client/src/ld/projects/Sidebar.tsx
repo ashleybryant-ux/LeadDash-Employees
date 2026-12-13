@@ -34,8 +34,8 @@ export const NAV_ICONS: Record<NavKey | "more" | "settings", React.ReactNode> = 
 };
 export const NAV: { key: NavKey; label: string }[] = [
   { key: "home", label: "Home" },
-  { key: "mine", label: "My tasks" },
-  { key: "all", label: "All tasks" },
+  { key: "mine", label: "My Tasks" },
+  { key: "all", label: "All Tasks" },
   { key: "everything", label: "Everything" },
   { key: "docs", label: "Docs" },
   { key: "portfolios", label: "Portfolios" },

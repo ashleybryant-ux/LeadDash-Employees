@@ -507,15 +507,15 @@ function ShotEditor({ v, n, redo, onDone }: { v: V; n: number; redo: boolean; on
   const drawn = v.style !== "real";
   const choices: { key: Src; label: string; show: boolean }[] = drawn ? [
     { key: "art", label: `Drawn scene, ${v.styleLabel}`, show: true },
-    { key: "text", label: "Motion text", show: true },
-    { key: "logo", label: "Logo end", show: true },
+    { key: "text", label: "Motion Text", show: true },
+    { key: "logo", label: "Logo End", show: true },
   ] : [
-    { key: "library", label: "Your b-roll", show: clips.length > 0 },
+    { key: "library", label: "Your B-Roll", show: clips.length > 0 },
     { key: "stock", label: "Stock", show: !!opts.data?.stock },
-    { key: "ai", label: "New AI clip", show: true },
-    { key: "text", label: "Motion text", show: true },
-    { key: "logo", label: "Logo end", show: true },
-    { key: "photo", label: "Your photo", show: v.kind === "story" },
+    { key: "ai", label: "New AI Clip", show: true },
+    { key: "text", label: "Motion Text", show: true },
+    { key: "logo", label: "Logo End", show: true },
+    { key: "photo", label: "Your Photo", show: v.kind === "story" },
   ];
   const save = () => {
     const run = () => change.mutate({ organizationId: orgId, id: v.id, n, src, see, clipId: src === "library" ? clipId : null, redo });
@@ -610,7 +610,7 @@ function Scenes({ v, mode }: { v: V; mode: "plan" | "redo" | "view" }) {
                 </button>
                 {mode === "plan" && v.source !== "audio" && (
                   <button type="button" className="ld-btn" aria-expanded={open?.n === s.n && open.what === "line"} onClick={() => setOpen(open?.n === s.n && open.what === "line" ? null : { n: s.n, what: "line" })}>
-                    Rewrite line
+                    Rewrite Line
                   </button>
                 )}
               </div>
@@ -778,7 +778,7 @@ function CastCard({ v }: { v: V }) {
               <span>{`${c.look[0].toUpperCase()}${c.look.slice(1)}. The same in every scene.`}</span>
             </div>
             <button type="button" className="ld-btn" style={{ width: 150 }} disabled={!!v.drawing || v.status === "making"} aria-expanded={editing === i} onClick={() => (setLook(c.look), setEditing(editing === i ? null : i))}>
-              Change look
+              Change Look
             </button>
           </div>
           {editing === i && (
@@ -931,7 +931,7 @@ export function VideoCard({ id, bare = false }: { id: number; bare?: boolean }) 
                 {share.button}
                 <button type="button" className="ld-btn" aria-pressed={panel === "edit"} onClick={() => setPanel(panel === "edit" ? null : "edit")}>Edit</button>
                 <button type="button" className="ld-btn" disabled={sienna.isPending || sent} onClick={() => sienna.mutate({ organizationId: orgId, id: v.id })}>{sent ? "Sent to Sienna" : sienna.isPending ? "Sending..." : "Send to Sienna"}</button>
-                <button type="button" className="ld-btn" aria-pressed={panel === "redo"} onClick={() => setPanel(panel === "redo" ? null : "redo")}>Redo a scene</button>
+                <button type="button" className="ld-btn" aria-pressed={panel === "redo"} onClick={() => setPanel(panel === "redo" ? null : "redo")}>Redo a Scene</button>
                 {canAnimate && v.motion !== "clips" && (
                   <button type="button" className="ld-btn" disabled={motionTo.isPending} onClick={animateNow}>{motionTo.isPending ? "Starting..." : "Animate scenes"}</button>
                 )}
@@ -1017,7 +1017,7 @@ export function VideoCard({ id, bare = false }: { id: number; bare?: boolean }) 
                     {v.motion === "clips" ? "Use still pictures" : "Animate scenes"}
                   </button>
                 )}
-                <button type="button" className="ld-btn" style={{ width: 150 }} aria-pressed={panel === "edit"} onClick={() => setPanel(panel === "edit" ? null : "edit")}>Captions, logo, music</button>
+                <button type="button" className="ld-btn" style={{ width: 150 }} aria-pressed={panel === "edit"} onClick={() => setPanel(panel === "edit" ? null : "edit")}>Captions, Logo, Music</button>
                 {v.source !== "audio" && (
                   <button type="button" className="ld-btn" style={{ width: 150 }} disabled={hook.isPending} onClick={() => hook.mutate({ organizationId: orgId, id: v.id })}>{hook.isPending ? "Writing..." : "New hook"}</button>
                 )}

@@ -12,14 +12,14 @@ import type { GoalsCtx, Overview } from "../pages/Goals";
 type Card = Overview["layout"][number];
 type CardType = Card["type"];
 const TYPES: { type: CardType; label: string; span: Card["span"] }[] = [
-  { type: "revenue", label: "Goal number", span: 3 },
-  { type: "measure", label: "One measure", span: 3 },
-  { type: "goals", label: "Goals by status", span: 3 },
-  { type: "scorecard", label: "Scorecard this week", span: 3 },
-  { type: "chart", label: "Goal against pace", span: 8 },
-  { type: "read", label: "Simone's read", span: 4 },
+  { type: "revenue", label: "Goal Number", span: 3 },
+  { type: "measure", label: "One Measure", span: 3 },
+  { type: "goals", label: "Goals by Status", span: 3 },
+  { type: "scorecard", label: "Scorecard This Week", span: 3 },
+  { type: "chart", label: "Goal Against Pace", span: 8 },
+  { type: "read", label: "Simone's Read", span: 4 },
   { type: "donut", label: "Measures side by side", span: 4 },
-  { type: "bars", label: "Weekly bars", span: 4 },
+  { type: "bars", label: "Weekly Bars", span: 4 },
   { type: "funnel", label: "Funnel", span: 4 },
 ];
 const SIZES: { span: Card["span"]; label: string }[] = [
@@ -27,7 +27,7 @@ const SIZES: { span: Card["span"]; label: string }[] = [
   { span: 4, label: "Medium" },
   { span: 6, label: "Half" },
   { span: 8, label: "Large" },
-  { span: 12, label: "Full width" },
+  { span: 12, label: "Full Width" },
 ];
 const PALETTE = ["#2563eb", "#7c3aed", "var(--ld-accent)", "#d97706", "#c2253c", "#0f766e"];
 
@@ -80,7 +80,7 @@ export function DashboardView({ c }: { c: GoalsCtx }) {
             <CardBody c={c} card={card} />
           </div>
         ))}
-        <button type="button" className="gp-addc" style={{ gridColumn: "span 12" }} onClick={() => add(TYPES[1])}>+ Add card</button>
+        <button type="button" className="gp-addc" style={{ gridColumn: "span 12" }} onClick={() => add(TYPES[1])}>+ Add Card</button>
       </div>
       <ErrorLine error={save.error} />
     </div>
@@ -155,7 +155,7 @@ function CardMenu({ c, card, onChange, onRemove }: { c: GoalsCtx; card: Card; on
               })}
             </>
           )}
-          <button type="button" role="menuitem" className="danger" onClick={() => { onRemove(); close(); }}>Remove card</button>
+          <button type="button" role="menuitem" className="danger" onClick={() => { onRemove(); close(); }}>Remove Card</button>
         </>
       )}
     </Menu>

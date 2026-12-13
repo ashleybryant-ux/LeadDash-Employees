@@ -122,10 +122,10 @@ const DUE_BUCKETS: { key: string; label: string; color: string }[] = [
   { key: "overdue", label: "Overdue", color: "#c2253c" },
   { key: "today", label: "Today", color: "var(--ld-accent)" },
   { key: "tomorrow", label: "Tomorrow", color: "#2563eb" },
-  { key: "week", label: "This week", color: "#0f766e" },
-  { key: "next", label: "Next week", color: "#7c3aed" },
+  { key: "week", label: "This Week", color: "#0f766e" },
+  { key: "next", label: "Next Week", color: "#7c3aed" },
   { key: "later", label: "Later", color: "#475569" },
-  { key: "none", label: "No date", color: "var(--ld-soft3)" },
+  { key: "none", label: "No Date", color: "var(--ld-soft3)" },
 ];
 
 /** Tasks with their subtasks as rows of their own (Subtasks: separate). */
@@ -142,12 +142,12 @@ export function groupsOf(c: PjCtx): Group[] {
   const order = (groups: Group[]) => (c.dir === "desc" ? [...groups].reverse() : groups);
   if (c.group === "tags") {
     const names = Array.from(new Set(t.flatMap((x) => x.tags))).sort();
-    return order([...names.map((n) => ({ key: `t:${n}`, label: n, color: "#0f766e", tasks: t.filter((x) => x.tags.includes(n)) })), { key: "none", label: "No tags", color: "var(--ld-soft3)", tasks: t.filter((x) => !x.tags.length) }].filter((g) => g.tasks.length || keepEmpty));
+    return order([...names.map((n) => ({ key: `t:${n}`, label: n, color: "#0f766e", tasks: t.filter((x) => x.tags.includes(n)) })), { key: "none", label: "No Tags", color: "var(--ld-soft3)", tasks: t.filter((x) => !x.tags.length) }].filter((g) => g.tasks.length || keepEmpty));
   }
   if (c.group === "due") return order(DUE_BUCKETS.map((b) => ({ key: b.key, label: b.label, color: b.color, tasks: t.filter((x) => dueBucket(x.dueDate, today) === b.key) })).filter((g) => g.tasks.length || keepEmpty));
   if (c.group.startsWith("f:")) {
     const f = c.data.fields.find((x) => `f:${x.id}` === c.group);
-    if (!f) return [{ key: "all", label: "All tasks", color: "#475569", tasks: t }];
+    if (!f) return [{ key: "all", label: "All Tasks", color: "#475569", tasks: t }];
     const valueOf = (x: TaskRow): string[] => {
       const v = x.fields[f.id];
       if (v === undefined || v === null || v === "") return [];
@@ -175,7 +175,7 @@ export function groupsOf(c: PjCtx): Group[] {
     // What needs a person comes first, across every project.
     const need = t.filter((x) => attentionWhy(x, today).length);
     const out = order(groups);
-    if (need.length && !c.listId) out.unshift({ key: "attention", label: "Needs attention", color: "#c2253c", attention: true, note: `${need.length} with no date, no owner, or overdue`, tasks: need });
+    if (need.length && !c.listId) out.unshift({ key: "attention", label: "Needs Attention", color: "#c2253c", attention: true, note: `${need.length} with no date, no owner, or overdue`, tasks: need });
     return out;
   }
   if (c.group === "status")
@@ -191,9 +191,9 @@ export function groupsOf(c: PjCtx): Group[] {
     };
     const names = Array.from(new Set(t.flatMap((x) => x.assignees.map((a) => a.name)))).sort((a, b) => a.localeCompare(b));
     const nobody = t.filter((x) => !x.assignees.length);
-    return order([{ key: "", label: "No owner", color: "var(--ld-soft3)", note: note(nobody), tasks: nobody }, ...names.map((n) => { const tasks = t.filter((x) => x.assignees.some((a) => a.name === n)); return { key: n, label: n, color: "#475569", note: note(tasks), tasks }; })].filter((g) => g.tasks.length || keepEmpty));
+    return order([{ key: "", label: "No Owner", color: "var(--ld-soft3)", note: note(nobody), tasks: nobody }, ...names.map((n) => { const tasks = t.filter((x) => x.assignees.some((a) => a.name === n)); return { key: n, label: n, color: "#475569", note: note(tasks), tasks }; })].filter((g) => g.tasks.length || keepEmpty));
   }
-  return [{ key: "all", label: "All tasks", color: "#475569", tasks: t }];
+  return [{ key: "all", label: "All Tasks", color: "#475569", tasks: t }];
 }
 
 const hours = (m: number) => `${Math.round((m / 60) * 10) / 10} h`;
@@ -335,7 +335,7 @@ export function ListView({ c }: { c: PjCtx }) {
               {c.opts.estimates && <span className="ld-small ld-muted" title="Time estimates in this group">Σ {hours(g.tasks.reduce((n, t) => n + (t.timeEstimate ?? 0), 0))}</span>}
               <span className="gp-pgr">
                 {g.attention && (c.level === "edit" || c.level === "full") && (
-                  <button type="button" className="ld-btn sm gp-auto" disabled={fix.isPending} onClick={() => fix.mutate({ organizationId: c.orgId, ids: g.tasks.map((t) => t.id) })}>Let Nora fix these</button>
+                  <button type="button" className="ld-btn sm gp-auto" disabled={fix.isPending} onClick={() => fix.mutate({ organizationId: c.orgId, ids: g.tasks.map((t) => t.id) })}>Let Nora Fix These</button>
                 )}
                 {g.health && g.health !== "done" && <span className={`gp-health ${g.health}`}>{HEALTH_TEXT[g.health]}</span>}
               </span>
@@ -354,10 +354,10 @@ export function ListView({ c }: { c: PjCtx }) {
                     <Menu label={`Status ${g.label}`} align="left">
                       {(close) => (
                         <>
-                          <button type="button" role="menuitem" onClick={() => { setStatusEdit({ name: g.status!, mode: "rename" }); close(); }}>Rename status</button>
-                          <button type="button" role="menuitem" onClick={() => { setStatusEdit({ name: g.status!, mode: "color" }); close(); }}>Change color</button>
+                          <button type="button" role="menuitem" onClick={() => { setStatusEdit({ name: g.status!, mode: "rename" }); close(); }}>Rename Status</button>
+                          <button type="button" role="menuitem" onClick={() => { setStatusEdit({ name: g.status!, mode: "color" }); close(); }}>Change Color</button>
                           <button type="button" role="menuitem" onClick={() => { setStatusEdit({ name: g.status!, mode: "add" }); close(); }}>Add a status after this one</button>
-                          {c.data.statuses.length > 1 && <button type="button" role="menuitem" className="danger" onClick={() => { setStatusEdit({ name: g.status!, mode: "remove" }); close(); }}>Remove status</button>}
+                          {c.data.statuses.length > 1 && <button type="button" role="menuitem" className="danger" onClick={() => { setStatusEdit({ name: g.status!, mode: "remove" }); close(); }}>Remove Status</button>}
                         </>
                       )}
                     </Menu>
@@ -398,7 +398,7 @@ export function ListView({ c }: { c: PjCtx }) {
         statusEdit?.mode === "add" && statusEdit.name === "" ? (
           <div className="gp-sg"><StatusEditor c={c} edit={statusEdit} onDone={() => setStatusEdit(null)} /></div>
         ) : (
-          <button type="button" className="gp-link" style={{ padding: "10px 16px 14px", textAlign: "left" }} onClick={() => setStatusEdit({ name: "", mode: "add" })}>+ Add status</button>
+          <button type="button" className="gp-link" style={{ padding: "10px 16px 14px", textAlign: "left" }} onClick={() => setStatusEdit({ name: "", mode: "add" })}>+ Add Status</button>
         )
       )}
     </div>

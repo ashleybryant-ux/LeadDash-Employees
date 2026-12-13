@@ -19,7 +19,7 @@ export function ScorecardView({ c }: { c: GoalsCtx }) {
       <div className="gp-sec">
         <h3>Weekly scorecard · week of {fmtYmd(s.thisWeek)}</h3>
         <span className="ld-row">
-          <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Add a measure</button>
+          <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Add a Measure</button>
           <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Edit</button>
         </span>
       </div>
@@ -126,7 +126,7 @@ function Detail({ c, r }: { c: GoalsCtx; r: Row }) {
       </div>
       <div className="gp-col-btns">
         {manual && !entering && (
-          <button type="button" className="ld-btn" onClick={() => { setVal(r.value === null ? "" : String(r.value)); setEntering(true); }}>Enter number</button>
+          <button type="button" className="ld-btn" onClick={() => { setVal(r.value === null ? "" : String(r.value)); setEntering(true); }}>Enter Number</button>
         )}
         <button type="button" className="ld-btn" disabled={topic.isPending || topic.isSuccess} onClick={() => topic.mutate({ organizationId: c.orgId, text: `${r.measure.name}: ${valueText(r.value, r.measure.unit) || "no number"} against ${valueText(r.measure.weeklyGoal, r.measure.unit)} (${r.status ?? "no status"})` })}>
           {topic.isSuccess ? "On the agenda" : "Add to meeting"}
@@ -201,7 +201,7 @@ function ScorecardEdit({ c, onDone }: { c: GoalsCtx; onDone: () => void }) {
   return (
     <div className="gp-gl">
       <div className="gp-sec">
-        <h3>Weekly scorecard</h3>
+        <h3>Weekly Scorecard</h3>
         <span className="ld-row">
           <button type="button" className="ld-btn" onClick={onDone}>Cancel</button>
           <button type="button" className="ld-btn p" disabled={save.isPending} onClick={submit}>{save.isPending ? "Saving" : "Save"}</button>

@@ -120,7 +120,7 @@ export function Examples({ value, onChange }: { value: Example[]; onChange: (v: 
           <Chips options={["Liked", "Didn't like"]} value={liked ? "Liked" : "Didn't like"} multi={false} onChange={(v) => setLiked(v === "Liked")} />
           <textarea className="ld-ta" rows={3} aria-label="Paste an example or a link" placeholder="Paste the text, or a link to it" value={text} onChange={(e) => setText(e.target.value)} />
           <div>
-            <button type="button" className="ld-btn" style={{ width: 128 }} disabled={!text.trim()} onClick={() => { onChange([...value, { liked, text: text.trim() }]); setText(""); }}>Add example</button>
+            <button type="button" className="ld-btn" style={{ width: 128 }} disabled={!text.trim()} onClick={() => { onChange([...value, { liked, text: text.trim() }]); setText(""); }}>Add Example</button>
           </div>
         </div>
       )}
@@ -215,8 +215,8 @@ function BrainPart({ emp, view, onDone, inline }: { emp: EmployeeRow; view: View
       <ErrorLine error={save.error} />
       <div className="ld-row" style={{ gap: 8, paddingTop: 12, flexWrap: "wrap" }}>
         <button type="button" className="ld-btn p" style={{ width: 128 }} disabled={save.isPending} onClick={() => save.mutate({ organizationId: currentOrgId, employeeId: emp.id, facts, advance: !inline })}>{save.isPending ? "Saving..." : inline ? "Save" : "Looks right"}</button>
-        {!fixing && <button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => setFixing(true)}>Fix something</button>}
-        <button type="button" className="ld-btn" style={{ width: 150 }} onClick={() => setReading(true)}>Read my website</button>
+        {!fixing && <button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => setFixing(true)}>Fix Something</button>}
+        <button type="button" className="ld-btn" style={{ width: 150 }} onClick={() => setReading(true)}>Read My Website</button>
       </div>
     </div>
   );
@@ -290,7 +290,7 @@ function PartCard({ emp, view, index, onIndex }: { emp: EmployeeRow; view: View;
           <div style={col}>
             <button type="button" className="ld-btn p" disabled={busy} onClick={async () => { await persist(true); onIndex(index + 1); }}>{busy ? "Saving..." : isLast ? "Finish" : "Next"}</button>
             {index > 0 && <button type="button" className="ld-btn" disabled={busy} onClick={async () => { await persist(false); onIndex(index - 1); }}>Back</button>}
-            <button type="button" className="ld-btn" disabled={busy} onClick={async () => { await persist(false); await later.mutateAsync({ organizationId: currentOrgId, employeeId: emp.id }); await utils.onboarding.get.invalidate(); }}>Save for later</button>
+            <button type="button" className="ld-btn" disabled={busy} onClick={async () => { await persist(false); await later.mutateAsync({ organizationId: currentOrgId, employeeId: emp.id }); await utils.onboarding.get.invalidate(); }}>Save for Later</button>
             {later.isSuccess && <span style={small}>Saved. I'll remind you tomorrow at 9:00 AM.</span>}
           </div>
         ) : (
@@ -319,7 +319,7 @@ function Brief({ emp, view }: { emp: EmployeeRow; view: View }) {
         </div>
         <div className="ld-row" style={{ gap: 8 }}>
           <button type="button" className="ld-btn p" style={{ width: 170 }} disabled={tryIt.isPending} onClick={() => tryIt.mutate({ organizationId: currentOrgId, employeeId: emp.id })}>{tryIt.isPending ? "Working..." : view.tryIt.label}</button>
-          <button type="button" className="ld-btn" style={{ width: 150 }} disabled={redo.isPending} onClick={() => redo.mutate({ organizationId: currentOrgId, employeeId: emp.id })}>Redo interview</button>
+          <button type="button" className="ld-btn" style={{ width: 150 }} disabled={redo.isPending} onClick={() => redo.mutate({ organizationId: currentOrgId, employeeId: emp.id })}>Redo Interview</button>
         </div>
         <ErrorLine error={tryIt.error || redo.error} />
       </section>

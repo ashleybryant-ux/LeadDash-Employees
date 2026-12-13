@@ -85,7 +85,7 @@ export default function Compliance() {
         <section className="ld-card">
           <div className="ld-sh">
             <span className="ld-st">{tab === "today" ? "Due in the next 30 days" : "Every date"}</span>
-            <button type="button" className="ld-btn sm" disabled={editing !== null} onClick={() => start(null)}>Add date</button>
+            <button type="button" className="ld-btn sm" disabled={editing !== null} onClick={() => start(null)}>Add Date</button>
           </div>
           {editing === "new" && editor}
           <div className="ld-hd cp-cols" style={{ gridTemplateColumns: COLS }}><span>What</span><span>Detail</span><span>Who</span><span>Due</span><span>Status</span><span /></div>

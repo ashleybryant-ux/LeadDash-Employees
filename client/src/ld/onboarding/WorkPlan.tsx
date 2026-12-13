@@ -48,8 +48,8 @@ function WorkPlan({ emp, view, onFull }: { emp: EmployeeRow; view: View; onFull:
           <>
             <span className="ld-small" style={{ color: "var(--ld-bad)" }}>{draft.error.message}</span>
             <div className="ld-row">
-              <button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => draft.mutate({ organizationId: currentOrgId, employeeId: emp.id })}>Try again</button>
-              <button type="button" className="gp-link" onClick={onFull}>Answer the interview instead</button>
+              <button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => draft.mutate({ organizationId: currentOrgId, employeeId: emp.id })}>Try Again</button>
+              <button type="button" className="gp-link" onClick={onFull}>Answer the Interview Instead</button>
             </div>
           </>
         ) : (

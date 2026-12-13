@@ -52,7 +52,7 @@ export default function More() {
           <span>Help</span>
         </a>
       </div>
-      <button type="button" className="ld-btn" style={{ width: "100%" }} onClick={() => logout()}>Sign out</button>
+      <button type="button" className="ld-btn" style={{ width: "100%" }} onClick={() => logout()}>Sign Out</button>
     </Page>
   );
 }

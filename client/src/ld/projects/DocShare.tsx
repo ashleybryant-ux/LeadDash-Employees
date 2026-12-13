@@ -11,9 +11,9 @@ import { OwnerAvatar } from "../goals/shared";
  */
 
 const LEVELS = [
-  { v: "edit", label: "Can edit" },
-  { v: "comment", label: "Can comment" },
-  { v: "view", label: "Can view" },
+  { v: "edit", label: "Can Edit" },
+  { v: "comment", label: "Can Comment" },
+  { v: "view", label: "Can View" },
 ] as const;
 type Level = (typeof LEVELS)[number]["v"];
 

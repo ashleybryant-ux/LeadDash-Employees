@@ -15,14 +15,14 @@ type B = Outputs["pj"]["board"];
 type Item = B["board"]["items"][number];
 type Tool = "select" | "sticky" | "rect" | "circle" | "pen" | "text" | "arrow" | "task";
 const TOOLS: { t: Tool; icon: string; label: string }[] = [
-  { t: "select", icon: "↖", label: "Select and move" },
-  { t: "sticky", icon: "▤", label: "Sticky note" },
+  { t: "select", icon: "↖", label: "Select and Move" },
+  { t: "sticky", icon: "▤", label: "Sticky Note" },
   { t: "rect", icon: "▢", label: "Box" },
   { t: "circle", icon: "◯", label: "Circle" },
   { t: "pen", icon: "✎", label: "Draw" },
   { t: "text", icon: "T", label: "Text" },
   { t: "arrow", icon: "→", label: "Arrow: click one item, then another" },
-  { t: "task", icon: "☑", label: "Task card" },
+  { t: "task", icon: "☑", label: "Task Card" },
 ];
 const COLORS = ["#fff3b0", "#cfe8ff", "#ffd6e0", "#d6f5e3", "#ead9ff", "#ffe2c4", "#ffffff"];
 const uid = () => `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -216,7 +216,7 @@ export function BoardPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: n
               {(close) => (
                 <>
                   <button type="button" role="menuitem" onClick={() => { setRenaming(b?.title ?? ""); close(); }}>Rename</button>
-                  <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete "${b?.title}"?`)) remove.mutate({ organizationId: orgId, id }); close(); }}>Delete whiteboard</button>
+                  <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete "${b?.title}"?`)) remove.mutate({ organizationId: orgId, id }); close(); }}>Delete Whiteboard</button>
                 </>
               )}
             </Menu>
@@ -324,7 +324,7 @@ export function BoardPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: n
                     <>
                       <span className="n">{sel.length} selected</span>
                       {words.length > 0 && <button type="button" className="on" onClick={() => { setPickList(true); setListId(lists[0]?.id ?? ""); }}>Make {words.length} task{words.length === 1 ? "" : "s"}</button>}
-                      {sel.length === 1 && items.find((i) => i.id === sel[0] && ["sticky", "rect", "circle", "text", "frame"].includes(i.kind)) && <button type="button" onClick={() => setEditing(sel[0])}>Edit words</button>}
+                      {sel.length === 1 && items.find((i) => i.id === sel[0] && ["sticky", "rect", "circle", "text", "frame"].includes(i.kind)) && <button type="button" onClick={() => setEditing(sel[0])}>Edit Words</button>}
                       {sel.length > 1 && <button type="button" onClick={group}>Group</button>}
                       <button type="button" onClick={() => { const drop = new Set(sel); commit(items.filter((i) => !drop.has(i.id) && !(i.kind === "arrow" && (drop.has(i.from ?? "") || drop.has(i.to ?? ""))))); setSel([]); }}>Delete</button>
                     </>
@@ -349,7 +349,7 @@ export function BoardPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: n
                           makeTasks.mutate({ organizationId: orgId, id, itemIds: words.map((w) => w.id), listId });
                         }}
                       >
-                        Make them
+                        Make Them
                       </button>
                     </span>
                   )}

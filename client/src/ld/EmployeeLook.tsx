@@ -294,7 +294,7 @@ export function EmployeeLookRow({ v, e, single }: { v: Options; e: Emp; single?:
                 {upload.isPending ? "Uploading" : "Upload photo"}
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" style={{ display: "none" }} onChange={(ev) => { onFile(ev.target.files?.[0]); ev.target.value = ""; }} />
               </label>
-              {e.avatar && <button type="button" className="ld-btn" style={{ width: 150 }} disabled={remove.isPending} onClick={() => remove.mutate({ organizationId: currentOrgId, id: e.id })}>Use the standard one</button>}
+              {e.avatar && <button type="button" className="ld-btn" style={{ width: 150 }} disabled={remove.isPending} onClick={() => remove.mutate({ organizationId: currentOrgId, id: e.id })}>Use the Standard One</button>}
               <span className="ld-small ld-muted">Square works best. It shows everywhere {e.name} appears the moment it is uploaded.</span>
               {photoErr && <span className="ld-small" role="alert" style={{ color: "var(--ld-bad)" }}>{photoErr}</span>}
             </div>

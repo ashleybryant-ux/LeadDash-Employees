@@ -54,8 +54,8 @@ export function MadeVideosTab({ empName }: { empName: string }) {
         />
       ) : (
         <div className="ld-row" style={{ justifyContent: "flex-end", gap: 8 }}>
-          <button type="button" className="ld-btn" style={{ width: 150 }} onClick={() => setEditing(true)}>Edit my video</button>
-          <button type="button" className="ld-btn p" style={{ width: 150 }} onClick={() => setMaking(true)}>Make a video</button>
+          <button type="button" className="ld-btn" style={{ width: 150 }} onClick={() => setEditing(true)}>Edit My Video</button>
+          <button type="button" className="ld-btn p" style={{ width: 150 }} onClick={() => setMaking(true)}>Make a Video</button>
         </div>
       )}
       <div className="ld-card" style={{ overflow: "hidden" }}>

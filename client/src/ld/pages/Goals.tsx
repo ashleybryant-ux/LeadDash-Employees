@@ -135,7 +135,7 @@ export default function Goals() {
             <span className="gp-tool-r">
               <input className="gp-srch" placeholder="Search goals" aria-label="Search goals" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
               <Link href={coo ? "/chats/coo" : "/chats"} className="ld-btn gp-auto">Ask Simone</Link>
-              <button type="button" className="ld-btn p gp-auto" onClick={() => setEditing({ row: "new" })}>+ New goal</button>
+              <button type="button" className="ld-btn p gp-auto" onClick={() => setEditing({ row: "new" })}>+ New Goal</button>
             </span>
           </div>
         )}

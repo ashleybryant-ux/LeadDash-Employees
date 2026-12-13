@@ -47,12 +47,12 @@ export default function Setup() {
     <Page rail="chats" maxWidth={1180}>
       <div className="ld-between" style={{ marginBottom: 16, alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 className="ld-h1">Set up your team</h1>
+          <h1 className="ld-h1">Set Up Your Team</h1>
           <p className="ld-body ld-muted" style={{ margin: "4px 0 0" }}>{d?.done ? "Your team is working from what is in the Brain. Change anything here." : "About five minutes. Your employees start working the moment you finish."}</p>
         </div>
         {!d?.done && (
           <button type="button" className="ld-btn" style={{ width: 128 }} disabled={finish.isPending} onClick={async () => { await finish.mutateAsync({ organizationId: currentOrgId, skipped: true, bench: true }); navigate("/bench"); }}>
-            Skip for now
+            Skip for Now
           </button>
         )}
       </div>
@@ -103,7 +103,7 @@ function Business({ d, onNext }: { d: View; onNext: () => void }) {
           <label className="ld-lbl" htmlFor="su-website">Website</label>
           <div className="ld-row" style={{ flexWrap: "wrap" }}>
             <input id="su-website" className="ld-in" style={{ flex: 1, minWidth: 240 }} placeholder="https://" value={f.website} onChange={(e) => set("website")(e.target.value)} />
-            <button type="button" className="ld-btn" style={{ width: 150 }} onClick={() => setReading(true)}>Read my website</button>
+            <button type="button" className="ld-btn" style={{ width: 150 }} onClick={() => setReading(true)}>Read My Website</button>
           </div>
         </div>
       )}

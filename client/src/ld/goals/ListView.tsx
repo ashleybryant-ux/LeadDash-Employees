@@ -59,7 +59,7 @@ export function ListView({ c, openId }: { c: GoalsCtx; openId: number | null }) 
           <span>Last update</span>
         </div>
         {out.length ? out : <div className="gp-empty">{c.data.goals.length ? "No goals match these filters." : "No goals yet. Add your first goal, or ask Simone to draft them from your Brain."}</div>}
-        <button type="button" className="gp-addrow" onClick={() => c.edit("new")}>+ Add a goal</button>
+        <button type="button" className="gp-addrow" onClick={() => c.edit("new")}>+ Add a Goal</button>
       </div>
     </div>
   );

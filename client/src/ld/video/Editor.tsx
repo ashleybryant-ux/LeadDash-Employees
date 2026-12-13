@@ -29,10 +29,10 @@ const ASPECT: Record<Size, string> = { vertical: "9 / 16", square: "1 / 1", wide
 const SIZE_KEYS: Size[] = ["vertical", "square", "wide"];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const CORNERS = [
-  { key: "tl", label: "Top left" },
-  { key: "tr", label: "Top right" },
-  { key: "bl", label: "Bottom left" },
-  { key: "br", label: "Bottom right" },
+  { key: "tl", label: "Top Left" },
+  { key: "tr", label: "Top Right" },
+  { key: "bl", label: "Bottom Left" },
+  { key: "br", label: "Bottom Right" },
 ] as const;
 
 function Chip({ on, onClick, children, disabled }: { on: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
@@ -186,7 +186,7 @@ export function EditUpload({ onStarted, onCancel }: { onStarted: (id: number) =>
           <span>Upload a video of you talking. MP4 or MOV, up to 30 minutes. Elena writes the captions and gets it ready to edit.</span>
         </div>
         <div className="ld-row" style={{ gap: 8 }}>
-          <button type="button" className="ld-btn p" style={{ width: 150 }} disabled={!!file} onClick={() => ref.current?.click()}>Upload video</button>
+          <button type="button" className="ld-btn p" style={{ width: 150 }} disabled={!!file} onClick={() => ref.current?.click()}>Upload Video</button>
           <button type="button" className="ld-btn" style={{ width: 150 }} disabled={!!file} onClick={onCancel}>Cancel</button>
         </div>
         <input ref={ref} type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v" hidden onChange={(e) => (void start(e.target.files?.[0] ?? null), (e.target.value = ""))} />
@@ -214,7 +214,7 @@ const RAIL: { key: RailKey; label: string }[] = [
   { key: "style", label: "Style" },
   { key: "captions", label: "Captions" },
   { key: "tools", label: "AI Tools" },
-  { key: "broll", label: "B-rolls" },
+  { key: "broll", label: "B-Rolls" },
   { key: "layout", label: "Layout" },
 ];
 
@@ -547,7 +547,7 @@ const POS = [
 ] as const;
 const HI = [
   { key: "gold", label: "Gold" },
-  { key: "brand", label: "Brand color" },
+  { key: "brand", label: "Brand Color" },
   { key: "none", label: "None" },
 ] as const;
 const SZ = [
@@ -785,11 +785,11 @@ function ToolsPanel({ v, opts, set, go }: { v: EV; opts: Opts; set: (v: EV) => v
             <b>Short clips</b>
             <span>{v.seconds < 45 ? "For videos over 45 seconds: Elena finds the best 30 to 60 seconds to post" : `Elena finds the best 30 to 60 seconds to post, as their own videos · ${opts.editHoursPerMinute} work hours each to export`}</span>
           </div>
-          <button type="button" className="ld-btn" style={{ width: 140 }} disabled={busy || clips.isPending || v.seconds < 45} onClick={() => clips.mutate({ organizationId: currentOrgId, id: v.id })}>Find clips</button>
+          <button type="button" className="ld-btn" style={{ width: 140 }} disabled={busy || clips.isPending || v.seconds < 45} onClick={() => clips.mutate({ organizationId: currentOrgId, id: v.id })}>Find Clips</button>
         </div>
       </div>
       <p className="ld-ed-note">
-        Caption style is on <button type="button" className="ld-ed-link" onClick={() => go("style")}>Style</button>. B-roll and transitions are on <button type="button" className="ld-ed-link" onClick={() => go("broll")}>B-rolls</button>.
+        Caption style is on <button type="button" className="ld-ed-link" onClick={() => go("style")}>Style</button>. B-roll and transitions are on <button type="button" className="ld-ed-link" onClick={() => go("broll")}>B-Rolls</button>.
       </p>
       <ErrorLine error={m.error ?? clips.error} />
     </>
@@ -823,7 +823,7 @@ function BrollPanel({ v, opts, set, size }: { v: EV; opts: Opts; set: (v: EV) =>
           <b>{v.look.tools.autoBroll ? `Elena added b-roll to ${v.autoCount} of ${v.lines.length} lines` : "Auto b-roll is off"}</b>
           <span>{v.look.tools.autoBroll ? "She picked lines that describe something you can show, and kept you on screen for the rest." : "Add b-roll to any line below, or turn Auto b-roll on under AI Tools."}{v.look.tools.transitions ? " Every change has a transition." : ""}</span>
         </div>
-        <button type="button" className="ld-btn" style={{ width: 160 }} disabled={busy || redo.isPending || !v.look.tools.autoBroll} onClick={() => redo.mutate({ organizationId: currentOrgId, id: v.id })}>Redo auto b-roll</button>
+        <button type="button" className="ld-btn" style={{ width: 160 }} disabled={busy || redo.isPending || !v.look.tools.autoBroll} onClick={() => redo.mutate({ organizationId: currentOrgId, id: v.id })}>Redo Auto B-Roll</button>
       </div>
       <Sec title="Transitions" editing={!!speed} onEdit={() => (setSpeed(sp), setSound(snd))}>
         {!speed ? (
@@ -936,9 +936,9 @@ function BrollPicker({ v, opts, n, size, set, onClose }: { v: EV; opts: Opts; n:
     }
   };
   const tabs = [
-    { key: "library" as const, label: "Your b-roll" },
+    { key: "library" as const, label: "Your B-Roll" },
     { key: "stock" as const, label: "Stock" },
-    { key: "ai" as const, label: "New AI clip" },
+    { key: "ai" as const, label: "New AI Clip" },
     { key: "upload" as const, label: "Upload" },
   ];
   const secs = line.to - line.from > 5.5 ? 10 : 5;
@@ -1080,10 +1080,10 @@ function TransitionPicker({ v, opts, n, set, onClose }: { v: EV; opts: Opts; n: 
 // ==========================================
 
 const LAYOUTS = [
-  { key: "full", label: "Full screen", note: "Just you" },
-  { key: "split", label: "Split screen", note: "You and b-roll, half each" },
-  { key: "green", label: "Green screen", note: "You over any background" },
-  { key: "pip", label: "Picture in picture", note: "B-roll with you in a corner" },
+  { key: "full", label: "Full Screen", note: "Just you" },
+  { key: "split", label: "Split Screen", note: "You and b-roll, half each" },
+  { key: "green", label: "Green Screen", note: "You over any background" },
+  { key: "pip", label: "Picture in Picture", note: "B-roll with you in a corner" },
 ] as const;
 
 function LayoutIcon({ k }: { k: string }) {
@@ -1169,7 +1169,7 @@ function LayoutPanel({ v, opts, set }: { v: EV; opts: Opts; set: (v: EV) => void
             {lay.kind === "green" && v.cutout.error && !v.cutout.cutting && (
               <span className="ld-row" style={{ gap: 8 }}>
                 <span className="ld-small" style={{ color: "var(--ld-bad)" }}>The cutout didn't finish: {v.cutout.error}</span>
-                <button type="button" className="ld-btn sm" disabled={retry.isPending} onClick={() => retry.mutate({ organizationId: currentOrgId, id: v.id })}>Try again</button>
+                <button type="button" className="ld-btn sm" disabled={retry.isPending} onClick={() => retry.mutate({ organizationId: currentOrgId, id: v.id })}>Try Again</button>
               </span>
             )}
           </>
@@ -1355,7 +1355,7 @@ function ExportPanel({ v, set }: { v: EV; set: (v: EV) => void }) {
         <ErrorLine error={go.error ?? clips.error} />
         <div className="ld-row" style={{ gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="ld-btn p" style={{ width: 140 }} disabled={busy || go.isPending || !sizes.length} onClick={start}>{v.status === "making" ? "Exporting..." : v.status === "ready" ? "Export again" : "Export"}</button>
-          <button type="button" className="ld-btn" style={{ width: 140 }} disabled={busy || clips.isPending || v.seconds < 45} onClick={() => clips.mutate({ organizationId: currentOrgId, id: v.id })}>Short clips</button>
+          <button type="button" className="ld-btn" style={{ width: 140 }} disabled={busy || clips.isPending || v.seconds < 45} onClick={() => clips.mutate({ organizationId: currentOrgId, id: v.id })}>Short Clips</button>
         </div>
       </Sec>
       <Sec title="Post caption" editing={cap !== null} onEdit={() => setCap(v.caption)}>

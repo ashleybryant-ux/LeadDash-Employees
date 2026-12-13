@@ -47,10 +47,10 @@ export function useHoursAsk() {
               run();
             }}
           >
-            Go ahead
+            Go Ahead
           </button>
           <button type="button" className="ld-btn" style={{ width: 110 }} onClick={() => setAsk(null)}>
-            Not now
+            Not Now
           </button>
         </span>
       </div>

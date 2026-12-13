@@ -257,9 +257,9 @@ export function Message({ m, people, employees, names, who, inThread, onOpenThre
           <Menu label="More">
             {(close) => (
               <>
-                <button type="button" role="menuitem" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/chats/team/${m.channel}?at=${m.id}`).catch(() => null); close(); }}>Copy link</button>
-                {mine && !isAi && <button type="button" role="menuitem" onClick={() => { setDraft(m.content); setEditing(true); close(); }}>Edit message</button>}
-                {(mine || admin) && <button type="button" role="menuitem" className="danger" onClick={() => { setConfirm(true); close(); }}>Delete message</button>}
+                <button type="button" role="menuitem" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/chats/team/${m.channel}?at=${m.id}`).catch(() => null); close(); }}>Copy Link</button>
+                {mine && !isAi && <button type="button" role="menuitem" onClick={() => { setDraft(m.content); setEditing(true); close(); }}>Edit Message</button>}
+                {(mine || admin) && <button type="button" role="menuitem" className="danger" onClick={() => { setConfirm(true); close(); }}>Delete Message</button>}
               </>
             )}
           </Menu>
@@ -307,7 +307,7 @@ export function Message({ m, people, employees, names, who, inThread, onOpenThre
           <div className="tc-confirm" role="alertdialog" aria-label="Delete this message?">
             <span className="ld-small">Delete this message? It stays in the record as deleted.</span>
             <span className="ld-row">
-              <button type="button" className="ld-btn sm" onClick={() => setConfirm(false)}>Keep it</button>
+              <button type="button" className="ld-btn sm" onClick={() => setConfirm(false)}>Keep It</button>
               <button type="button" className="ld-btn sm danger" disabled={remove.isPending} onClick={() => remove.mutate({ organizationId: org, messageId: m.id }, { onSettled: () => setConfirm(false) })}>Delete</button>
             </span>
             <ErrorLine error={remove.error} />

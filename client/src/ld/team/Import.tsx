@@ -203,7 +203,7 @@ export default function SlackImportPage() {
                 ))}
               </ul>
               <span className="ld-row">
-                <button type="button" className="ld-btn p gp-auto" onClick={() => go("/chats/team/everyone")}>Open general</button>
+                <button type="button" className="ld-btn p gp-auto" onClick={() => go("/chats/team/everyone")}>Open General</button>
               </span>
             </div>
           )}

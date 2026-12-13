@@ -34,12 +34,12 @@ const SECRET_LABELS: Record<string, string> = { clientSecret: "Client secret", a
 function fieldsFor(p: Provider): FieldDef[] {
   if (p === "submittable" || p === "sessionize")
     return [
-      { key: "username", label: "Sign-in email" },
+      { key: "username", label: "Sign-In Email" },
       { key: "appPassword", label: "Password", secret: true },
     ];
   return [
     { key: "username", label: "Username" },
-    { key: "appPassword", label: "Application password", secret: true },
+    { key: "appPassword", label: "Application Password", secret: true },
   ];
 }
 
@@ -270,8 +270,8 @@ function OneClick({ item, conn, ready, loading }: { item: CatalogItem; conn: Con
 
 function StatusTile({ conn, isOpen, toggle }: { conn: Conn | undefined; isOpen: boolean; toggle: () => void }) {
   if (conn?.status === "connected") return <button type="button" style={okTile} onClick={toggle} aria-expanded={isOpen}>Connected</button>;
-  if (conn?.status === "pending") return <button type="button" style={warnTile} onClick={toggle} aria-expanded={isOpen}>Not verified</button>;
-  if (conn?.status === "error") return <button type="button" style={warnTile} onClick={toggle} aria-expanded={isOpen}>Needs attention</button>;
+  if (conn?.status === "pending") return <button type="button" style={warnTile} onClick={toggle} aria-expanded={isOpen}>Not Verified</button>;
+  if (conn?.status === "error") return <button type="button" style={warnTile} onClick={toggle} aria-expanded={isOpen}>Needs Attention</button>;
   return <button type="button" className="ld-btn p" onClick={toggle} aria-expanded={isOpen}>Connect</button>;
 }
 
@@ -405,7 +405,7 @@ function GrantsGov({ isOpen, toggle }: { isOpen: boolean; toggle: () => void }) 
         color="#0b3d6b"
         name="Grants.gov"
         desc="Morgan submits federal applications you approve."
-        right={ready ? <button type="button" style={okTile} onClick={toggle} aria-expanded={isOpen}>Set up</button> : started ? <button type="button" style={warnTile} onClick={toggle} aria-expanded={isOpen}>Not verified</button> : <button type="button" className="ld-btn p" onClick={toggle} aria-expanded={isOpen}>Set up</button>}
+        right={ready ? <button type="button" style={okTile} onClick={toggle} aria-expanded={isOpen}>Set Up</button> : started ? <button type="button" style={warnTile} onClick={toggle} aria-expanded={isOpen}>Not Verified</button> : <button type="button" className="ld-btn p" onClick={toggle} aria-expanded={isOpen}>Set Up</button>}
       />
       {isOpen && (
         <div style={{ borderTop: "1px solid #eef2f0", paddingTop: 14, display: "grid", gridTemplateColumns: "minmax(0,1fr) 128px", gap: 14, alignItems: "start" }}>
@@ -565,7 +565,7 @@ function BidPrime({ isOpen, toggle }: { isOpen: boolean; toggle: () => void }) {
                 </div>
                 <div className="ld-row">
                   <button type="button" className="ld-btn sm" onClick={startEdit}>Edit</button>
-                  <button type="button" className="ld-btn sm" disabled={check.isPending || v.checking} onClick={() => check.mutate({ organizationId: currentOrgId })}>Check now</button>
+                  <button type="button" className="ld-btn sm" disabled={check.isPending || v.checking} onClick={() => check.mutate({ organizationId: currentOrgId })}>Check Now</button>
                   <button type="button" className="ld-btn sm danger" disabled={disconnect.isPending} onClick={() => disconnect.mutate({ organizationId: currentOrgId })}>Disconnect</button>
                 </div>
               </div>
@@ -627,7 +627,7 @@ function WebsiteLogins() {
           <span className="ld-small">Every employee can use these in their browser. Passwords are typed into the page directly and never shown to the AI.</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <button type="button" className="ld-btn p" onClick={() => setEdit({ name: "", url: "", username: "", password: "", lockName: "", lockAddress: "", hasLock: false })}>Add login</button>
+          <button type="button" className="ld-btn p" onClick={() => setEdit({ name: "", url: "", username: "", password: "", lockName: "", lockAddress: "", hasLock: false })}>Add Login</button>
         </div>
       </div>
       {edit && (
@@ -746,7 +746,7 @@ function Calendars() {
           {rows.length > 0 && <span className="ld-small">Avery checks all of these when you ask about your schedule, and warns you when two calendars overlap.</span>}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <button type="button" className="ld-btn p" onClick={() => { setEdit(null); setAdding({ name: "", where: "google", url: "" }); }}>Add calendar</button>
+          <button type="button" className="ld-btn p" onClick={() => { setEdit(null); setAdding({ name: "", where: "google", url: "" }); }}>Add Calendar</button>
         </div>
       </div>
 
@@ -787,13 +787,13 @@ function Calendars() {
               )}
               <b style={{ alignSelf: "start", paddingTop: 6 }}>What Avery sees</b>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <Seg label="What Avery sees" value={edit.detail} onChange={(v) => setEdit({ ...edit, detail: v })} options={[{ key: "full", label: "Full details" }, { key: "busy", label: "Busy times only" }]} />
+                <Seg label="What Avery sees" value={edit.detail} onChange={(v) => setEdit({ ...edit, detail: v })} options={[{ key: "full", label: "Full Details" }, { key: "busy", label: "Busy Times Only" }]} />
                 {edit.detail === "busy" && <span className="ld-small">Avery sees when you're booked, never the event names, so client names on this calendar stay out of the AI.</span>}
               </div>
               {editing.kind === "google" && (
                 <>
                   <b style={{ alignSelf: "start", paddingTop: 6 }}>New holds</b>
-                  <Seg label="New holds" value={edit.holds} onChange={(v) => setEdit({ ...edit, holds: v })} options={[{ key: "default", label: "Go here" }, { key: "yes", label: "When I name it" }, { key: "no", label: "Never here" }]} />
+                  <Seg label="New holds" value={edit.holds} onChange={(v) => setEdit({ ...edit, holds: v })} options={[{ key: "default", label: "Go Here" }, { key: "yes", label: "When I name it" }, { key: "no", label: "Never Here" }]} />
                 </>
               )}
             </div>
@@ -900,16 +900,16 @@ function AveryInbox() {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {!s.connected ? (
-          <button type="button" className="ld-btn p" onClick={() => { window.location.href = `/api/oauth/inbox/start?organizationId=${currentOrgId}&domain=${encodeURIComponent(picked || s.domains[0] || "")}`; }}>Turn on</button>
+          <button type="button" className="ld-btn p" onClick={() => { window.location.href = `/api/oauth/inbox/start?organizationId=${currentOrgId}&domain=${encodeURIComponent(picked || s.domains[0] || "")}`; }}>Turn On</button>
         ) : asking ? (
           <>
-            <button type="button" className="ld-btn danger" disabled={off.isPending} onClick={() => off.mutate({ organizationId: currentOrgId })}>Turn off</button>
+            <button type="button" className="ld-btn danger" disabled={off.isPending} onClick={() => off.mutate({ organizationId: currentOrgId })}>Turn Off</button>
             <button type="button" className="ld-btn" onClick={() => setAsking(false)}>Cancel</button>
           </>
         ) : (
           <>
-            <a className="ld-btn" href="/chats/inbox/work?tab=inbox">Open inbox</a>
-            <button type="button" className="ld-btn" onClick={() => setAsking(true)}>Turn off</button>
+            <a className="ld-btn" href="/chats/inbox/work?tab=inbox">Open Inbox</a>
+            <button type="button" className="ld-btn" onClick={() => setAsking(true)}>Turn Off</button>
           </>
         )}
       </div>
@@ -952,7 +952,7 @@ function SendingAddresses() {
           )}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <button type="button" className="ld-btn p" onClick={() => { setEdit(null); setAdding(""); }}>Add address</button>
+          <button type="button" className="ld-btn p" onClick={() => { setEdit(null); setAdding(""); }}>Add Address</button>
         </div>
       </div>
 

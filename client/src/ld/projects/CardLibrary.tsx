@@ -13,13 +13,13 @@ export type Template = { key: string; cat: string; title: string; blurb: string;
 
 export const CATEGORIES: { key: string; label: string; color: string }[] = [
   { key: "featured", label: "Featured", color: "#1b6b4a" },
-  { key: "ai", label: "AI cards", color: "#7c3aed" },
+  { key: "ai", label: "AI Cards", color: "#7c3aed" },
   { key: "charts", label: "Charts", color: "#2563eb" },
   { key: "statuses", label: "Statuses", color: "#0f766e" },
   { key: "tags", label: "Tags", color: "#d97706" },
   { key: "assignees", label: "Assignees", color: "#2563eb" },
   { key: "priorities", label: "Priorities", color: "#4f46e5" },
-  { key: "time", label: "Time tracking", color: "#7c3aed" },
+  { key: "time", label: "Time Tracking", color: "#7c3aed" },
   { key: "tables", label: "Tables", color: "#4b5563" },
   { key: "embeds", label: "Embeds", color: "#4b5563" },
 ];

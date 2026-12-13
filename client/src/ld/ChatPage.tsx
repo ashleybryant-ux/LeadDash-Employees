@@ -95,12 +95,8 @@ export default function ChatPage({ params }: { params: { kind?: string; id?: str
   if (fresh && setup.data && !setup.data.done && !setup.data.inUse) return <Redirect to="/setup" />;
   // Someone on the bench has no chat: their bio opens on the bench.
   if (emp && emp.status === "paused") return <Redirect to={`/bench?bio=${emp.kind === "custom" ? `e${emp.id}` : emp.kind}`} />;
-  if (!params.kind && !params.id && list.length > 0 && !listOnly) {
-    // The first employee on the team; with nobody on it yet, the bench.
-    const first = list.find((e) => e.kind === "grants" && e.status !== "paused") ?? list.find((e) => e.status !== "paused");
-    if (!first) return <Redirect to="/bench" />;
-    return <Redirect to={first.kind === "custom" ? `/chats/e/${first.id}` : `/chats/${first.kind}`} />;
-  }
+  // Chat is the people side: with nobody picked it opens the general channel. AI employees live on AI Team.
+  if (!params.kind && !params.id && !listOnly) return <Redirect to="/chats/team/everyone" />;
 
   const base = emp ? (emp.kind === "custom" ? `/chats/e/${emp.id}` : `/chats/${emp.kind}`) : "/chats";
   const Work = emp ? WORK[emp.kind as Kind] : undefined;
@@ -108,11 +104,11 @@ export default function ChatPage({ params }: { params: { kind?: string; id?: str
 
   return (
     <div className={`ld ${emp ? "has-emp" : "list-only"}`}>
-      <Rail active="chats" />
-      <ChatList activeKind={activeKey} />
+      <Rail active={emp ? "bench" : "chats"} />
+      <ChatList activeKind={activeKey} mode={emp ? "ai" : "chat"} />
       <section className="ld-chatmain" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", minHeight: "100vh" }}>
         {!emp ? (
-          <div className="ld-empty" style={{ marginTop: 120 }}>{isLoading ? "Loading..." : "Pick an employee on the left."}</div>
+          <div className="ld-empty" style={{ marginTop: 120 }}>{isLoading ? "Loading..." : "Pick a chat."}</div>
         ) : (
           <>
             <EmpHeader emp={emp} active={tab} base={base} />
@@ -127,7 +123,7 @@ export default function ChatPage({ params }: { params: { kind?: string; id?: str
           </>
         )}
       </section>
-      {(!emp || tab !== "chat") && <BottomNav active="chats" />}
+      {(!emp || tab !== "chat") && <BottomNav active={emp ? "bench" : "chats"} />}
     </div>
   );
 }
@@ -571,7 +567,7 @@ function PlanCard({ card, emp }: { card: Card; emp: EmployeeRow }) {
       {done ? (
         <div className="ld-row" style={{ marginTop: 10, flexWrap: "wrap" }}>
           <span className="ld-pill green">{done}</span>
-          <Link href={`${base}/work`} className="ld-btn">Open calendar</Link>
+          <Link href={`${base}/work`} className="ld-btn">Open Calendar</Link>
         </div>
       ) : (
         <>
@@ -579,8 +575,8 @@ function PlanCard({ card, emp }: { card: Card; emp: EmployeeRow }) {
             <button type="button" className="ld-btn p" style={{ width: "auto", minWidth: 128 }} disabled={apply.isPending || plan.rows.length === 0} onClick={() => apply.mutate({ organizationId: currentOrgId, rows: plan.rows.map((r) => ({ itemId: r.itemId, at: r.at })) })}>
               {apply.isPending ? "Scheduling..." : `Schedule all ${plan.rows.length}`}
             </button>
-            <button type="button" className="ld-btn" aria-expanded={others} onClick={() => setOthers(!others)}>Other times</button>
-            <Link href={`${base}/work`} className="ld-btn">Open calendar</Link>
+            <button type="button" className="ld-btn" aria-expanded={others} onClick={() => setOthers(!others)}>Other Times</button>
+            <Link href={`${base}/work`} className="ld-btn">Open Calendar</Link>
           </div>
           {others && (
             <div className="ld-row" style={{ flexWrap: "wrap", marginTop: 6 }}>
@@ -744,7 +740,7 @@ function ResultCard({ card, emp }: { card: Card; emp: EmployeeRow }) {
     pill = <span className={`ld-pill ${(card.score ?? 0) >= 60 ? "green" : "gray"}`}>{`Fit · ${card.score ?? 0}`}</span>;
     actions = (
       <>
-        <Link href={`${base}/work?tab=outreach`} className="ld-btn p">Reach out</Link>
+        <Link href={`${base}/work?tab=outreach`} className="ld-btn p">Reach Out</Link>
         <button type="button" className="ld-btn" disabled={move.isPending} onClick={() => move.mutate({ organizationId: currentOrgId, id: card.id, stage: "passed" })}>Pass</button>
       </>
     );
@@ -764,8 +760,8 @@ function ResultCard({ card, emp }: { card: Card; emp: EmployeeRow }) {
     actions =
       card.status === "new" ? (
         <>
-          <button type="button" className="ld-btn p" disabled={outreach.isPending} onClick={() => outreach.mutate({ organizationId: currentOrgId, ids: [card.id] })}>Start outreach</button>
-          <button type="button" className="ld-btn" disabled={notFit.isPending} onClick={() => notFit.mutate({ organizationId: currentOrgId, id: card.id })}>Not a fit</button>
+          <button type="button" className="ld-btn p" disabled={outreach.isPending} onClick={() => outreach.mutate({ organizationId: currentOrgId, ids: [card.id] })}>Start Outreach</button>
+          <button type="button" className="ld-btn" disabled={notFit.isPending} onClick={() => notFit.mutate({ organizationId: currentOrgId, id: card.id })}>Not a Fit</button>
         </>
       ) : (
         <Link href={`${base}/work`} className="ld-btn">Open</Link>
@@ -778,7 +774,7 @@ function ResultCard({ card, emp }: { card: Card; emp: EmployeeRow }) {
       </>
     );
   else if (card.type === "page" && card.subtitle?.includes("version")) actions = <PageCardActions id={card.id} href={`${base}/work?page=${card.id}`} />;
-  else if (card.type === "page" || card.type === "video") actions = <Link href={`${base}/work`} className="ld-btn">Open plan</Link>;
+  else if (card.type === "page" || card.type === "video") actions = <Link href={`${base}/work`} className="ld-btn">Open Plan</Link>;
   else if (card.type === "scene") actions = <Link href={`${base}/work?scene=${card.id}`} className="ld-btn">Open</Link>;
   else actions = <Link href={`${base}/work`} className="ld-btn">Open</Link>;
 
@@ -1029,9 +1025,9 @@ export function BrowserCard({ card }: { card: Card }) {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {active && (control ? (
-          <button type="button" className="ld-btn p" disabled={handBack.isPending} onClick={() => handBack.mutate({ organizationId: currentOrgId, id })}>Hand back</button>
+          <button type="button" className="ld-btn p" disabled={handBack.isPending} onClick={() => handBack.mutate({ organizationId: currentOrgId, id })}>Hand Back</button>
         ) : (
-          <button type="button" className={`ld-btn ${state === "waiting" ? "p" : ""}`} disabled={takeOver.isPending} onClick={() => takeOver.mutate({ organizationId: currentOrgId, id })}>Take over</button>
+          <button type="button" className={`ld-btn ${state === "waiting" ? "p" : ""}`} disabled={takeOver.isPending} onClick={() => takeOver.mutate({ organizationId: currentOrgId, id })}>Take Over</button>
         ))}
         {active && <button type="button" className="ld-btn" disabled={stop.isPending} onClick={() => stop.mutate({ organizationId: currentOrgId, id })}>Stop</button>}
       </div>

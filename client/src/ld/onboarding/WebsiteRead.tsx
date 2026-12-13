@@ -71,7 +71,7 @@ export function WebsiteRead({ website, onSaved, onClose }: { website: string; on
             <button type="button" className="ld-btn p" disabled={apply.isPending || !chosen.length} onClick={() => apply.mutate({ organizationId: currentOrgId, website: r.website, keep: Object.fromEntries(chosen.map((f) => [f.key, f.value])) })}>
               {apply.isPending ? "Saving" : chosen.length ? `Use these ${chosen.length}` : "Use these"}
             </button>
-            <button type="button" className="ld-btn" onClick={() => read.reset()}>Read another address</button>
+            <button type="button" className="ld-btn" onClick={() => read.reset()}>Read Another Address</button>
             <button type="button" className="ld-btn" onClick={onClose}>Cancel</button>
           </div>
         </>

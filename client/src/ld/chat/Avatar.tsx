@@ -182,7 +182,7 @@ export function AvatarVideoCard({ id }: { id: number }) {
               <button type="button" className="ld-btn p" disabled={a.make.isPending} onClick={() => a.ask(() => a.make.mutate({ organizationId: a.orgId, id }))}>
                 {a.make.isPending ? "Starting..." : v.status === "failed" ? "Try again" : "Make it"}
               </button>
-              <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Edit script</button>
+              <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Edit Script</button>
               {v.who && (
                 <button type="button" className="ld-btn" disabled={a.newLook.isPending} onClick={() => a.newLook.mutate({ organizationId: a.orgId, id })}>
                   {a.newLook.isPending ? "Making..." : "New look"}
@@ -390,7 +390,7 @@ function VideoRow({ v, open, onToggle }: { v: View; open: boolean; onToggle: () 
               {v.status === "ready" && v.videoUrl && (
                 <>
                   <a className="ld-btn p ld-av-link" href={v.videoUrl} download={`${v.title}.mp4`}>Download</a>
-                  <button type="button" className="ld-btn" disabled={a.again.isPending} onClick={() => a.ask(() => a.again.mutate({ organizationId: a.orgId, id: v.id }))}>Make again</button>
+                  <button type="button" className="ld-btn" disabled={a.again.isPending} onClick={() => a.ask(() => a.again.mutate({ organizationId: a.orgId, id: v.id }))}>Make Again</button>
                 </>
               )}
               {(v.status === "draft" || v.status === "failed") && (
@@ -398,7 +398,7 @@ function VideoRow({ v, open, onToggle }: { v: View; open: boolean; onToggle: () 
                   <button type="button" className="ld-btn p" disabled={a.make.isPending} onClick={() => a.ask(() => a.make.mutate({ organizationId: a.orgId, id: v.id }))}>
                     {v.status === "failed" ? "Try again" : "Make it"}
                   </button>
-                  <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Edit script</button>
+                  <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Edit Script</button>
                 </>
               )}
               {v.status !== "making" && (

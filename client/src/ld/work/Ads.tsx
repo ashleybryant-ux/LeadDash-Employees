@@ -47,7 +47,7 @@ export default function AdsWork({ emp }: { emp: EmployeeRow }) {
         <aside className="ld-pjlist" aria-label="Campaigns">
           <div className="ld-between">
             <span className="ld-lbl" style={{ margin: 0 }}>Campaigns · {cards.length}</span>
-            <button type="button" className="ld-btn p sm" onClick={() => setMaking(true)}>+ New campaign</button>
+            <button type="button" className="ld-btn p sm" onClick={() => setMaking(true)}>+ New Campaign</button>
           </div>
           {cards.map((x) => {
             const on = x.id === current;
@@ -99,7 +99,7 @@ function Campaign({ c }: { c: CampaignView }) {
           <span className="ld-small ld-muted">{sub}</span>
         </div>
         <div className="ld-row" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <button type="button" className="ld-btn gp-auto" onClick={() => setEditing(true)}>Edit campaign</button>
+          <button type="button" className="ld-btn gp-auto" onClick={() => setEditing(true)}>Edit Campaign</button>
           <button type="button" className="ld-btn gp-auto" disabled={download.isPending || !c.rows.some((r) => r.set)} onClick={() => download.mutate({ organizationId: currentOrgId, id: c.id })}>{download.isPending ? "Zipping" : "Download all"}</button>
         </div>
         <ErrorLine error={download.error ?? writeAnyway.error} />
@@ -117,7 +117,7 @@ function Campaign({ c }: { c: CampaignView }) {
                 <span className="sum">{r.leftOut ? `${c.leftOutWhy || "Left out of this campaign."}` : r.set ? r.set.summary || r.set.name : c.status === "budget" ? "Waits for the split." : "Not written yet."}</span>
                 <SetStatus status={status} />
                 {r.leftOut ? (
-                  <button type="button" className="ld-btn sm" disabled={writeAnyway.isPending} onClick={() => writeAnyway.mutate({ organizationId: currentOrgId, id: c.id, platform: r.platform })}>Write anyway</button>
+                  <button type="button" className="ld-btn sm" disabled={writeAnyway.isPending} onClick={() => writeAnyway.mutate({ organizationId: currentOrgId, id: c.id, platform: r.platform })}>Write Anyway</button>
                 ) : r.set ? (
                   <button type="button" className="ld-btn sm" onClick={() => setOpen(isOpen ? "" : r.platform)}>{isOpen ? "Close" : "Open"}</button>
                 ) : (

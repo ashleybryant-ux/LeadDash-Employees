@@ -16,7 +16,7 @@ type Assignment = Data["assignments"][number];
 type Template = Data["templates"][number];
 
 const REPEATS: { key: "daily" | "weekdays" | "weekly" | "monthly" | "once"; label: string }[] = [
-  { key: "daily", label: "Every day" },
+  { key: "daily", label: "Every Day" },
   { key: "weekdays", label: "Weekdays" },
   { key: "weekly", label: "Weekly" },
   { key: "monthly", label: "Monthly" },
@@ -26,7 +26,7 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const NOTIFY: { key: "push" | "email" | "chat"; label: string }[] = [
   { key: "push", label: "Push" },
   { key: "email", label: "Email" },
-  { key: "chat", label: "Chat only" },
+  { key: "chat", label: "Chat Only" },
 ];
 
 /** "9:00 AM" or "14:30" becomes "09:00" / "14:30"; null when it can't be read. */
@@ -106,7 +106,7 @@ function AssignmentsCard({ emp, list, templates }: { emp: EmployeeRow; list: Ass
     <section className="ld-card" style={{ overflow: "hidden" }}>
       <div className="ld-sh">
         <span className="ld-st">Assignments</span>
-        <button type="button" className="ld-btn p" onClick={() => { setAdding(true); setEditing(null); }}>Add assignment</button>
+        <button type="button" className="ld-btn p" onClick={() => { setAdding(true); setEditing(null); }}>Add Assignment</button>
       </div>
       <div className="ld-hd" style={{ gridTemplateColumns: ASSIGN_COLS }}>
         <span>Assignment</span>

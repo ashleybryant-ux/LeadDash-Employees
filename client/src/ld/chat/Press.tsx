@@ -32,7 +32,7 @@ export function PressBriefCard() {
         {v.counts.length > 1 && <span className="ld-small">Other desks: {v.counts.filter((c) => c.orgId !== currentOrgId).map((c) => `${c.name} (${c.ready} ready, ${c.stories} stories)`).join("; ")}</span>}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <Link href={workTab} className="ld-btn p ld-av-link-plain">Open newsroom</Link>
+        <Link href={workTab} className="ld-btn p ld-av-link-plain">Open Newsroom</Link>
       </div>
     </div>
   );
@@ -71,7 +71,7 @@ export function PressStoryCard({ id }: { id: number }) {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {ready.length > 0 && <button type="button" className="ld-btn p" disabled={busy || v?.settings.paused} onClick={() => void approveAll()}>{busy ? "Sending..." : `Approve all ${ready.length}`}</button>}
-        <Link href={workTab} className="ld-btn ld-av-link-plain">Review each</Link>
+        <Link href={workTab} className="ld-btn ld-av-link-plain">Review Each</Link>
       </div>
     </div>
   );

@@ -190,10 +190,10 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
             {(close) => (
               <>
                 <button type="button" role="menuitem" onClick={() => { setForm({ kind: "list", id: l.id, folderId, name: l.name, color: "" }); close(); }}>Rename</button>
-                <button type="button" role="menuitem" onClick={() => { setMoving({ id: l.id, name: l.name, folderId }); close(); }}>Move to folder</button>
-                <button type="button" role="menuitem" onClick={() => { setToPortfolio({ kind: "list", id: l.id, name: l.name, portfolioId: "" }); close(); }}>Add to portfolio</button>
+                <button type="button" role="menuitem" onClick={() => { setMoving({ id: l.id, name: l.name, folderId }); close(); }}>Move to Folder</button>
+                <button type="button" role="menuitem" onClick={() => { setToPortfolio({ kind: "list", id: l.id, name: l.name, portfolioId: "" }); close(); }}>Add to Portfolio</button>
                 <button type="button" role="menuitem" onClick={() => { archiveList.mutate({ organizationId: orgId, id: l.id, on: true }); if (where.scope === "list" && where.listId === l.id) onPick({ scope: "everything" }); close(); }}>Archive</button>
-                <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete the ${l.name} list and its tasks?`)) removeList.mutate({ organizationId: orgId, id: l.id }); close(); }}>Delete list</button>
+                <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete the ${l.name} list and its tasks?`)) removeList.mutate({ organizationId: orgId, id: l.id }); close(); }}>Delete List</button>
               </>
             )}
           </Menu>
@@ -311,10 +311,10 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
                       {(close) => (
                         <>
                           {adds(f.id, close)}
-                          <button type="button" role="menuitem" onClick={() => { setForm({ kind: "folder", id: f.id, name: f.name, color: f.color }); close(); }}>Rename or recolor</button>
-                          <button type="button" role="menuitem" onClick={() => { setToPortfolio({ kind: "folder", id: f.id, name: f.name, portfolioId: "" }); close(); }}>Add to portfolio</button>
-                          <button type="button" role="menuitem" onClick={() => { if (window.confirm(`Archive the ${f.name} folder and every list in it?`)) { archiveFolder.mutate({ organizationId: orgId, id: f.id, on: true }); if (where.scope === "folder" && where.folderId === f.id) onPick({ scope: "everything" }); } close(); }}>Archive folder</button>
-                          <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Remove the ${f.name} folder? What's in it stays, out of the folder.`)) removeFolder.mutate({ organizationId: orgId, id: f.id }); close(); }}>Remove folder</button>
+                          <button type="button" role="menuitem" onClick={() => { setForm({ kind: "folder", id: f.id, name: f.name, color: f.color }); close(); }}>Rename or Recolor</button>
+                          <button type="button" role="menuitem" onClick={() => { setToPortfolio({ kind: "folder", id: f.id, name: f.name, portfolioId: "" }); close(); }}>Add to Portfolio</button>
+                          <button type="button" role="menuitem" onClick={() => { if (window.confirm(`Archive the ${f.name} folder and every list in it?`)) { archiveFolder.mutate({ organizationId: orgId, id: f.id, on: true }); if (where.scope === "folder" && where.folderId === f.id) onPick({ scope: "everything" }); } close(); }}>Archive Folder</button>
+                          <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Remove the ${f.name} folder? What's in it stays, out of the folder.`)) removeFolder.mutate({ organizationId: orgId, id: f.id }); close(); }}>Remove Folder</button>
                         </>
                       )}
                     </Menu>
@@ -329,7 +329,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
                 {f.lists.map((l) => listRow(l, f.id))}
                 {f.items.map((i) => itemRow(i))}
                 {!guest && !f.lists.length && !f.items.length && !(form && form.folderId === f.id) && (
-                  <button type="button" className="gp-tl add" style={{ paddingLeft: 30 }} onClick={() => setForm({ kind: "list", folderId: f.id, name: "", color: "" })}>+ New list</button>
+                  <button type="button" className="gp-tl add" style={{ paddingLeft: 30 }} onClick={() => setForm({ kind: "list", folderId: f.id, name: "", color: "" })}>+ New List</button>
                 )}
               </>
             )}
@@ -362,8 +362,8 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
                       <Menu label={`Options for the archived ${f.name} folder`}>
                         {(close) => (
                           <>
-                            <button type="button" role="menuitem" onClick={() => { archiveFolder.mutate({ organizationId: orgId, id: f.id, on: false }); close(); }}>Restore folder</button>
-                            <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Remove the ${f.name} folder for good? What's in it stays, out of the folder.`)) removeFolder.mutate({ organizationId: orgId, id: f.id }); close(); }}>Delete for good</button>
+                            <button type="button" role="menuitem" onClick={() => { archiveFolder.mutate({ organizationId: orgId, id: f.id, on: false }); close(); }}>Restore Folder</button>
+                            <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Remove the ${f.name} folder for good? What's in it stays, out of the folder.`)) removeFolder.mutate({ organizationId: orgId, id: f.id }); close(); }}>Delete for Good</button>
                           </>
                         )}
                       </Menu>

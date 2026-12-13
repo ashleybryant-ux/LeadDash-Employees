@@ -10,7 +10,7 @@ const HCOLS = "minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) 150px 128px";
 
 const URGENCY: Record<string, { label: string; cls: string }> = {
   today: { label: "Today", cls: "amber" },
-  this_week: { label: "This week", cls: "gray" },
+  this_week: { label: "This Week", cls: "gray" },
   later: { label: "Later", cls: "gray" },
 };
 
@@ -86,7 +86,7 @@ export default function Drafts({ emp, embedded = false }: { emp: EmployeeRow; em
                 Approve
               </button>
               <button type="button" className="ld-btn" disabled={review.isPending} onClick={() => review.mutate({ organizationId: currentOrgId, itemId: i.id, action: "request_revisions" })}>
-                Send back
+                Send Back
               </button>
             </>
           )}

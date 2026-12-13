@@ -149,7 +149,7 @@ function MainView({ d, emp, base }: { d: AppDetail; emp: EmployeeRow; base: stri
       {app.status === "error" && (
         <div className="ld-card" style={{ padding: "12px 16px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 128px", gap: 12, alignItems: "center", borderColor: "#f3c7c1" }}>
           <span className="ld-body" style={{ color: "var(--ld-bad)" }}>{app.errorNote || "Something went wrong."}</span>
-          <button type="button" className="ld-btn p" disabled={rewrite.isPending} onClick={() => hours.confirm("rewrite", opp?.kind === "grant" ? BIG_JOB.grant : BIG_JOB.application, () => rewrite.mutate({ organizationId: currentOrgId, id: app.id }))}>Write again</button>
+          <button type="button" className="ld-btn p" disabled={rewrite.isPending} onClick={() => hours.confirm("rewrite", opp?.kind === "grant" ? BIG_JOB.grant : BIG_JOB.application, () => rewrite.mutate({ organizationId: currentOrgId, id: app.id }))}>Write Again</button>
         </div>
       )}
       {hours.question("rewrite")}
@@ -180,7 +180,7 @@ function MainView({ d, emp, base }: { d: AppDetail; emp: EmployeeRow; base: stri
                 <span style={{ fontWeight: 800, fontSize: 18 }}>{review.score} <span className="ld-small ld-muted">of {review.total}</span></span>
               </div>
               <span className="ld-small ld-muted">{review.fixes.filter((f) => !f.done).length} to fix before submitting</span>
-              <Link href={`${base}/app/${app.id}/review`} className="ld-btn" style={{ width: "100%" }}>Open check</Link>
+              <Link href={`${base}/app/${app.id}/review`} className="ld-btn" style={{ width: "100%" }}>Open Check</Link>
             </div>
           )}
 
@@ -463,7 +463,7 @@ function ReviewView({ d, base }: { d: AppDetail; base: string }) {
       <Link href={`${base}/app/${app.id}`} style={{ fontSize: 13, fontWeight: 700 }}>{app.title}</Link>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 16, alignItems: "start" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Reviewer check</h1>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Reviewer Check</h1>
           <span className="ld-body" style={{ color: "var(--ld-text2)" }}>
             Scored against {reqs.scoring?.length ? `the host's rubric${reqs.pages?.scoring ? ` (${reqs.pages.scoring})` : ""}` : "a standard rubric"} by a reviewer that did not write the application
           </span>

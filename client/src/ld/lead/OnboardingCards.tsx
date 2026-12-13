@@ -124,7 +124,7 @@ export function MeetingsCard({ emp }: { emp: EmployeeRow }) {
                   </div>
                 ))}
                 <div>
-                  <button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => setD({ ...d, recurring: [...d.recurring, { id: "", name: "Weekly leadership meeting", day: 1, time: "09:00", minutes: 45, attendees: s.people.map((p) => p.email).slice(0, 3), updatesFrom: s.employees.filter((e) => e.kind === "projects").map((e) => e.kind) }] })}>Add meeting</button>
+                  <button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => setD({ ...d, recurring: [...d.recurring, { id: "", name: "Weekly leadership meeting", day: 1, time: "09:00", minutes: 45, attendees: s.people.map((p) => p.email).slice(0, 3), updatesFrom: s.employees.filter((e) => e.kind === "projects").map((e) => e.kind) }] })}>Add Meeting</button>
                 </div>
               </div>
             ) : s.recurring.length ? (
@@ -141,7 +141,7 @@ export function MeetingsCard({ emp }: { emp: EmployeeRow }) {
             )}
           </Row>
           <Row label="Agenda goes out">
-            {editing ? <Choice options={[{ key: "day_before", label: "The day before at 4:00 PM" }, { key: "morning_of", label: "The morning of" }]} value={d.agendaWhen} onChange={(v) => setD({ ...d, agendaWhen: v })} /> : <span className="ld-body">{s.agendaWhen === "morning_of" ? "The morning of, at 7:00 AM" : "The day before at 4:00 PM"}</span>}
+            {editing ? <Choice options={[{ key: "day_before", label: "The day before at 4:00 PM" }, { key: "morning_of", label: "The Morning Of" }]} value={d.agendaWhen} onChange={(v) => setD({ ...d, agendaWhen: v })} /> : <span className="ld-body">{s.agendaWhen === "morning_of" ? "The morning of, at 7:00 AM" : "The day before at 4:00 PM"}</span>}
           </Row>
           <Row label="After the meeting" note={editing ? "A transcript needs Zoom with cloud recording." : undefined}>
             {editing ? <Choice options={[{ key: "notes", label: "Ask me for notes" }, { key: "zoom", label: "Use the Zoom transcript" }]} value={d.afterMeeting} onChange={(v) => setD({ ...d, afterMeeting: v })} /> : <span className="ld-body">{s.afterMeeting === "zoom" ? "Use the Zoom transcript" : `Ask me for notes. Paste them on the Past tab or in ${emp.name}'s chat.`}</span>}
@@ -166,8 +166,8 @@ export function NotetakerCard({ emp }: { emp: EmployeeRow }) {
   const s = q.data;
   const KEEP = [
     { key: "delete" as const, label: "Delete once notes are done" },
-    { key: "7" as const, label: "Keep 7 days" },
-    { key: "30" as const, label: "Keep 30 days" },
+    { key: "7" as const, label: "Keep 7 Days" },
+    { key: "30" as const, label: "Keep 30 Days" },
   ];
   return (
     <section className={`ld-card ${editing ? "editing" : ""}`}>
@@ -196,7 +196,7 @@ export function NotetakerCard({ emp }: { emp: EmployeeRow }) {
             <span className="ld-body">{`Posts in the meeting chat: "${s.joinMessage}"`}</span>
           </Row>
           <Row label="Notes go to" note="Simone always gets them, and action items go to Nora.">
-            {editing ? <Choice options={[{ key: "me", label: "Only me" }, { key: "everyone", label: "Everyone invited" }]} value={d.notesTo} onChange={(v) => setD({ ...d, notesTo: v })} /> : <span className="ld-body">{s.notesTo === "everyone" ? "Everyone invited" : "Only you"}</span>}
+            {editing ? <Choice options={[{ key: "me", label: "Only Me" }, { key: "everyone", label: "Everyone Invited" }]} value={d.notesTo} onChange={(v) => setD({ ...d, notesTo: v })} /> : <span className="ld-body">{s.notesTo === "everyone" ? "Everyone invited" : "Only you"}</span>}
           </Row>
           <Row label="Recording" note={editing ? "The transcript and notes are kept either way." : undefined}>
             {editing ? <Choice options={KEEP} value={d.keep} onChange={(v) => setD({ ...d, keep: v })} /> : <span className="ld-body">{KEEP.find((k) => k.key === s.keep)?.label}</span>}

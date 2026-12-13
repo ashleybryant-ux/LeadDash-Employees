@@ -26,21 +26,21 @@ const WHEN: { on: Trigger["on"]; label: string }[] = [
   { on: "subtasks", label: "All subtasks are done" },
   { on: "unblocked", label: "A task is unblocked" },
   { on: "form", label: "A form answer comes in" },
-  { on: "schedule", label: "On a schedule" },
+  { on: "schedule", label: "On a Schedule" },
 ];
 const THEN: { do: Action["do"]; label: string }[] = [
-  { do: "assign", label: "Assign someone" },
-  { do: "priority", label: "Set priority" },
+  { do: "assign", label: "Assign Someone" },
+  { do: "priority", label: "Set Priority" },
   { do: "status", label: "Move to a status" },
-  { do: "field", label: "Set a field" },
-  { do: "watcher", label: "Add a watcher" },
-  { do: "comment", label: "Add a note" },
+  { do: "field", label: "Set a Field" },
+  { do: "watcher", label: "Add a Watcher" },
+  { do: "comment", label: "Add a Note" },
   { do: "task", label: "Make a task (or use a template)" },
   { do: "move", label: "Move to another list" },
   { do: "ask", label: "Ask an employee to start on it" },
-  { do: "notify", label: "Notify someone" },
+  { do: "notify", label: "Notify Someone" },
   { do: "chat", label: "Post in the Team chat" },
-  { do: "email", label: "Send an email" },
+  { do: "email", label: "Send an Email" },
   { do: "meeting", label: "Add to the meeting topics" },
 ];
 const SCHEDULED_OK: Action["do"][] = ["task", "chat", "notify", "email", "meeting"];
@@ -179,7 +179,7 @@ export function Automations({ c, onClose }: { c: PjCtx; onClose: () => void }) {
             {!shown.length && <div className="gp-rule ld-muted"><span>No automations yet.</span></div>}
             {!edit && (
               <button type="button" className="gp-addrow" style={{ padding: "12px 16px" }} onClick={startNew}>
-                + Add an automation
+                + Add an Automation
               </button>
             )}
           </div>

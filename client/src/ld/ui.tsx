@@ -258,7 +258,7 @@ function ThemePick() {
 // ==========================================
 
 const ORG_TYPE_CHOICES = [
-  { key: "healthcare", label: "Healthcare practice", sub: "Therapy, counseling, medical, behavioral health. Employees that read client messages run only on providers under a signed BAA." },
+  { key: "healthcare", label: "Healthcare Practice", sub: "Therapy, counseling, medical, behavioral health. Employees that read client messages run only on providers under a signed BAA." },
   { key: "nonprofit", label: "Nonprofit", sub: "Grants, programs, community services." },
   { key: "business", label: "Business", sub: "Products, services, agencies, consultancies." },
 ] as const;
@@ -466,7 +466,9 @@ export function HoursSaved() {
 // Chat list
 // ==========================================
 
-export function ChatList({ activeKind }: { activeKind: string | null }) {
+/** The list beside a chat. "chat" lists channels and direct messages; "ai" lists the AI employees on the team. */
+export function ChatList({ activeKind, mode = "chat" }: { activeKind: string | null; mode?: "chat" | "ai" }) {
+  const ai = mode === "ai";
   const { currentOrgId, currentOrg, chatOnly } = useTenant();
   const { user } = useAuth();
   const { list } = useEmployees();
@@ -488,7 +490,8 @@ export function ChatList({ activeKind }: { activeKind: string | null }) {
   return (
     <aside className="ld-chatlist" style={{ width: 340, flexShrink: 0, boxSizing: "border-box", background: "var(--ld-surface)", borderRight: "1px solid var(--ld-line)", display: "flex", flexDirection: "column", height: "100vh", position: "sticky", top: 0, overflowY: "auto" }}>
       <div style={{ padding: "18px 18px 12px 18px", position: "relative" }} className="ld-between">
-        <button type="button" onClick={() => setSwitcher((v) => !v)} title={elsewhere.elsewhere ? `${elsewhere.elsewhere} unread in your other workspaces` : undefined} style={{ display: "flex", alignItems: "center", gap: 10, border: 0, background: "none", font: "inherit", fontSize: 16, fontWeight: 800, color: "var(--ld-ink)", cursor: "pointer", padding: 0, minWidth: 0, textAlign: "left" }}>
+        <h2 className="ld-hl ld-chatlist-h">{ai ? "AI Team" : "Chat"}</h2>
+        <button type="button" className="ld-chatlist-ws" onClick={() => setSwitcher((v) => !v)} title={elsewhere.elsewhere ? `${elsewhere.elsewhere} unread in your other workspaces` : undefined} style={{ alignItems: "center", gap: 10, border: 0, background: "none", font: "inherit", fontSize: 16, fontWeight: 800, color: "var(--ld-ink)", cursor: "pointer", padding: 0, minWidth: 0, textAlign: "left" }}>
           {currentOrg && <OrgLogo name={currentOrg.name} src={currentOrg.logoUrl} size={32} />}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentOrg?.name ?? "Choose a workspace"}</span>
           {elsewhere.elsewhere > 0 && <span style={badge} aria-label={`${elsewhere.elsewhere} unread in other workspaces`}>{elsewhere.elsewhere}</span>}
@@ -499,8 +502,9 @@ export function ChatList({ activeKind }: { activeKind: string | null }) {
         </Link>
         {switcher && <Switcher onClose={() => setSwitcher(false)} className="ld-switcher-pop" style={{ position: "fixed", left: "calc(var(--ld-railw) + 12px)", top: 52 }} />}
       </div>
-      <TeamGroup activeKind={activeKind} />
-      {!chatOnly && (DEPARTMENT_ORDER[currentOrg?.orgType ?? "business"] ?? DEPARTMENT_ORDER.business).map((group) => {
+      {!ai && <TeamGroup activeKind={activeKind} />}
+      {ai && !chatOnly && <Link href="/bench" className="ld-btn" style={{ margin: "0 18px 8px", textDecoration: "none", textAlign: "center" }}>All Employees</Link>}
+      {ai && !chatOnly && (DEPARTMENT_ORDER[currentOrg?.orgType ?? "business"] ?? DEPARTMENT_ORDER.business).map((group) => {
         const known = DEPARTMENT_ORDER[currentOrg?.orgType ?? "business"] ?? DEPARTMENT_ORDER.business;
         const people = sorted.filter((e) => (known.includes(e.department) ? e.department : "Other") === group);
         if (people.length === 0) return null;
@@ -534,22 +538,22 @@ export function ChatList({ activeKind }: { activeKind: string | null }) {
           </div>
         );
       })}
-      {!chatOnly && onVacation.length > 0 && (
+      {ai && !chatOnly && onVacation.length > 0 && (
         <Link href="/bench" className="ld-benchrow vac" style={{ backgroundImage: `linear-gradient(90deg, rgba(3, 28, 46, .85), rgba(3, 28, 46, .45)), url(${BEACH})` }}>
           <span className="faces">{onVacation.slice(0, 4).map((e) => <Avatar key={e.id} name={e.name} kind={e.kind} src={e.avatar} size={28} />)}</span>
           <span className="tx">{`🏖️ ${onVacation.length} on vacation, back ${leaveDay(soonest)}`}</span>
           <span className="ld-btn sm light">Vacation</span>
         </Link>
       )}
-      {!chatOnly && benched.length > 0 && (
+      {ai && !chatOnly && benched.length > 0 && (
         <Link href="/bench" className="ld-benchrow">
           <span className="faces">{benched.slice(0, 4).map((e) => <Avatar key={e.id} name={e.name} kind={e.kind} src={e.avatar} size={28} />)}</span>
           <span className="tx">{`${benched.length} on the bench`}</span>
           <span className="ld-btn sm">Bench</span>
         </Link>
       )}
-      {!chatOnly && list.length === 0 && <div className="ld-empty">No employees in this workspace yet.</div>}
-      {!chatOnly && <HoursSaved />}
+      {ai && !chatOnly && list.length === 0 && <div className="ld-empty">No employees in this workspace yet.</div>}
+      {ai && !chatOnly && <HoursSaved />}
     </aside>
   );
 }
@@ -631,8 +635,8 @@ function TeamGroup({ activeKind }: { activeKind: string | null }) {
         <Menu label="Add a channel" button="+" buttonClass="ld-tadd">
           {(close) => (
             <>
-              <button type="button" role="menuitem" onClick={() => { setNewChannel(true); close(); }}>New channel</button>
-              {d.joinable.length > 0 && <button type="button" role="menuitem" onClick={() => { setBrowse((v) => !v); close(); }}>Browse channels</button>}
+              <button type="button" role="menuitem" onClick={() => { setNewChannel(true); close(); }}>New Channel</button>
+              {d.joinable.length > 0 && <button type="button" role="menuitem" onClick={() => { setBrowse((v) => !v); close(); }}>Browse Channels</button>}
               {d.admin && <button type="button" role="menuitem" onClick={() => { go("/chats/import-slack"); close(); }}>Import from Slack</button>}
             </>
           )}

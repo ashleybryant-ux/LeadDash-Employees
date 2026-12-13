@@ -3388,3 +3388,11 @@ html[data-theme="dark"] .tr-stage.alone { background: #1b7f5a; }
   .tr-side { padding: 0 16px 90px; }
   .tr-line { flex-wrap: wrap; } .tr-kv { flex-direction: column; gap: 2px; } .tr-kv > :first-child { flex: none; }
 }
+
+/* Chat list heading: the name of the section on computers, the workspace on phones. */
+.ld-chatlist-h { margin: 0; font-size: 24px; }
+.ld-chatlist-ws { display: none; align-items: center; gap: 10px; }
+@media (max-width: 760px) {
+  .ld-chatlist-h { display: none; }
+  .ld-chatlist-ws { display: flex; }
+}

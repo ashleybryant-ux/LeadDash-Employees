@@ -19,7 +19,7 @@ export function ImportPage({ orgId, onDone }: { orgId: number; onDone: () => voi
     <div className="gp-imp">
       <div className="ld-row" role="tablist" aria-label="Where to import from">
         <button type="button" role="tab" aria-selected={tab === "live"} className={`gp-fb ${tab === "live" ? "sel" : ""}`} onClick={() => setTab("live")}>From ClickUp</button>
-        <button type="button" role="tab" aria-selected={tab === "csv"} className={`gp-fb ${tab === "csv" ? "sel" : ""}`} onClick={() => setTab("csv")}>From a CSV file</button>
+        <button type="button" role="tab" aria-selected={tab === "csv"} className={`gp-fb ${tab === "csv" ? "sel" : ""}`} onClick={() => setTab("csv")}>From a CSV File</button>
       </div>
       {tab === "live" ? <Live orgId={orgId} running={run?.status === "running"} onStarted={() => void status.refetch()} /> : <Csv orgId={orgId} running={run?.status === "running"} onStarted={() => void status.refetch()} />}
       <div className="gp-gl" style={{ padding: "16px 18px" }}>
@@ -46,7 +46,7 @@ export function ImportPage({ orgId, onDone }: { orgId: number; onDone: () => voi
           </p>
           {run.error && <p className="ld-small" style={{ color: "var(--ld-bad)", margin: "6px 0 0" }}>{run.error}</p>}
           {run.status === "running" && <p className="ld-small ld-muted" style={{ margin: "6px 0 0" }}>Attachments download one at a time, so a big export takes a few minutes. You can leave this page.</p>}
-          {run.status === "done" && <button type="button" className="ld-btn" style={{ marginTop: 10 }} onClick={onDone}>See the lists</button>}
+          {run.status === "done" && <button type="button" className="ld-btn" style={{ marginTop: 10 }} onClick={onDone}>See the Lists</button>}
         </div>
       )}
     </div>
@@ -115,7 +115,7 @@ function Live({ orgId, running, onStarted }: { orgId: number; running: boolean; 
       <div className="gp-gl" style={{ padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12 }}>
         <b style={{ fontSize: 15 }}>ClickUp</b>
         <ErrorLine error={q.error} />
-        <button type="button" className="ld-btn" style={{ alignSelf: "flex-start" }} onClick={() => void q.refetch()}>Try again</button>
+        <button type="button" className="ld-btn" style={{ alignSelf: "flex-start" }} onClick={() => void q.refetch()}>Try Again</button>
       </div>
     );
   if (q.data && !q.data.connected)

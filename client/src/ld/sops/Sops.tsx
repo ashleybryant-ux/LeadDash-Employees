@@ -321,7 +321,7 @@ function RecordModal({ onClose }: { onClose: () => void }) {
           <span className="ld-small" style={{ color: "var(--ld-bad)" }}>{error}</span>
           <div className="sop-mf">
             <button type="button" className="ld-btn" onClick={onClose}>Close</button>
-            <button type="button" className="ld-btn p" onClick={() => setState("pick")}>Try again</button>
+            <button type="button" className="ld-btn p" onClick={() => setState("pick")}>Try Again</button>
           </div>
         </>
       )}
@@ -399,7 +399,7 @@ function ChatHint({ onClose }: { onClose: () => void }) {
       <span>Open the chat of the employee closest to the work (Simone for anything general) and say what the SOP is for and how it goes, in your words. They ask what is missing, one question at a time, then draft it here for your review.</span>
       <div className="sop-mf">
         <button type="button" className="ld-btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="ld-btn p" onClick={() => navigate("/chats/coo")}>Open Simone's chat</button>
+        <button type="button" className="ld-btn p" onClick={() => navigate("/chats/coo")}>Open Simone's Chat</button>
       </div>
     </Modal>
   );

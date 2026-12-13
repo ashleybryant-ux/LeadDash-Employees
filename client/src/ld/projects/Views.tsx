@@ -25,7 +25,7 @@ export const KINDS: { key: ViewKind; label: string; blurb: string; color: string
   { key: "table", label: "Table", blurb: "A spreadsheet of every field", color: "#0f766e" },
   { key: "timeline", label: "Timeline", blurb: "One row per person", color: "#d97706" },
   { key: "workload", label: "Workload", blurb: "Hours per person per week", color: "#0f766e" },
-  { key: "mindmap", label: "Mind map", blurb: "Tasks and subtasks as a tree", color: "#7c3aed" },
+  { key: "mindmap", label: "Mind Map", blurb: "Tasks and subtasks as a tree", color: "#7c3aed" },
 ];
 type ItemKey = "doc" | "whiteboard" | "form" | "dash";
 const ITEMS: { key: ItemKey; label: string; blurb: string; color: string }[] = [
@@ -50,7 +50,7 @@ export function ViewTabsPlus({ kinds, current, saved, onPick, onAdd, onRename, o
             </button>
             <Menu label={`Options for the ${KINDS.find((x) => x.key === k)?.label} tab`}>
               {(close) => (
-                <button type="button" role="menuitem" className="danger" onClick={() => { onRemoveTab(k); close(); }}>Remove tab</button>
+                <button type="button" role="menuitem" className="danger" onClick={() => { onRemoveTab(k); close(); }}>Remove Tab</button>
               )}
             </Menu>
           </span>
@@ -71,8 +71,8 @@ export function ViewTabsPlus({ kinds, current, saved, onPick, onAdd, onRename, o
             <Menu label={`Options for the ${v.name} view`}>
               {(close) => (
                 <>
-                  <button type="button" role="menuitem" onClick={() => { onRename(v); close(); }}>Rename or change</button>
-                  <button type="button" role="menuitem" className="danger" onClick={() => { onRemove(v); close(); }}>Delete view</button>
+                  <button type="button" role="menuitem" onClick={() => { onRename(v); close(); }}>Rename or Change</button>
+                  <button type="button" role="menuitem" className="danger" onClick={() => { onRemove(v); close(); }}>Delete View</button>
                 </>
               )}
             </Menu>
@@ -127,7 +127,7 @@ export function AddView({ orgId, listId, folderId, listName, settings, editing, 
       {canTab && (
         <div className="ld-between" style={{ padding: "6px 6px 0", borderTop: "1px solid #eef2f0", gap: 10 }}>
           <span className="ld-small ld-muted">Add {KINDS.find((k) => k.key === kind)?.label} as a tab on {listName}, or save it below with its own name and filters.</span>
-          <button type="button" className="ld-btn p sm" onClick={() => onAddTab!(kind as ViewKind)}>Add tab</button>
+          <button type="button" className="ld-btn p sm" onClick={() => onAddTab!(kind as ViewKind)}>Add Tab</button>
         </div>
       )}
       <input className="ld-in xs" autoFocus aria-label="View name" placeholder={isItem ? `${ITEMS.find((i) => i.key === kind)?.label} name` : 'View name, like "Priya\'s week"'} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} />

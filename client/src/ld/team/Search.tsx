@@ -12,11 +12,11 @@ import { useNamesFor } from "../TeamChat";
  */
 
 const DATES = [
-  { v: "", label: "Any time" },
-  { v: "7", label: "Last 7 days" },
-  { v: "30", label: "Last 30 days" },
-  { v: "90", label: "Last 90 days" },
-  { v: "365", label: "Last year" },
+  { v: "", label: "Any Time" },
+  { v: "7", label: "Last 7 Days" },
+  { v: "30", label: "Last 30 Days" },
+  { v: "90", label: "Last 90 Days" },
+  { v: "365", label: "Last Year" },
 ];
 
 export default function TeamSearchPage() {

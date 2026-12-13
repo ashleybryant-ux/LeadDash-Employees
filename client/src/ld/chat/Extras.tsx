@@ -378,7 +378,7 @@ export function PagePreviewCard({ id, version, title, kind }: { id: number; vers
         </div>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" className="ld-btn p" onClick={full} disabled={!q.data?.document}>Full screen</button>
+        <button type="button" className="ld-btn p" onClick={full} disabled={!q.data?.document}>Full Screen</button>
         <button type="button" className="ld-btn" onClick={copy} disabled={!q.data?.html}>{copied ? "Copied" : "Copy HTML"}</button>
         {approved ? <span className="ld-pill green" style={{ alignSelf: "center" }}>Approved</span> : <button type="button" className="ld-btn" disabled={approve.isPending} onClick={() => approve.mutate({ organizationId: currentOrgId, id })}>Approve</button>}
       </div>
@@ -423,7 +423,7 @@ export function ApplicationDraftCard({ id, base }: { id: number; base: string })
       ))}
       <div style={{ padding: "12px 16px", borderTop: "1px solid #eef2f0", display: "flex", gap: 8, flexWrap: "wrap" }}>
         {qs.length > 2 && <button type="button" className="ld-btn" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${qs.length}`}</button>}
-        <Link href={`${base}/app/${id}`} className="ld-btn">Open full page</Link>
+        <Link href={`${base}/app/${id}`} className="ld-btn">Open Full Page</Link>
         {app.status === "ready" && <button type="button" className="ld-btn p" disabled={submit.isPending} onClick={() => submit.mutate({ organizationId: currentOrgId, id })}>Approve</button>}
       </div>
       <ErrorLine error={submit.error} />

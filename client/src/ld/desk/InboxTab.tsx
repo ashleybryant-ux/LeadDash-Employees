@@ -69,7 +69,7 @@ export default function InboxTab() {
               {folder === "needs" ? (
                 <button type="button" className="ld-btn" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>{open === m.id ? "Close" : "View"}</button>
               ) : (
-                <button type="button" className="ld-btn" disabled={back.isPending} onClick={() => back.mutate({ organizationId: orgId, id: m.id })}>Move back</button>
+                <button type="button" className="ld-btn" disabled={back.isPending} onClick={() => back.mutate({ organizationId: orgId, id: m.id })}>Move Back</button>
               )}
             </div>
             {open === m.id && folder === "needs" && <Opened id={m.id} onDone={() => setOpen(null)} />}

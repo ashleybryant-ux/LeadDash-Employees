@@ -13,11 +13,11 @@ import type { PjCtx } from "../pages/Projects";
 export type ColKey = string;
 export const BUILTIN: { key: ColKey; label: string; many?: boolean }[] = [
   { key: "assignee", label: "Assignee" },
-  { key: "due", label: "Due date" },
-  { key: "start", label: "Start date" },
+  { key: "due", label: "Due Date" },
+  { key: "start", label: "Start Date" },
   { key: "priority", label: "Priority" },
   { key: "status", label: "Status" },
-  { key: "estimate", label: "Time estimate" },
+  { key: "estimate", label: "Time Estimate" },
   { key: "tracked", label: "Tracked" },
   { key: "tags", label: "Tags" },
   { key: "goal", label: "Goal" },
@@ -82,8 +82,8 @@ export function ColumnsMenu({ c, columns, onColumns, fields, many, onClose }: { 
     <Pop onClose={onClose} width={310} align="right">
       <input className="ld-in xs" autoFocus aria-label={tab === "show" ? "Search fields" : "Search field types"} placeholder={tab === "show" ? "Search fields" : "Search field types"} value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="gp-ftabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "show"} className={tab === "show" ? "on" : ""} onClick={() => setTab("show")}>Show a field</button>
-        {canMake && <button type="button" role="tab" aria-selected={tab === "new"} className={tab === "new" ? "on" : ""} onClick={() => setTab("new")}>New field</button>}
+        <button type="button" role="tab" aria-selected={tab === "show"} className={tab === "show" ? "on" : ""} onClick={() => setTab("show")}>Show a Field</button>
+        {canMake && <button type="button" role="tab" aria-selected={tab === "new"} className={tab === "new" ? "on" : ""} onClick={() => setTab("new")}>New Field</button>}
       </div>
       <div className="gp-fbody">
         {tab === "show" ? (
@@ -116,7 +116,7 @@ export function ColumnsMenu({ c, columns, onColumns, fields, many, onClose }: { 
             )}
             <span className="ld-row" style={{ justifyContent: "flex-end", padding: "4px 4px 0" }}>
               <button type="button" className="ld-btn sm" onClick={onClose}>Cancel</button>
-              <button type="button" className="ld-btn p sm" disabled={!name.trim() || add.isPending} onClick={makeIt}>Add field</button>
+              <button type="button" className="ld-btn p sm" disabled={!name.trim() || add.isPending} onClick={makeIt}>Add Field</button>
             </span>
             <ErrorLine error={add.error} />
           </>

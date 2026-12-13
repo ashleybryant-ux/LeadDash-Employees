@@ -169,7 +169,7 @@ export function GoalEditor({ c, row, defaults, onClose }: { c: GoalsCtx; row: Go
         <div className="gp-tgt">
           <div className="ld-between">
             <b>Targets</b>
-            <button type="button" className="gp-link" onClick={() => setTargets([...targets, { kind: "number", name: "", startValue: "0", currentValue: "0", targetValue: "", done: false, listId: null, measureId: null }])}>+ Add a target</button>
+            <button type="button" className="gp-link" onClick={() => setTargets([...targets, { kind: "number", name: "", startValue: "0", currentValue: "0", targetValue: "", done: false, listId: null, measureId: null }])}>+ Add a Target</button>
           </div>
           {targets.length === 0 && <span className="ld-small ld-muted">No targets: progress is what you set above, or the sub-goals' average.</span>}
           {targets.map((t, i) => (
@@ -231,7 +231,7 @@ export function GoalEditor({ c, row, defaults, onClose }: { c: GoalsCtx; row: Go
                 onClose();
               }}
             >
-              Remove goal
+              Remove Goal
             </button>
           </div>
         )}

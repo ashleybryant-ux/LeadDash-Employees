@@ -147,8 +147,8 @@ export function DatePick({ value, onChange, close, today }: { value: string | nu
       <div className="gp-qquick">
         <button type="button" onClick={() => pick(today)}>Today</button>
         <button type="button" onClick={() => pick(shift(today, 1))}>Tomorrow</button>
-        <button type="button" onClick={() => pick(shift(today, 7))}>Next week</button>
-        <button type="button" onClick={() => pick(null)}>No date</button>
+        <button type="button" onClick={() => pick(shift(today, 7))}>Next Week</button>
+        <button type="button" onClick={() => pick(null)}>No Date</button>
       </div>
       <div className="gp-qmon">
         <button type="button" aria-label="Earlier month" onClick={() => setYm(m === 1 ? [y - 1, 12] : [y, m - 1])}>‹</button>

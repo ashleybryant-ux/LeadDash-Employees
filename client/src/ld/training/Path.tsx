@@ -6,7 +6,7 @@ import { ErrorLine, Page, PersonAvatar, UnderlineTabs } from "../ui";
 import { Done, fmtDay } from "./shared";
 
 type StageKey = "none" | "shown" | "help" | "alone";
-const NEXT: Record<StageKey, { to: StageKey; label: string } | null> = { none: { to: "shown", label: "Mark Shown" }, shown: { to: "help", label: "Mark With Help" }, help: { to: "alone", label: "Sign Off" }, alone: null };
+const NEXT: Record<StageKey, { to: StageKey; label: string } | null> = { none: { to: "shown", label: "Mark Shown" }, shown: { to: "help", label: "Mark with Help" }, help: { to: "alone", label: "Sign Off" }, alone: null };
 const BACK: Record<StageKey, StageKey | null> = { none: null, shown: "none", help: "shown", alone: "help" };
 
 /** The skill path: every skill in a course and how far each person is, in three stages the trainer signs off. */

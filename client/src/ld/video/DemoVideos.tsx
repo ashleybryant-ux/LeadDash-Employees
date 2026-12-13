@@ -87,7 +87,7 @@ export default function DemoVideosTab({ emp }: { emp: EmployeeRow }) {
   if (open) {
     return (
       <main className="ld-main ld-dv" style={{ padding: "24px 36px" }}>
-        <button type="button" className="ld-btn" style={{ width: 130, alignSelf: "flex-start" }} onClick={() => show(null)}>All videos</button>
+        <button type="button" className="ld-btn" style={{ width: 130, alignSelf: "flex-start" }} onClick={() => show(null)}>All Videos</button>
         <DemoView id={open} onOpen={show} />
       </main>
     );
@@ -101,7 +101,7 @@ export default function DemoVideosTab({ emp }: { emp: EmployeeRow }) {
       ) : (
         <div className="ld-row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
           <span className="ld-small" style={{ color: "var(--ld-text2)" }}>{`${emp.name} plans every step first. Nothing is recorded until you press Record it.`}</span>
-          <button type="button" className="ld-btn p" style={{ width: 150 }} onClick={() => setMaking(true)}>New video</button>
+          <button type="button" className="ld-btn p" style={{ width: 150 }} onClick={() => setMaking(true)}>New Video</button>
         </div>
       )}
       <div className="ld-card" style={{ overflow: "hidden" }}>
@@ -485,10 +485,10 @@ function PlanView({ d }: { d: DV }) {
         {d.status === "plan" || d.status === "failed" ? (
           <>
             {d.plan.steps.length > 0 && <span className="ld-pill amber">Uses {d.hours.replace("No work hours", "no work hours")}</span>}
-            <button type="button" className="ld-btn" style={{ width: 140 }} disabled={replan.isPending} onClick={() => replan.mutate({ organizationId: orgId, id: d.id })}>Start over</button>
+            <button type="button" className="ld-btn" style={{ width: 140 }} disabled={replan.isPending} onClick={() => replan.mutate({ organizationId: orgId, id: d.id })}>Start Over</button>
             {partial ? (
               <>
-                <button type="button" className="ld-btn" style={{ width: 140 }} disabled={record.isPending || build.isPending} onClick={() => go(false)}>Record again</button>
+                <button type="button" className="ld-btn" style={{ width: 140 }} disabled={record.isPending || build.isPending} onClick={() => go(false)}>Record Again</button>
                 <button type="button" className="ld-btn" style={{ width: 140 }} disabled={record.isPending || build.isPending} onClick={() => build.mutate({ organizationId: orgId, id: d.id })}>{build.isPending ? "Starting..." : "Stop and build"}</button>
                 <button type="button" className="ld-btn p" style={{ width: 140 }} disabled={record.isPending || build.isPending} onClick={() => go(true)}>{record.isPending ? "Starting..." : "Keep going"}</button>
               </>
@@ -828,7 +828,7 @@ function LineRow({ d, ln, open, onToggle, locked, onDone, orgId }: { d: DV; ln: 
               <button type="button" className="ld-btn p" style={{ width: 112 }} disabled={edit.isPending || !val.trim()} onClick={() => edit.mutate({ organizationId: orgId, id: d.id, key: ln.key, text: val })}>{edit.isPending ? "Saving..." : "Save"}</button>
               <button type="button" className="ld-btn" style={{ width: 112 }} onClick={onToggle}>Cancel</button>
               {isStep && (
-                <button type="button" className="ld-btn" style={{ width: 112, marginLeft: "auto" }} disabled={redo.isPending} onClick={() => redo.mutate({ organizationId: orgId, id: d.id, n: Number(ln.key.slice(1)) })}>Redo step</button>
+                <button type="button" className="ld-btn" style={{ width: 112, marginLeft: "auto" }} disabled={redo.isPending} onClick={() => redo.mutate({ organizationId: orgId, id: d.id, n: Number(ln.key.slice(1)) })}>Redo Step</button>
               )}
             </div>
             <ErrorLine error={edit.error ?? redo.error} />
@@ -841,9 +841,9 @@ function LineRow({ d, ln, open, onToggle, locked, onDone, orgId }: { d: DV; ln: 
 
 const TRACKS = [
   { key: "none", label: "Off" },
-  { key: "calm", label: "Calm pulse" },
+  { key: "calm", label: "Calm Pulse" },
   { key: "upbeat", label: "Upbeat" },
-  { key: "piano", label: "Warm piano" },
+  { key: "piano", label: "Warm Piano" },
 ] as const;
 
 function LookSec({ d, locked }: { d: DV; locked: boolean }) {
@@ -959,7 +959,7 @@ function ExportSec({ d, url, shown, locked }: { d: DV; url: string | null; shown
           <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
             <a href={d.publicUrl} target="_blank" rel="noreferrer" className="ld-small" style={{ overflowWrap: "anywhere" }}>{new URL(d.publicUrl, window.location.origin).toString()}</a>
             <span className="ld-small" style={{ color: "var(--ld-text2)" }}>Anyone with this link can watch and download it, no sign-in. Stop sharing and the link stops working.</span>
-            <button type="button" className="ld-btn sm" style={{ width: 140 }} disabled={share.isPending} onClick={() => share.mutate({ organizationId: orgId, id: d.id, on: false })}>Stop sharing</button>
+            <button type="button" className="ld-btn sm" style={{ width: 140 }} disabled={share.isPending} onClick={() => share.mutate({ organizationId: orgId, id: d.id, on: false })}>Stop Sharing</button>
           </div>
         </div>
       )}

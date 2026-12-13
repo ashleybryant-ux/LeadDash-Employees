@@ -9,7 +9,7 @@ type Seq = Outputs["sales"]["sequences"][number];
 type Tab = "waiting" | "linkedin" | "sending" | "replied" | "booked" | "finished";
 type LiRow = Outputs["sales"]["linkedin"][number];
 const TABS: { key: Tab; label: string }[] = [
-  { key: "waiting", label: "Waiting for you" },
+  { key: "waiting", label: "Waiting for You" },
   { key: "linkedin", label: "LinkedIn" },
   { key: "sending", label: "Sending" },
   { key: "replied", label: "Replied" },
@@ -121,7 +121,7 @@ export default function Outreach({ emp, embedded = false }: { emp: EmployeeRow; 
                     <span className="ld-strong">{r.name}</span>
                     <span>{[r.contactName, r.contactTitle].filter(Boolean).join(", ")}</span>
                     <span>{when(r.due, tz)}</span>
-                    <a className="ld-btn p" href={r.url} target="_blank" rel="noreferrer noopener">Open profile</a>
+                    <a className="ld-btn p" href={r.url} target="_blank" rel="noreferrer noopener">Open Profile</a>
                     <button type="button" className="ld-btn" disabled={liAct.isPending} onClick={() => liAct.mutate({ organizationId: currentOrgId, prospectId: r.prospectId, action: "done" })}>Done</button>
                   </div>
                   {isOpen && (
@@ -144,7 +144,7 @@ export default function Outreach({ emp, embedded = false }: { emp: EmployeeRow; 
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         {r.note && <button type="button" className="ld-btn p" onClick={() => copyNote(r)}>{copied === r.prospectId ? "Copied" : "Copy note"}</button>}
-                        <a className={`ld-btn ${r.note ? "" : "p"}`} href={r.url} target="_blank" rel="noreferrer noopener">Open profile</a>
+                        <a className={`ld-btn ${r.note ? "" : "p"}`} href={r.url} target="_blank" rel="noreferrer noopener">Open Profile</a>
                         <button type="button" className="ld-btn" disabled={liAct.isPending} onClick={() => liAct.mutate({ organizationId: currentOrgId, prospectId: r.prospectId, action: "done" })}>Done</button>
                         <button type="button" className="ld-btn" disabled={liAct.isPending} onClick={() => liAct.mutate({ organizationId: currentOrgId, prospectId: r.prospectId, action: "skip" })}>Skip</button>
                       </div>

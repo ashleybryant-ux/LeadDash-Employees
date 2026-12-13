@@ -84,7 +84,7 @@ export function StatusUpdate({ orgId, kind, itemId, name, highlights = [], onClo
           )}
           <span className="ld-row" style={{ justifyContent: "flex-end" }}>
             <button type="button" className="ld-btn sm" onClick={onClose}>Cancel</button>
-            <button type="button" className="ld-btn p sm gp-auto" disabled={!summary.trim() || post.isPending} onClick={() => post.mutate({ organizationId: orgId, kind, itemId, status, summary, accomplishments: acc, blockers, next, highlights: withHighlights ? highlights : [] })}>Post update</button>
+            <button type="button" className="ld-btn p sm gp-auto" disabled={!summary.trim() || post.isPending} onClick={() => post.mutate({ organizationId: orgId, kind, itemId, status, summary, accomplishments: acc, blockers, next, highlights: withHighlights ? highlights : [] })}>Post Update</button>
           </span>
           <ErrorLine error={post.error || draft.error} />
         </div>

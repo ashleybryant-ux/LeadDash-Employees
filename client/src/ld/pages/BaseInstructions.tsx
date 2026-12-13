@@ -22,7 +22,7 @@ export default function BaseInstructions() {
   return (
     <Page rail="account" maxWidth={1140}>
       <div className="ld-row" style={{ gap: 12 }}>
-        <h1 className="ld-h1">Base instructions</h1>
+        <h1 className="ld-h1">Base Instructions</h1>
         <span className="ld-pill amber">LeadDash staff only</span>
       </div>
       <FolderTabs
@@ -30,7 +30,7 @@ export default function BaseInstructions() {
           { key: "handbook", label: `Handbook (${parts.length})` },
           { key: "playbooks", label: `Playbooks (${plays.length})` },
           { key: "changes", label: `Changes (${changes.length})` },
-          { key: "hours", label: "Work hours" },
+          { key: "hours", label: "Work Hours" },
         ]}
         value={tab}
         onChange={setTab}
@@ -245,19 +245,19 @@ function PartEditor({ part, workspaces, onDone }: { part: Row; workspaces: numbe
           <div key={i} style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 10, borderTop: i ? "1px solid var(--ld-line)" : 0, marginTop: i ? 8 : 0 }}>
             <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 128px", gap: 8, alignItems: "center" }}>
               <input className="ld-in" style={{ fontWeight: 800 }} value={s.title} aria-label={`Section ${i + 1} title`} onChange={(e) => setSec(i, { ...s, title: e.target.value })} placeholder="Section title" />
-              <button type="button" className="ld-btn" onClick={() => setSections(sections.filter((_, k) => k !== i))}>Remove section</button>
+              <button type="button" className="ld-btn" onClick={() => setSections(sections.filter((_, k) => k !== i))}>Remove Section</button>
             </div>
             <RulesEditor rules={s.rules} onChange={(rules) => setSec(i, { ...s, rules })} label="Rule" />
             {(s.rules.length > 0 || !s.table) && (
               <div style={{ padding: "4px 0 0 36px" }}>
-                <button type="button" className="ld-btn" onClick={() => setSec(i, { ...s, rules: [...s.rules, ""] })}>Add rule</button>
+                <button type="button" className="ld-btn" onClick={() => setSec(i, { ...s, rules: [...s.rules, ""] })}>Add Rule</button>
               </div>
             )}
             {s.table && <TableEditor table={s.table} onChange={(table) => setSec(i, { ...s, table })} />}
           </div>
         ))}
         <div style={{ paddingTop: 10 }}>
-          <button type="button" className="ld-btn" onClick={() => setSections([...sections, { title: "", rules: [""], table: null }])}>Add section</button>
+          <button type="button" className="ld-btn" onClick={() => setSections([...sections, { title: "", rules: [""], table: null }])}>Add Section</button>
         </div>
         <span className="ld-small" style={{ color: "#8a5a00", fontWeight: 700, paddingTop: 10 }}>
           Saving updates every workspace: {workspaces} workspace{workspaces === 1 ? "" : "s"}. Their own additions stay as they are.
@@ -268,7 +268,7 @@ function PartEditor({ part, workspaces, onDone }: { part: Row; workspaces: numbe
         <button type="button" className="ld-btn p" disabled={save.isPending} onClick={submit}>{save.isPending ? "Saving..." : "Save"}</button>
         <button type="button" className="ld-btn" onClick={onDone}>Cancel</button>
         {part.updatedAt && (
-          <button type="button" className="ld-btn" disabled={reset.isPending} onClick={() => reset.mutate({ partKey: part.key })}>Use original</button>
+          <button type="button" className="ld-btn" disabled={reset.isPending} onClick={() => reset.mutate({ partKey: part.key })}>Use Original</button>
         )}
       </div>
     </div>

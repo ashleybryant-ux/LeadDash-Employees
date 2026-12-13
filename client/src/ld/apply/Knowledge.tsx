@@ -197,7 +197,7 @@ function AddPanel({ emp, folders, start, onDone }: { emp: EmployeeRow; folders: 
               <span className="ld-lbl">File</span>
               <div className="ld-row">
                 <input ref={fileRef} id="k-file" type="file" className="ld-sr" accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                <button type="button" className="ld-btn" style={{ width: 112, height: 34 }} onClick={() => fileRef.current?.click()}>Choose file</button>
+                <button type="button" className="ld-btn" style={{ width: 112, height: 34 }} onClick={() => fileRef.current?.click()}>Choose File</button>
                 <span className="ld-small ld-muted ld-clip" style={{ whiteSpace: "nowrap" }}>{file?.name ?? ""}</span>
               </div>
             </div>

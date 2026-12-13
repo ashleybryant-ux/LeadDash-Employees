@@ -41,7 +41,7 @@ export function FolderOverview({ orgId, folderId, onPick, onOpenTask, onNewList,
         <div className="gp-ovc">
           <h4>
             Docs
-            <button type="button" className="gp-link" onClick={onNewDoc}>+ New doc</button>
+            <button type="button" className="gp-link" onClick={onNewDoc}>+ New Doc</button>
           </h4>
           {d.items.map((i) => (
             <button key={`${i.kind}${i.id}`} type="button" className="gp-ovrow" onClick={() => go(i.kind, i.id)}>
@@ -66,7 +66,7 @@ export function FolderOverview({ orgId, folderId, onPick, onOpenTask, onNewList,
       <div className="gp-ovc">
         <h4>
           Lists
-          <button type="button" className="gp-link" onClick={onNewList}>+ New list</button>
+          <button type="button" className="gp-link" onClick={onNewList}>+ New List</button>
         </h4>
         <div className="gp-ovl h"><span>Name</span><span>Progress</span><span>Start</span><span>End</span><span>Lead</span><span>Priority</span></div>
         {d.lists.map((l) => {

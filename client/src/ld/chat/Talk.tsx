@@ -547,7 +547,7 @@ export function DeckView({ raw, fileId, url, name }: { raw: string; fileId: numb
             {picture.isPending ? "Making" : "New picture"}
           </button>
         )}
-        <button type="button" className="ld-btn" onClick={full}>Full screen</button>
+        <button type="button" className="ld-btn" onClick={full}>Full Screen</button>
       </div>
     </div>
   );

@@ -75,7 +75,7 @@ export default function ApplyWork({ emp, embedded }: { emp: EmployeeRow; embedde
           <span className="ld-small ld-muted">{find.data.added ? `Added ${find.data.added} from ${find.data.queries.length} searches.` : `Nothing new from ${find.data.queries.length} searches.`}</span>
         )}
         <button type="button" className="ld-btn" onClick={() => { setTab("opps"); setAdding((v) => (v === "link" ? null : "link")); }}>
-          Add link
+          Add Link
         </button>
         <button type="button" className="ld-btn" onClick={() => { setTab("opps"); setAdding((v) => (v === "upload" ? null : "upload")); }}>
           Upload RFP
@@ -93,7 +93,7 @@ export default function ApplyWork({ emp, embedded }: { emp: EmployeeRow; embedde
           { key: "opps", label: `Opportunities (${live.length})` },
           { key: "apps", label: `Applications (${appList.length})` },
           { key: "awards", label: `${empKind === "speaking" ? "Results" : "Awards"} (${awardList.length})` },
-          ...(empKind === "grants" ? [{ key: "cap" as const, label: "Capability statement" }] : []),
+          ...(empKind === "grants" ? [{ key: "cap" as const, label: "Capability Statement" }] : []),
         ]}
       />
 
@@ -326,7 +326,7 @@ function OppTable({ list, kind, loading, apps, emp, onOpenApps, initialOpen, ski
               {app ? (
                 <button type="button" className="ld-btn" onClick={onOpenApps}>Open</button>
               ) : skippedTab ? (
-                <button type="button" className="ld-btn" disabled={restore.isPending} onClick={() => restore.mutate({ organizationId: currentOrgId, id: o.id })}>Bring back</button>
+                <button type="button" className="ld-btn" disabled={restore.isPending} onClick={() => restore.mutate({ organizationId: currentOrgId, id: o.id })}>Bring Back</button>
               ) : (
                 <button type="button" className={`ld-btn ${o.fitCall === "skip" ? "" : "p"}`} disabled={start.isPending} onClick={() => hours.confirm(`opp-${o.id}`, o.kind === "grant" ? BIG_JOB.grant : BIG_JOB.application, () => start.mutate({ organizationId: currentOrgId, opportunityId: o.id }))}>
                   Apply
@@ -410,10 +410,10 @@ function OppTable({ list, kind, loading, apps, emp, onOpenApps, initialOpen, ski
                     Download
                   </button>
                   {(o.kind === "bid" || /@/.test(`${reqs.questionsTo ?? ""} ${reqs.contact?.email ?? ""}`)) && (
-                    <button type="button" className="ld-btn" onClick={() => setAsking(asking === o.id ? null : o.id)}>Ask a question</button>
+                    <button type="button" className="ld-btn" onClick={() => setAsking(asking === o.id ? null : o.id)}>Ask a Question</button>
                   )}
                   {skippedTab ? (
-                    <button type="button" className="ld-btn" disabled={restore.isPending} onClick={() => restore.mutate({ organizationId: currentOrgId, id: o.id })}>Bring back</button>
+                    <button type="button" className="ld-btn" disabled={restore.isPending} onClick={() => restore.mutate({ organizationId: currentOrgId, id: o.id })}>Bring Back</button>
                   ) : (
                     <button type="button" className="ld-btn" disabled={skip.isPending} onClick={() => skip.mutate({ organizationId: currentOrgId, id: o.id })}>Skip</button>
                   )}
@@ -546,7 +546,7 @@ function nextButton(a: AppRow, base: string) {
   const href = `${base}/app/${a.id}`;
   if (a.status === "ready") return <Link href={href} className="ld-btn p">Review</Link>;
   if (a.status === "needs_answer") return <Link href={href} className="ld-btn p">Answer</Link>;
-  if (a.status === "needs_setup") return <Link href="/integrations?tab=applying" className="ld-btn p">Set up</Link>;
+  if (a.status === "needs_setup") return <Link href="/integrations?tab=applying" className="ld-btn p">Set Up</Link>;
   return <Link href={href} className="ld-btn">Open</Link>;
 }
 
@@ -641,8 +641,8 @@ function AppExpand({ a, qs, base }: { a: AppRow; qs: Question[]; base: string })
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <button type="button" className="ld-btn" disabled={dl.isPending} onClick={() => dl.mutate({ organizationId: currentOrgId, id: a.id, what: "zip" })}>Download</button>
-        {a.status === "approved" && !marking && <button type="button" className="ld-btn p" onClick={() => setMarking(true)}>Mark sent</button>}
-        {a.status === "submitted" && !deciding && <button type="button" className="ld-btn p" onClick={() => setDeciding(true)}>Record result</button>}
+        {a.status === "approved" && !marking && <button type="button" className="ld-btn p" onClick={() => setMarking(true)}>Mark Sent</button>}
+        {a.status === "submitted" && !deciding && <button type="button" className="ld-btn p" onClick={() => setDeciding(true)}>Record Result</button>}
       </div>
       {a.status === "approved" && (
         <p className="ld-small ld-muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
@@ -766,8 +766,8 @@ function MaterialsExpand({ a, m, base, marking, setMarking, deciding, setDecidin
             <button type="button" className="ld-btn" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? "Uploading..." : m.toSign ? "Add signed" : "Add video"}</button>
           </>
         )}
-        {a.status === "approved" && !marking && <button type="button" className="ld-btn" onClick={() => setMarking(true)}>Mark sent</button>}
-        {a.status === "submitted" && !deciding && <button type="button" className="ld-btn" onClick={() => setDeciding(true)}>Record result</button>}
+        {a.status === "approved" && !marking && <button type="button" className="ld-btn" onClick={() => setMarking(true)}>Mark Sent</button>}
+        {a.status === "submitted" && !deciding && <button type="button" className="ld-btn" onClick={() => setDeciding(true)}>Record Result</button>}
       </div>
     </div>
   );
@@ -807,7 +807,7 @@ function DecisionEditor({ a, onDone }: { a: AppRow; onDone: () => void }) {
                 <button type="button" className="ld-btn sm" onClick={() => setReports((p) => p.filter((_, j) => j !== i))}>Remove</button>
               </div>
             ))}
-            <button type="button" className="ld-btn sm" onClick={() => setReports((p) => [...p, { name: "", due: "" }])}>Add report</button>
+            <button type="button" className="ld-btn sm" onClick={() => setReports((p) => [...p, { name: "", due: "" }])}>Add Report</button>
           </>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 180px", gap: 10, alignItems: "start" }}>

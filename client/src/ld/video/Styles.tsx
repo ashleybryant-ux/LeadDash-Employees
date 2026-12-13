@@ -11,7 +11,7 @@ import { uploadTo } from "./VideoAgent";
 
 export type StyleItem = { key: string; label: string; image: string | null };
 
-export const REAL: StyleItem = { key: "real", label: "Real footage", image: "/api/video-pictures/broll" };
+export const REAL: StyleItem = { key: "real", label: "Real Footage", image: "/api/video-pictures/broll" };
 export const AUTO: StyleItem = { key: "auto", label: "Auto", image: null };
 const QUICK = ["animation", "claymation", "watercolor"];
 

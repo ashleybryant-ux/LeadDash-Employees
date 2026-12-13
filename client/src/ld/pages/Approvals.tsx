@@ -39,9 +39,9 @@ const DONE_STATUS: Record<string, { label: string; cls: string }> = {
   approved: { label: "Approved", cls: "green" },
   scheduled: { label: "Approved", cls: "green" },
   published: { label: "Sent", cls: "green" },
-  changes_requested: { label: "Sent back", cls: "amber" },
+  changes_requested: { label: "Sent Back", cls: "amber" },
   cancelled: { label: "Cancelled", cls: "gray" },
-  blocked_connection: { label: "Waiting on channel", cls: "amber" },
+  blocked_connection: { label: "Waiting on Channel", cls: "amber" },
   drafting: { label: "Drafting", cls: "gray" },
 };
 
@@ -211,7 +211,7 @@ export default function Approvals() {
                       disabled={act.isPending}
                       onClick={() => act.mutate({ organizationId: currentOrgId, itemId: item.id, action: "request_revisions" })}
                     >
-                      Send back
+                      Send Back
                     </button>
                   </>
                 ) : (
@@ -374,7 +374,7 @@ export default function Approvals() {
 
 const APP_COLS = "150px minmax(0,2.4fr) minmax(0,1.2fr) 120px 128px 128px";
 const SENT: Record<string, { label: string; cls: string }> = {
-  approved: { label: "Approved to send", cls: "green" },
+  approved: { label: "Approved to Send", cls: "green" },
   submitted: { label: "Submitted", cls: "green" },
   awarded: { label: "Awarded", cls: "green" },
   declined: { label: "Declined", cls: "gray" },
@@ -427,7 +427,7 @@ function AppRows({ list, employees }: { list: AppRow[]; employees: ReturnType<ty
               {waiting ? (
                 <>
                   <button type="button" className="ld-btn p" disabled={submit.isPending || a.blockers.length > 0} title={a.blockers.join(". ") || undefined} onClick={() => submit.mutate({ organizationId: currentOrgId, id: a.id })}>Submit</button>
-                  <button type="button" className="ld-btn" disabled={back.isPending} onClick={() => back.mutate({ organizationId: currentOrgId, id: a.id })}>Send back</button>
+                  <button type="button" className="ld-btn" disabled={back.isPending} onClick={() => back.mutate({ organizationId: currentOrgId, id: a.id })}>Send Back</button>
                 </>
               ) : (
                 <>

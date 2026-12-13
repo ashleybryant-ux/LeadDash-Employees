@@ -36,9 +36,9 @@ export function TimesheetPage({ orgId, onOpenTask }: { orgId: number; onOpenTask
       </div>
       <div className="gp-tool">
         <span className="gp-tool-l">
-          <button type="button" className="ld-btn sm" disabled={!d} onClick={() => d && setWeek(addDays(d.start, -7))}>Last week</button>
-          <button type="button" className="ld-btn sm" onClick={() => setWeek(undefined)}>This week</button>
-          <button type="button" className="ld-btn sm" disabled={!d} onClick={() => d && setWeek(addDays(d.start, 7))}>Next week</button>
+          <button type="button" className="ld-btn sm" disabled={!d} onClick={() => d && setWeek(addDays(d.start, -7))}>Last Week</button>
+          <button type="button" className="ld-btn sm" onClick={() => setWeek(undefined)}>This Week</button>
+          <button type="button" className="ld-btn sm" disabled={!d} onClick={() => d && setWeek(addDays(d.start, 7))}>Next Week</button>
           <select className="gp-fb" aria-label="Whose time" value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">Everyone</option>
             {d?.people.map((p) => (
@@ -52,7 +52,7 @@ export function TimesheetPage({ orgId, onOpenTask }: { orgId: number; onOpenTask
           </select>
         </span>
         <span className="gp-tool-r">
-          <button type="button" className="ld-btn sm" onClick={() => setAdding(true)}>Add time</button>
+          <button type="button" className="ld-btn sm" onClick={() => setAdding(true)}>Add Time</button>
           <button type="button" className="ld-btn sm" disabled={!d?.rows.length} onClick={download}>Download</button>
         </span>
       </div>

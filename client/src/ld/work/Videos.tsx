@@ -69,7 +69,7 @@ export default function Videos({ emp }: { emp: EmployeeRow }) {
         tabs={[
           { key: "videos", label: `Videos (${madeCount})` },
           { key: "formats", label: "Formats" },
-          { key: "avatar", label: "Your avatar" },
+          { key: "avatar", label: "Your Avatar" },
           { key: "plans", label: `Video plans (${list.length})` },
           { key: "episodes", label: `Episodes (${studio.data?.episodes.length ?? 0})` },
           { key: "campaigns", label: `Campaigns (${studio.data?.campaigns.length ?? 0})` },

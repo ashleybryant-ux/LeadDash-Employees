@@ -108,7 +108,7 @@ export function NewChannel({ onClose, onMade, editing }: { onClose: () => void; 
                   );
                 })}
                 <span style={{ position: "relative" }}>
-                  <button type="button" className="tc-chip add" onClick={() => setPickOpen((v) => !v)}>+ Add people</button>
+                  <button type="button" className="tc-chip add" onClick={() => setPickOpen((v) => !v)}>+ Add People</button>
                   {pickOpen && (
                     <div className="gp-qpop" style={{ width: 260 }}>
                       {people.filter((p) => !members.includes(p.userId)).map((p) => (

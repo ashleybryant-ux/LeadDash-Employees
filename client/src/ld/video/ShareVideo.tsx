@@ -101,11 +101,11 @@ export function useVideoShare({ source, id, title, fileUrl, small }: { source: S
           </div>
           <div className="ld-vshare-btns">
             <button type="button" className="ld-btn p" onClick={() => copy(link)}>{copied ? "Link copied" : "Copy link"}</button>
-            {canSend && <button type="button" className="ld-btn" onClick={sendLink}>Send link</button>}
+            {canSend && <button type="button" className="ld-btn" onClick={sendLink}>Send Link</button>}
             {canSend && canSendFile && fileUrl && (
               <button type="button" className="ld-btn" disabled={fetching} onClick={sendFile}>{fetching ? "Getting video..." : file ? "Send now" : "Send video"}</button>
             )}
-            <button type="button" className="ld-btn" disabled={set.isPending} onClick={() => set.mutate({ organizationId: orgId, source, id, on: false }, { onSuccess: () => setOpen(false) })}>Stop sharing</button>
+            <button type="button" className="ld-btn" disabled={set.isPending} onClick={() => set.mutate({ organizationId: orgId, source, id, on: false }, { onSuccess: () => setOpen(false) })}>Stop Sharing</button>
           </div>
           <span className="ld-small" style={{ color: "var(--ld-text2)" }}>Anyone with the link can watch it without signing in. They see your workspace name and the video, nothing else.</span>
         </>

@@ -10,10 +10,10 @@ import { OwnerAvatar } from "../goals/shared";
  */
 
 const LEVELS = [
-  { v: "full", label: "Full access" },
-  { v: "edit", label: "Can edit" },
-  { v: "comment", label: "Can comment" },
-  { v: "view", label: "Can view" },
+  { v: "full", label: "Full Access" },
+  { v: "edit", label: "Can Edit" },
+  { v: "comment", label: "Can Comment" },
+  { v: "view", label: "Can View" },
 ] as const;
 type Level = (typeof LEVELS)[number]["v"];
 

@@ -160,7 +160,7 @@ function UpcomingMeeting({ m, tz }: { m: M; tz: string }) {
             </div>
           ))}
           <div className="ld-row" style={{ gap: 12, alignItems: "center" }}>
-            <button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => setD({ ...d, agenda: [...d.agenda, { item: "", who: "", minutes: 5 }] })}>Add item</button>
+            <button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => setD({ ...d, agenda: [...d.agenda, { item: "", who: "", minutes: 5 }] })}>Add Item</button>
             <span className="ld-small" style={{ color: total > d.minutes ? "var(--ld-bad)" : "var(--ld-muted)" }}>{`${total} of ${d.minutes} minutes`}</span>
           </div>
         </div>
@@ -210,7 +210,7 @@ function UpcomingMeeting({ m, tz }: { m: M; tz: string }) {
         )}
         {m.agenda.length === 0 && <button type="button" className="ld-btn" disabled={rebuild.isPending} onClick={() => rebuild.mutate({ organizationId: currentOrgId, id: m.id })}>{rebuild.isPending ? "Writing..." : "Write agenda"}</button>}
         <button type="button" className="ld-btn" onClick={begin}>Edit</button>
-        <button type="button" className="ld-btn" disabled={cancel.isPending} onClick={() => cancel.mutate({ organizationId: currentOrgId, id: m.id })}>Cancel meeting</button>
+        <button type="button" className="ld-btn" disabled={cancel.isPending} onClick={() => cancel.mutate({ organizationId: currentOrgId, id: m.id })}>Cancel Meeting</button>
         <ErrorLine error={err} />
       </div>
     </div>
@@ -510,7 +510,7 @@ export function NotesDetail({ r, tz, onClose }: { r: NT; tz: string; onClose?: (
               </div>
             </div>
           ))}
-          <div><button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => setD({ ...d, items: [...d.items, { text: "", owner: "", due: "" }] })}>Add item</button></div>
+          <div><button type="button" className="ld-btn" style={{ width: 128 }} onClick={() => setD({ ...d, items: [...d.items, { text: "", owner: "", due: "" }] })}>Add Item</button></div>
           <ErrorLine error={save.error} />
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

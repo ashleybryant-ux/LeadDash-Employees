@@ -144,7 +144,7 @@ export function DocsHub({ orgId, onPick, refresh, start }: { orgId: number; onPi
                   {(close) => (
                     <>
                       <button type="button" role="menuitem" onClick={() => { open(x); close(); }}>Open</button>
-                      {x.kind !== "form" && <button type="button" role="menuitem" onClick={() => { setMoving({ kind: x.kind, id: x.id, name: x.name, tags: x.tags }); close(); }}>Move or tag</button>}
+                      {x.kind !== "form" && <button type="button" role="menuitem" onClick={() => { setMoving({ kind: x.kind, id: x.id, name: x.name, tags: x.tags }); close(); }}>Move or Tag</button>}
                       {x.kind === "doc" && <button type="button" role="menuitem" onClick={() => { archive.mutate({ organizationId: orgId, id: x.id, on: !x.archived }); close(); }}>{x.archived ? "Restore" : "Archive"}</button>}
                       <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete "${x.name}"?`)) { if (x.kind === "doc") removeDoc.mutate({ organizationId: orgId, id: x.id }); else if (x.kind === "board") removeBoard.mutate({ organizationId: orgId, id: x.id }); else removeForm.mutate({ organizationId: orgId, id: x.id }); } close(); }}>Delete</button>
                     </>
@@ -249,7 +249,7 @@ function NewDoc({ orgId, kind, tree, onClose, onMade }: { orgId: number; kind: "
           </select>
           <span className="ld-row" style={{ justifyContent: "flex-end" }}>
             <button type="button" className="ld-btn sm" onClick={onClose}>Cancel</button>
-            <button type="button" className="ld-btn p sm" disabled={!title.trim() || saveDoc.isPending || saveBoard.isPending} onClick={go}>Make it</button>
+            <button type="button" className="ld-btn p sm" disabled={!title.trim() || saveDoc.isPending || saveBoard.isPending} onClick={go}>Make It</button>
           </span>
           <ErrorLine error={saveDoc.error || saveBoard.error} />
         </div>

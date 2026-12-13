@@ -69,7 +69,7 @@ export default function Launches({ emp }: { emp: EmployeeRow }) {
         <aside className="ld-pjlist" aria-label="Projects">
           <div className="ld-between">
             <span className="ld-lbl" style={{ margin: 0 }}>Projects · {cards.length}</span>
-            <button type="button" className="ld-btn p sm" onClick={() => setMaking(true)}>+ New project</button>
+            <button type="button" className="ld-btn p sm" onClick={() => setMaking(true)}>+ New Project</button>
           </div>
           {making && <ProjectForm onClose={() => setMaking(false)} onSaved={(id) => { setMaking(false); setPicked(id); }} />}
           {cards.map((c) => {
@@ -139,7 +139,7 @@ function ProjectHead({ v, card, tz, onSaved }: { v: View; card: Card | null; tz:
         {card?.status === "planning" && <span className="ld-pill amber" style={{ marginLeft: 8 }}>Plan waiting for you</span>}
       </div>
       <div className="ld-row" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
-        {l.status === "planning" && <button type="button" className="ld-btn p gp-auto" disabled={approve.isPending} onClick={() => approve.mutate({ organizationId: currentOrgId, id: l.id })}>Approve plan</button>}
+        {l.status === "planning" && <button type="button" className="ld-btn p gp-auto" disabled={approve.isPending} onClick={() => approve.mutate({ organizationId: currentOrgId, id: l.id })}>Approve Plan</button>}
         {l.pjListId ? <Link href={`/projects?list=${l.pjListId}`} className="ld-btn gp-auto">Open in Projects</Link> : l.clickupListUrl ? <a href={l.clickupListUrl} target="_blank" rel="noreferrer noopener" className="ld-btn gp-auto">Open in ClickUp</a> : null}
         <button type="button" className="ld-btn gp-auto" onClick={() => setEditing(true)}>Edit</button>
         <button type="button" className="ld-btn gp-auto" onClick={() => setEditing(true)}>{l.ongoing ? "Set a launch date" : "Move date"}</button>

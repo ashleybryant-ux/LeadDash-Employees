@@ -226,7 +226,7 @@ function PitchBox({ p }: { p: Pitch | NonNullable<Contact["pitch"]> }) {
         ) : canSend ? (
           <>
             <button type="button" className="ld-btn p" disabled={approve.isPending || !p.email} onClick={() => approve.mutate({ organizationId: orgId, id: p.id })}>{approve.isPending ? "Sending..." : "Approve pitch"}</button>
-            <button type="button" className="ld-btn" onClick={() => setEdit({ subject: p.subject, body: p.body })}>Edit pitch</button>
+            <button type="button" className="ld-btn" onClick={() => setEdit({ subject: p.subject, body: p.body })}>Edit Pitch</button>
           </>
         ) : null}
       </Buttons>
@@ -345,12 +345,12 @@ function StoryRow({ s, v, open, onToggle, cols, pitches, onSpeaking }: { s: View
           </div>
           <Buttons>
             {s.oppId ? (
-              <button type="button" className="ld-btn p" onClick={onSpeaking}>Open pitch</button>
+              <button type="button" className="ld-btn p" onClick={onSpeaking}>Open Pitch</button>
             ) : (
               <button type="button" className="ld-btn p" disabled={write.isPending || v.settings.paused} onClick={() => write.mutate({ organizationId: orgId, id: s.id })}>{write.isSuccess ? "Writing..." : pitches.length ? "More pitches" : "Write pitches"}</button>
             )}
             <button type="button" className="ld-btn" disabled={plan.isPending} onClick={() => plan.mutate({ organizationId: orgId, brief: s.title, storyId: s.id })}>{plan.isPending ? "Planning..." : plan.isSuccess ? "Planned" : "Plan campaign"}</button>
-            {v.desks.length > 1 && <button type="button" className="ld-btn" onClick={() => setMoving(!moving)}>Other desk</button>}
+            {v.desks.length > 1 && <button type="button" className="ld-btn" onClick={() => setMoving(!moving)}>Other Desk</button>}
             <button type="button" className="ld-btn" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ organizationId: orgId, id: s.id })}>Dismiss</button>
           </Buttons>
         </div>
@@ -478,10 +478,10 @@ function MediaList({ v, list, loading }: { v: View; list: Contact[]; loading: bo
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <label htmlFor="ml-q" className="ld-sr">Search reporters</label>
         <input id="ml-q" className="ld-in" style={{ maxWidth: 280 }} placeholder="Search reporters, outlets or beats" value={q} onChange={(e) => setQ(e.target.value)} />
-        {v.desks.length > 1 && <Seg label="Desk" value={desk} onChange={setDesk} options={[{ key: 0, label: "All desks" }, ...v.desks.map((d) => ({ key: d.id, label: d.name }))]} />}
+        {v.desks.length > 1 && <Seg label="Desk" value={desk} onChange={setDesk} options={[{ key: 0, label: "All Desks" }, ...v.desks.map((d) => ({ key: d.id, label: d.name }))]} />}
         <span style={{ flex: 1 }} />
         <button type="button" className="ld-btn" style={{ width: 170 }} disabled={v.list.building || build.isPending} onClick={() => build.mutate({ organizationId: orgId })}>{v.list.building ? "Finding reporters" : "Find more reporters"}</button>
-        <button type="button" className="ld-btn p" onClick={() => { setOpen(null); setAdding(true); }}>Add reporter</button>
+        <button type="button" className="ld-btn p" onClick={() => { setOpen(null); setAdding(true); }}>Add Reporter</button>
       </div>
       <span className="ld-small">Media list: {v.list.count} of {v.list.goal} reporters, {v.list.withEmail} with an email on file{v.list.addedToday ? `, ${v.list.addedToday} added today` : ""}. Taylor builds it every day until the goal.</span>
       <ErrorLine error={build.error} />
@@ -732,7 +732,7 @@ function CampaignDetail({ c, paused }: { c: Campaign; paused: boolean }) {
         ) : (
           <>
             <button type="button" className="ld-btn p" disabled={!ready || approve.isPending || paused} onClick={() => approve.mutate({ organizationId: orgId, id: c.id })}>{approve.isPending ? "Sending..." : `Approve ready (${ready})`}</button>
-            <button type="button" className="ld-btn" onClick={() => setEdit({ title: c.title, plan: { ...c.plan, beats: c.plan.beats ?? [] }, angles: c.angles })}>Edit plan</button>
+            <button type="button" className="ld-btn" onClick={() => setEdit({ title: c.title, plan: { ...c.plan, beats: c.plan.beats ?? [] }, angles: c.angles })}>Edit Plan</button>
             <button type="button" className="ld-btn" disabled={add.isPending || paused} onClick={() => add.mutate({ organizationId: orgId, id: c.id })}>{add.isPending || add.isSuccess ? "Matching..." : "Add reporters"}</button>
             <button type="button" className="ld-btn" disabled={kit.isPending || kitDoc.isPending} onClick={() => void pressKit()}>{kit.isPending ? "Writing..." : "Press kit"}</button>
             {c.status !== "done" && <button type="button" className="ld-btn" disabled={finish.isPending} onClick={() => finish.mutate({ organizationId: orgId, id: c.id })}>Finish</button>}
@@ -802,7 +802,7 @@ function ReplyRow({ r, cols, open, onToggle }: { r: Reply; cols: string; open: b
             ) : (
               <>
                 {r.kind !== "crisis" && r.draft && r.status === "open" && <button type="button" className="ld-btn p" disabled={approve.isPending} onClick={() => approve.mutate({ organizationId: orgId, id: r.id })}>{approve.isPending ? "Sending..." : "Approve reply"}</button>}
-                {r.kind !== "crisis" && r.kind !== "dnc" && r.status === "open" && <button type="button" className="ld-btn" onClick={() => setDraft(r.draft ?? "")}>Edit reply</button>}
+                {r.kind !== "crisis" && r.kind !== "dnc" && r.status === "open" && <button type="button" className="ld-btn" onClick={() => setDraft(r.draft ?? "")}>Edit Reply</button>}
                 {r.status === "open" && <button type="button" className="ld-btn" disabled={done.isPending} onClick={() => done.mutate({ organizationId: orgId, id: r.id })}>Done</button>}
               </>
             )}
@@ -829,7 +829,7 @@ function Interviews({ v, list, contacts }: { v: View; list: Interview[]; contact
   return (
     <>
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <button type="button" className="ld-btn p" onClick={() => setAdding({ contactId: "", title: "", at: "", place: "" })}>Add interview</button>
+        <button type="button" className="ld-btn p" onClick={() => setAdding({ contactId: "", title: "", at: "", place: "" })}>Add Interview</button>
       </div>
       {adding && (
         <div className="ld-card ld-resultcard" style={{ padding: "14px 16px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 128px", gap: 20, alignItems: "start" }}>
@@ -926,7 +926,7 @@ function InterviewDetail({ i }: { i: Interview }) {
             <button type="button" className="ld-btn p" disabled={doc.isPending} onClick={() => doc.mutate({ organizationId: orgId, id: i.id })}>Download</button>
             <button type="button" className="ld-btn" onClick={() => setE({ title: i.title, at: toTyped(i.at), place: i.place, b: { ...b, points: [...b.points, "", "", ""].slice(0, 3) } })}>Edit</button>
             <button type="button" className="ld-btn" disabled={rebuild.isPending} onClick={() => rebuild.mutate({ organizationId: orgId, id: i.id })}>{rebuild.isPending ? "Writing..." : "Rewrite"}</button>
-            {i.status === "upcoming" && <button type="button" className="ld-btn" disabled={done.isPending} onClick={() => done.mutate({ organizationId: orgId, id: i.id })}>Mark done</button>}
+            {i.status === "upcoming" && <button type="button" className="ld-btn" disabled={done.isPending} onClick={() => done.mutate({ organizationId: orgId, id: i.id })}>Mark Done</button>}
           </>
         )}
       </Buttons>
@@ -1025,7 +1025,7 @@ function CoverageDetail({ c }: { c: N["coverage"]["list"][number] }) {
           </>
         ) : (
           <>
-            {c.url && <a className="ld-btn ld-av-link-plain" href={c.url} target="_blank" rel="noreferrer noopener">Open story</a>}
+            {c.url && <a className="ld-btn ld-av-link-plain" href={c.url} target="_blank" rel="noreferrer noopener">Open Story</a>}
             <button type="button" className="ld-btn" onClick={() => setE({ headline: c.headline, outlet: c.outlet, ranOn: c.ranOn, quotesUsed: d.quotesUsed ?? "", visits: String(d.visits ?? 0), demos: String(d.demos ?? 0), backlink: Boolean(d.backlink) })}>Edit</button>
           </>
         )}
@@ -1164,8 +1164,8 @@ function Library() {
         {edit && !edit.id && editor(edit)}
       </FolderTabs>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        {tab === "quote" && <button type="button" className="ld-btn p" onClick={() => setEdit({ kind: "quote", topic: "", text: "", meta: { desks: [orgId] }, approved: true })}>Add quote</button>}
-        {tab === "answer" && <button type="button" className="ld-btn p" onClick={() => setEdit({ kind: "answer", topic: "", text: "", meta: {}, approved: true })}>Add answer</button>}
+        {tab === "quote" && <button type="button" className="ld-btn p" onClick={() => setEdit({ kind: "quote", topic: "", text: "", meta: { desks: [orgId] }, approved: true })}>Add Quote</button>}
+        {tab === "answer" && <button type="button" className="ld-btn p" onClick={() => setEdit({ kind: "answer", topic: "", text: "", meta: {}, approved: true })}>Add Answer</button>}
         {tab === "bio" && <button type="button" className="ld-btn p" disabled={fill.isPending} onClick={() => fill.mutate({ organizationId: orgId, what: "bios" })}>{fill.isPending ? "Writing..." : "Write bios"}</button>}
         {tab === "story" && <button type="button" className="ld-btn p" disabled={fill.isPending} onClick={() => fill.mutate({ organizationId: orgId, what: "stories" })}>{fill.isPending ? "Writing..." : "Fill story bank"}</button>}
         {tab === "moment" && <button type="button" className="ld-btn p" disabled={fill.isPending} onClick={() => fill.mutate({ organizationId: orgId, what: "calendar" })}>{fill.isPending ? "Building..." : "Build calendar"}</button>}

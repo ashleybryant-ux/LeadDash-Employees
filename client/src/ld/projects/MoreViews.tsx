@@ -157,7 +157,7 @@ export function WorkloadView({ c }: { c: PjCtx }) {
       <div className="gp-sec">
         <span className="ld-row">
           <button type="button" className="ld-btn sm" onClick={() => setStart(addDays(start, -7))}>Earlier</button>
-          <button type="button" className="ld-btn sm" onClick={() => setStart(addDays(c.data.today, -wd(c.data.today)))}>This week</button>
+          <button type="button" className="ld-btn sm" onClick={() => setStart(addDays(c.data.today, -wd(c.data.today)))}>This Week</button>
           <button type="button" className="ld-btn sm" onClick={() => setStart(addDays(start, 7))}>Later</button>
           <select className="gp-fb sel" aria-label="Show" value={show} onChange={(e) => setShow(e.target.value as "hours" | "tasks")}>
             <option value="hours">Show: hours</option>
@@ -165,7 +165,7 @@ export function WorkloadView({ c }: { c: PjCtx }) {
           </select>
         </span>
         {!hoursEdit && w && (
-          <button type="button" className="ld-btn sm" onClick={() => setHoursEdit(Object.fromEntries(w.rows.map((r) => [`${r.type}:${r.id}`, r.hours === null ? "" : String(r.hours)])))}>Set hours</button>
+          <button type="button" className="ld-btn sm" onClick={() => setHoursEdit(Object.fromEntries(w.rows.map((r) => [`${r.type}:${r.id}`, r.hours === null ? "" : String(r.hours)])))}>Set Hours</button>
         )}
       </div>
       <ErrorLine error={q.error || up.error || shift.error || setHours.error} />
@@ -321,7 +321,7 @@ export function MindMapView({ c }: { c: PjCtx }) {
       <div className="gp-sec">
         <span className="ld-row">
           <button type="button" className="ld-btn sm" onClick={fit}>Fit</button>
-          <button type="button" className="ld-btn sm" onClick={() => setZoom(1)}>Full size</button>
+          <button type="button" className="ld-btn sm" onClick={() => setZoom(1)}>Full Size</button>
         </span>
         <span className="ld-small ld-muted">Drag a task onto another to make it a subtask. Drop it on the list to make it a task again.</span>
       </div>
@@ -383,7 +383,7 @@ export function MindMapView({ c }: { c: PjCtx }) {
               <input className="ld-in xs" autoFocus aria-label="New task" placeholder="New task, then Enter" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") setAdding(null); }} onBlur={() => !name.trim() && setAdding(null)} />
             </span>
           ) : (
-            <button type="button" className="gp-node add" style={{ left: X1, top: addY }} onClick={() => { setAdding("root"); setName(""); }}>+ Add a task</button>
+            <button type="button" className="gp-node add" style={{ left: X1, top: addY }} onClick={() => { setAdding("root"); setName(""); }}>+ Add a Task</button>
           )}
         </div>
       </div>

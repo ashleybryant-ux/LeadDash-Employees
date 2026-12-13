@@ -74,8 +74,8 @@ export function StatusActions({ sop, onDone, reviewerName }: { sop: Pick<SopRow,
     <>
       {sop.status === "draft" && <button type="button" className="ld-btn p" disabled={busy} onClick={() => set.mutate({ organizationId: currentOrgId, id: sop.id, status: "review" })}>{reviewerName ? `Send to ${reviewerName}` : "Send for review"}</button>}
       {sop.status === "review" && <button type="button" className="ld-btn p" disabled={busy} onClick={() => set.mutate({ organizationId: currentOrgId, id: sop.id, status: "current" })}>Approve</button>}
-      {sop.status === "review" && <button type="button" className="ld-btn" disabled={busy} onClick={() => set.mutate({ organizationId: currentOrgId, id: sop.id, status: "draft" })}>Back to draft</button>}
-      {sop.status === "current" && sop.reviewDue && <button type="button" className="ld-btn p" disabled={busy} onClick={() => reviewed.mutate({ organizationId: currentOrgId, id: sop.id })}>Mark reviewed</button>}
+      {sop.status === "review" && <button type="button" className="ld-btn" disabled={busy} onClick={() => set.mutate({ organizationId: currentOrgId, id: sop.id, status: "draft" })}>Back to Draft</button>}
+      {sop.status === "current" && sop.reviewDue && <button type="button" className="ld-btn p" disabled={busy} onClick={() => reviewed.mutate({ organizationId: currentOrgId, id: sop.id })}>Mark Reviewed</button>}
       {sop.status === "current" && <button type="button" className="ld-btn" disabled={busy} onClick={() => set.mutate({ organizationId: currentOrgId, id: sop.id, status: "retired" })}>Retire</button>}
       {error && <span className="ld-small" style={{ color: "var(--ld-bad)" }}>{error}</span>}
     </>

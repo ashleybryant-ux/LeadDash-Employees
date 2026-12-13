@@ -10,10 +10,10 @@ type Prospect = Outputs["sales"]["prospects"][number];
 type Tab = "new" | "outreach" | "replied" | "booked" | "not_fit";
 const TABS: { key: Tab; label: string }[] = [
   { key: "new", label: "New" },
-  { key: "outreach", label: "In outreach" },
+  { key: "outreach", label: "In Outreach" },
   { key: "replied", label: "Replied" },
   { key: "booked", label: "Booked" },
-  { key: "not_fit", label: "Not a fit" },
+  { key: "not_fit", label: "Not a Fit" },
 ];
 const COLS = "minmax(0,2fr) 140px 70px minmax(0,1.3fr) 128px";
 
@@ -69,7 +69,7 @@ export default function Prospects({ emp }: { emp: EmployeeRow }) {
                 <span className={`ld-pill ${p.fitScore >= 70 ? "green" : "gray"}`}>{p.fitScore}</span>
                 <span>{p.contactName ? [p.contactName, p.contactTitle].filter(Boolean).join(", ") : <span className="ld-muted">Not found</span>}</span>
                 {tab === "new" ? (
-                  <button type="button" className="ld-btn p" disabled={start.isPending} onClick={() => { if (!p.email) { setOpen(p.id); setEditing(p.id); setForm({ contactName: p.contactName ?? "", email: "", phone: p.phone ?? "" }); return; } start.mutate({ organizationId: currentOrgId, ids: [p.id] }); }}>Start outreach</button>
+                  <button type="button" className="ld-btn p" disabled={start.isPending} onClick={() => { if (!p.email) { setOpen(p.id); setEditing(p.id); setForm({ contactName: p.contactName ?? "", email: "", phone: p.phone ?? "" }); return; } start.mutate({ organizationId: currentOrgId, ids: [p.id] }); }}>Start Outreach</button>
                 ) : (
                   <button type="button" className="ld-btn" onClick={() => { setOpen(isOpen ? null : p.id); setEditing(null); }}>{isOpen ? "Close" : "Open"}</button>
                 )}
@@ -107,7 +107,7 @@ export default function Prospects({ emp }: { emp: EmployeeRow }) {
                     ) : (
                       <>
                         <button type="button" className="ld-btn" onClick={() => { setEditing(p.id); setForm({ contactName: p.contactName ?? "", email: p.email ?? "", phone: p.phone ?? "" }); }}>Edit</button>
-                        {tab === "new" && <button type="button" className="ld-btn" disabled={notFit.isPending} onClick={() => notFit.mutate({ organizationId: currentOrgId, id: p.id })}>Not a fit</button>}
+                        {tab === "new" && <button type="button" className="ld-btn" disabled={notFit.isPending} onClick={() => notFit.mutate({ organizationId: currentOrgId, id: p.id })}>Not a Fit</button>}
                         <button type="button" className="ld-btn" onClick={() => setOpen(null)}>Close</button>
                       </>
                     )}

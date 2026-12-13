@@ -12,7 +12,7 @@ const TAGS: Record<Row["tag"], { label: string; cls: string }> = {
   handoff: { label: "Handoff", cls: "green" },
   sent: { label: "Sent", cls: "gray" },
   done: { label: "Done", cls: "gray" },
-  you: { label: "Needs you", cls: "amber" },
+  you: { label: "Needs You", cls: "amber" },
 };
 const COLS = "90px 150px minmax(0,1fr) 110px 128px";
 

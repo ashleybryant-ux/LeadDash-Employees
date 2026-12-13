@@ -46,7 +46,7 @@ export function LaunchPlanCard({ id }: { id: number }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {st === "planning" && <button type="button" className="ld-btn p" disabled={approve.isPending} onClick={() => approve.mutate({ organizationId: currentOrgId, id })}>{approve.isPending ? "Starting..." : "Approve plan"}</button>}
         <Link href="/chats/projects/work" className="ld-btn">Open</Link>
-        {st === "planning" && <button type="button" className="ld-btn" disabled={drop.isPending} onClick={() => drop.mutate({ organizationId: currentOrgId, id })}>Not now</button>}
+        {st === "planning" && <button type="button" className="ld-btn" disabled={drop.isPending} onClick={() => drop.mutate({ organizationId: currentOrgId, id })}>Not Now</button>}
       </div>
     </div>
   );
@@ -82,7 +82,7 @@ export function MeetingAgendaCard({ id }: { id: number }) {
           <button type="button" className="ld-btn p" disabled={invite.isPending} onClick={() => invite.mutate({ organizationId: currentOrgId, id })}>{invite.isPending ? "Sending..." : "Send invite"}</button>
         ) : null}
         <Link href="/chats/coo/work" className="ld-btn">Edit</Link>
-        {m.status !== "invited" && m.state === "upcoming" && !later && <button type="button" className="ld-btn" onClick={() => setLater(true)}>Not now</button>}
+        {m.status !== "invited" && m.state === "upcoming" && !later && <button type="button" className="ld-btn" onClick={() => setLater(true)}>Not Now</button>}
       </div>
     </div>
   );

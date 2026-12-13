@@ -67,7 +67,7 @@ export function LeaveBox({ emp, mode, setMode, onClose }: { emp: Emp; mode: Leav
             <p>{`Finish onboarding first. If ${emp.name} isn't working out, use Terminate.`}</p>
           </div>
           <div className="ld-leave-btns">
-            <Link href={`${base}/onboarding`} className="ld-btn p">Open onboarding</Link>
+            <Link href={`${base}/onboarding`} className="ld-btn p">Open Onboarding</Link>
             <button type="button" className="ld-btn" onClick={onClose}>OK</button>
           </div>
         </div>
@@ -116,7 +116,7 @@ export function LeaveBox({ emp, mode, setMode, onClose }: { emp: Emp; mode: Leav
             <p>{ready ? `${emp.name} comes back on the date you pick, ${v.data?.vacationMinDays ?? 30} days at the earliest, with everything ${emp.name} knows.` : `${emp.name} can go on vacation after onboarding.`}</p>
           </div>
           <div className="ld-leave-btns">
-            <button type="button" className="ld-btn gold" disabled={!ready} onClick={() => setMode("vacation")}><span aria-hidden="true">🏖️</span>Pick a return date</button>
+            <button type="button" className="ld-btn gold" disabled={!ready} onClick={() => setMode("vacation")}><span aria-hidden="true">🏖️</span>Pick a Return Date</button>
           </div>
         </div>
         <div className="ld-leave-term">

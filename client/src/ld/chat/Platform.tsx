@@ -11,8 +11,8 @@ import { ErrorLine } from "../ui";
  */
 
 export const SEV: Record<"fix_now" | "should_fix", { label: string; bg: string; fg: string }> = {
-  fix_now: { label: "Fix now", bg: "var(--ld-bad-bg)", fg: "var(--ld-bad)" },
-  should_fix: { label: "Should fix", bg: "#fdf0e3", fg: "#8a4510" },
+  fix_now: { label: "Fix Now", bg: "var(--ld-bad-bg)", fg: "var(--ld-bad)" },
+  should_fix: { label: "Should Fix", bg: "#fdf0e3", fg: "#8a4510" },
 };
 
 export function SevPill({ s }: { s: "fix_now" | "should_fix" }) {
@@ -67,7 +67,7 @@ export function WebTaskCard({ id, empName }: { id: number; empName: string }) {
         )}
         {open && (
           <a className="ld-btn ld-av-link-plain" href={open} target="_blank" rel="noreferrer noopener">
-            Open page
+            Open Page
           </a>
         )}
       </div>

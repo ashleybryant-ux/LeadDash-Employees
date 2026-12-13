@@ -15,7 +15,7 @@ export function CardsView({ c }: { c: GoalsCtx }) {
   return (
     <div>
       <div className="ld-ftabs" role="tablist" aria-label="Folders">
-        <button type="button" role="tab" aria-selected={folder === "all"} className={`ld-ft ${folder === "all" ? "on" : ""}`} onClick={() => setFolder("all")}>All goals</button>
+        <button type="button" role="tab" aria-selected={folder === "all"} className={`ld-ft ${folder === "all" ? "on" : ""}`} onClick={() => setFolder("all")}>All Goals</button>
         {c.data.folders.map((f) => (
           <button key={f.id} type="button" role="tab" aria-selected={folder === f.id} className={`ld-ft ${folder === f.id ? "on" : ""}`} onClick={() => setFolder(f.id)}>
             <span className="gp-fi" style={{ background: f.color }} />
@@ -47,8 +47,8 @@ export function CardsView({ c }: { c: GoalsCtx }) {
             <div className="ld-between" style={{ marginBottom: 14 }}>
               <b>{cur.name}</b>
               <span className="ld-row">
-                <button type="button" className="ld-btn" onClick={() => setEditing({ id: cur.id, name: cur.name, color: cur.color })}>Edit folder</button>
-                <button type="button" className="ld-btn p" onClick={() => c.edit("new", { folderId: cur.id })}>+ New goal</button>
+                <button type="button" className="ld-btn" onClick={() => setEditing({ id: cur.id, name: cur.name, color: cur.color })}>Edit Folder</button>
+                <button type="button" className="ld-btn p" onClick={() => c.edit("new", { folderId: cur.id })}>+ New Goal</button>
               </span>
             </div>
           )

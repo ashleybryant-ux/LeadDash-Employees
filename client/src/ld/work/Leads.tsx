@@ -34,7 +34,7 @@ function status(l: Lead, tz: string) {
   if (l.status === "booked") return { label: `Booked ${when(l.bookedFor, tz, { month: "short", day: "numeric" })}`, cls: "green" };
   if (l.status === "replied") return { label: "Replied", cls: "green" };
   if (l.status === "closed") return { label: "Closed", cls: "gray" };
-  if (l.reply?.status === "pending_approval") return { label: "Reply waiting", cls: "amber" };
+  if (l.reply?.status === "pending_approval") return { label: "Reply Waiting", cls: "amber" };
   if (l.reply?.status === "scheduled") return { label: "Replies at 8 AM", cls: "amber" };
   return { label: "New", cls: "amber" };
 }
@@ -83,11 +83,11 @@ export default function Leads({ emp }: { emp: EmployeeRow }) {
                 <span>{when(l.createdAt, tz)}</span>
                 <span className={`ld-pill ${st.cls}`}>{st.label}</span>
                 {waiting ? (
-                  <button type="button" className="ld-btn p" disabled={send.isPending} onClick={() => send.mutate({ organizationId: currentOrgId, itemId: l.reply!.id, action: "approve_for_dispatch" })}>Send reply</button>
+                  <button type="button" className="ld-btn p" disabled={send.isPending} onClick={() => send.mutate({ organizationId: currentOrgId, itemId: l.reply!.id, action: "approve_for_dispatch" })}>Send Reply</button>
                 ) : (
                   <button type="button" className="ld-btn" onClick={() => setOpen(isOpen ? null : l.id)}>{isOpen ? "Close" : "Open"}</button>
                 )}
-                {l.status !== "closed" ? <button type="button" className="ld-btn" disabled={close.isPending} onClick={() => close.mutate({ organizationId: currentOrgId, id: l.id })}>Close lead</button> : <span />}
+                {l.status !== "closed" ? <button type="button" className="ld-btn" disabled={close.isPending} onClick={() => close.mutate({ organizationId: currentOrgId, id: l.id })}>Close Lead</button> : <span />}
               </div>
               {isOpen && (
                 <div className="ld-expand" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) 128px", gap: 24 }}>
@@ -116,7 +116,7 @@ export default function Leads({ emp }: { emp: EmployeeRow }) {
                     )}
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {waiting && <button type="button" className="ld-btn p" disabled={send.isPending} onClick={() => send.mutate({ organizationId: currentOrgId, itemId: l.reply!.id, action: "approve_for_dispatch" })}>Send reply</button>}
+                    {waiting && <button type="button" className="ld-btn p" disabled={send.isPending} onClick={() => send.mutate({ organizationId: currentOrgId, itemId: l.reply!.id, action: "approve_for_dispatch" })}>Send Reply</button>}
                     <button type="button" className="ld-btn" onClick={() => setOpen(null)}>Close</button>
                   </div>
                 </div>

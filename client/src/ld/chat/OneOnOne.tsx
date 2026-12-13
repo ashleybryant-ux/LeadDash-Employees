@@ -274,7 +274,7 @@ export function VoiceBar({ o, emp, thinking }: { o: OneOnOne; emp: Emp; thinking
             </button>
           )}
           <button type="button" className="ld-btn ld-1on1-end" onClick={o.endMeeting}>
-            End meeting
+            End Meeting
           </button>
         </div>
       </div>

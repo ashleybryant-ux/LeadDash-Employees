@@ -21,7 +21,7 @@ export default function Account() {
   const a = account.data;
   return (
     <Page rail="account" maxWidth={900}>
-      <h1 className="ld-h1">My account</h1>
+      <h1 className="ld-h1">My Account</h1>
       {!a ? (
         <div className="ld-empty">{account.isLoading ? "Loading..." : "Could not load your account."}</div>
       ) : (
@@ -41,7 +41,7 @@ export default function Account() {
           <PrefsCard prefs={a.prefs as Prefs} sound={a.sound as Sound} events={chatOnly ? a.events.filter((e) => e.key === "team_message") : a.events} />
           <section className="ld-card ld-between" style={{ padding: "14px 18px" }}>
             <span className="ld-strong">Sign out of this device</span>
-            <button type="button" className="ld-btn" onClick={() => logout()}>Sign out</button>
+            <button type="button" className="ld-btn" onClick={() => logout()}>Sign Out</button>
           </section>
         </>
       )}
@@ -309,7 +309,7 @@ function PushCard({ pushReady, vapid, devices }: { pushReady: boolean; vapid: st
               ) : (
                 <span />
               )}
-              <button type="button" className="ld-btn" disabled={busy} onClick={() => turnOff(d.id, d.endpoint)}>Turn off</button>
+              <button type="button" className="ld-btn" disabled={busy} onClick={() => turnOff(d.id, d.endpoint)}>Turn Off</button>
             </div>
           );
         })}
@@ -513,7 +513,7 @@ function ReviewCard() {
                   if (window.confirm("Make a new code? The old one stops working and the reviewer is signed out.")) newCode.mutate();
                 }}
               >
-                New code
+                New Code
               </button>
             )}
           </span>
@@ -580,7 +580,7 @@ function ConnectorCard() {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <button type="button" className="ld-btn p" disabled={!c} onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
-        <button type="button" className="ld-btn" disabled={fresh.isPending} onClick={() => fresh.mutate({ organizationId: currentOrgId })}>New link</button>
+        <button type="button" className="ld-btn" disabled={fresh.isPending} onClick={() => fresh.mutate({ organizationId: currentOrgId })}>New Link</button>
       </div>
     </section>
   );

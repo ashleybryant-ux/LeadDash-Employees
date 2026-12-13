@@ -414,13 +414,13 @@ export default function Projects() {
       {archivedList && (meQ.data?.role === "owner" || meQ.data?.role === "admin") && <button type="button" className="ld-btn p" disabled={archiveList.isPending} onClick={() => archiveList.mutate({ organizationId: currentOrgId, id: (where as { listId: number }).listId, on: false })}>Restore</button>}
       {where.scope === "list" && !guest && !archivedList && (level === "edit" || full) && <button type="button" className="ld-btn" onClick={() => setStatusFor(where.listId)}>{data?.list?.status ? "Update status" : "Set status"}</button>}
       {where.scope === "list" && !guest && <button type="button" className="ld-btn" onClick={() => setPanel("share")}>Share</button>}
-      {where.scope === "list" && full && <button type="button" className="ld-btn" onClick={() => setPanel("settings")}>Edit list</button>}
-      {folderId && !guest && <button type="button" className="ld-btn" onClick={() => setAsk({ kind: "folder", n: Date.now(), id: folderId })}>Edit folder</button>}
+      {where.scope === "list" && full && <button type="button" className="ld-btn" onClick={() => setPanel("settings")}>Edit List</button>}
+      {folderId && !guest && <button type="button" className="ld-btn" onClick={() => setAsk({ kind: "folder", n: Date.now(), id: folderId })}>Edit Folder</button>}
       {!guest && (where.scope !== "list" || full) && !overview && <button type="button" className="ld-btn" onClick={() => setPanel("automations")}>Automations</button>}
       {where.scope === "list" && !guest && (
         <Menu label="List options">
           {(close) => (
-            <button type="button" role="menuitem" onClick={() => { setPanel("saveList"); close(); }}>Save as a template</button>
+            <button type="button" role="menuitem" onClick={() => { setPanel("saveList"); close(); }}>Save as a Template</button>
           )}
         </Menu>
       )}
@@ -565,7 +565,7 @@ export default function Projects() {
                       <button type="button" className={`gp-fb ${closed ? "sel" : ""}`} aria-pressed={closed} onClick={() => patchSettings({ closed: !closed })}>{closed ? "Hide done" : "Show done"}</button>
                       {saved && saved.mine && edited && !flags.autosave && (
                         <button type="button" className="gp-fb" onClick={() => saveSettingsNow(settingsNow)} disabled={saveViewMut.isPending}>
-                          Save to this view
+                          Save to This View
                         </button>
                       )}
                     </>
@@ -595,7 +595,7 @@ export default function Projects() {
                     ) : folderId ? (
                       <div className="gp-gl gp-empty-start">
                         <b style={{ fontSize: 16 }}>No lists in this folder yet</b>
-                        <span className="ld-row"><button type="button" className="ld-btn p" onClick={() => setAsk({ kind: "list", n: Date.now(), folderId })}>+ New list</button></span>
+                        <span className="ld-row"><button type="button" className="ld-btn p" onClick={() => setAsk({ kind: "list", n: Date.now(), folderId })}>+ New List</button></span>
                       </div>
                     ) : (
                       <Empty onImport={() => setWhere({ scope: "import" })} onFolder={() => setAsk({ kind: "folder", n: Date.now() })} onTask={() => setAdding(true)} />
@@ -699,7 +699,7 @@ function GuestBar({ name }: { name: string }) {
       <span>
         <b>{name}</b> <span className="ld-small ld-muted">· Shared with you</span>
       </span>
-      <button type="button" className="ld-btn sm" onClick={() => out.mutate()}>Sign out</button>
+      <button type="button" className="ld-btn sm" onClick={() => out.mutate()}>Sign Out</button>
     </div>
   );
 }
@@ -710,7 +710,7 @@ function Empty({ onImport, onFolder, onTask }: { onImport: () => void; onFolder:
       <b style={{ fontSize: 16 }}>Start your first project</b>
       <span className="ld-small ld-muted">Folders hold lists, and lists hold tasks.</span>
       <span className="ld-row" style={{ flexWrap: "wrap" }}>
-        <button type="button" className="ld-btn p" onClick={onFolder}>+ New folder</button>
+        <button type="button" className="ld-btn p" onClick={onFolder}>+ New Folder</button>
         <button type="button" className="ld-btn" onClick={onTask}>+ Task</button>
         <button type="button" className="ld-btn gp-auto" onClick={onImport}>Import from ClickUp</button>
       </span>
@@ -751,8 +751,8 @@ function NewTask({ c, guest, open, setOpen, onTemplate }: { c: PjCtx; guest: boo
         <Menu label="More ways to add a task" button="▾">
           {(close) => (
             <>
-              <button type="button" role="menuitem" onClick={() => { setOpen(true); close(); }}>A new task</button>
-              <button type="button" role="menuitem" onClick={() => { onTemplate(); close(); }}>From a template</button>
+              <button type="button" role="menuitem" onClick={() => { setOpen(true); close(); }}>A New Task</button>
+              <button type="button" role="menuitem" onClick={() => { onTemplate(); close(); }}>From a Template</button>
             </>
           )}
         </Menu>

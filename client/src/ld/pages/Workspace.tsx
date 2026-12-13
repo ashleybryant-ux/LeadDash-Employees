@@ -41,7 +41,7 @@ type Form = {
 };
 
 export const ORG_TYPES = [
-  { key: "healthcare", label: "Healthcare practice", sub: "Therapy, counseling, medical, behavioral health. Employees that read client messages run only on providers under a signed BAA." },
+  { key: "healthcare", label: "Healthcare Practice", sub: "Therapy, counseling, medical, behavioral health. Employees that read client messages run only on providers under a signed BAA." },
   { key: "nonprofit", label: "Nonprofit", sub: "Grants, programs, community services." },
   { key: "business", label: "Business", sub: "Products, services, agencies, consultancies." },
 ] as const;
@@ -306,8 +306,8 @@ export default function Workspace() {
         )}
         {editing !== "basic" && !reading && (
           <div style={{ padding: "0 18px 16px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            <button type="button" className="ld-btn" style={{ width: 150 }} onClick={() => setReading(true)}>Read my website</button>
-            <Link href="/setup" className="ld-btn" style={{ width: 128 }}>Team setup</Link>
+            <button type="button" className="ld-btn" style={{ width: 150 }} onClick={() => setReading(true)}>Read My Website</button>
+            <Link href="/setup" className="ld-btn" style={{ width: 128 }}>Team Setup</Link>
             <span className="ld-small ld-muted">The team reads your site and fills in what you do, who you serve, services, booking link and more. You pick what to keep.</span>
           </div>
         )}
@@ -423,17 +423,17 @@ export default function Workspace() {
 
 const REG_INFO: Record<string, { name: string; detail: string; fields: { key: string; label: string }[] }> = {
   sam: { name: "SAM.gov", detail: "Needed for every federal grant", fields: [{ key: "uei", label: "UEI" }] },
-  grants_gov: { name: "Grants.gov", detail: "Your account and role", fields: [{ key: "email", label: "Account email" }, { key: "role", label: "Role" }] },
-  login_gov: { name: "Login.gov", detail: "Used to sign in to SAM.gov and Grants.gov", fields: [{ key: "email", label: "Account email" }] },
-  sbir: { name: "SBIR.gov company registry", detail: "Needed for SBIR and STTR", fields: [{ key: "number", label: "SBC control ID" }] },
-  state_supplier: { name: "State supplier portal", detail: "Needed for state contracts", fields: [{ key: "number", label: "Supplier number" }] },
-  candid: { name: "Candid profile", detail: "Nonprofits: funders look you up here", fields: [{ key: "url", label: "Profile link" }] },
+  grants_gov: { name: "Grants.gov", detail: "Your account and role", fields: [{ key: "email", label: "Account Email" }, { key: "role", label: "Role" }] },
+  login_gov: { name: "Login.gov", detail: "Used to sign in to SAM.gov and Grants.gov", fields: [{ key: "email", label: "Account Email" }] },
+  sbir: { name: "SBIR.gov company registry", detail: "Needed for SBIR and STTR", fields: [{ key: "number", label: "SBC Control ID" }] },
+  state_supplier: { name: "State supplier portal", detail: "Needed for state contracts", fields: [{ key: "number", label: "Supplier Number" }] },
+  candid: { name: "Candid profile", detail: "Nonprofits: funders look you up here", fields: [{ key: "url", label: "Profile Link" }] },
 };
 const REG_STATUS: Record<string, { label: string; cls: string }> = {
   active: { label: "Active", cls: "green" },
-  set_up: { label: "Set up", cls: "green" },
-  not_verified: { label: "Not verified", cls: "amber" },
-  not_started: { label: "Not started", cls: "gray" },
+  set_up: { label: "Set Up", cls: "green" },
+  not_verified: { label: "Not Verified", cls: "amber" },
+  not_started: { label: "Not Started", cls: "gray" },
   expired: { label: "Expired", cls: "red" },
 };
 const RG_COLS = "minmax(0,1.3fr) minmax(0,1.6fr) 140px 96px";

@@ -46,7 +46,7 @@ export function quickTimes(now = new Date()) {
   const monday = new Date(now);
   monday.setDate(monday.getDate() + (((8 - monday.getDay()) % 7) || 7));
   const list = [
-    { label: "In 1 hour", at: hour },
+    { label: "In 1 Hour", at: hour },
     { label: "Tomorrow", at: at(tomorrow, 9) },
   ];
   if (monday.toDateString() !== tomorrow.toDateString()) list.push({ label: `Next ${WEEKDAY[1]}`, at: at(monday, 9) });

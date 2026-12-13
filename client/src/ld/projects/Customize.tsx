@@ -21,20 +21,20 @@ export const GROUP_CHOICES: { key: GroupKey; label: string; icon: string; many?:
   { key: "assignee", label: "Assignee", icon: "◯" },
   { key: "priority", label: "Priority", icon: "⚑" },
   { key: "tags", label: "Tags", icon: "#" },
-  { key: "due", label: "Due date", icon: "▭" },
+  { key: "due", label: "Due Date", icon: "▭" },
   { key: "project", label: "Project", icon: "▤", many: true },
   { key: "none", label: "None", icon: "—" },
 ];
 export const SORT_CHOICES: { key: PjCtx["sort"]; label: string }[] = [
   { key: "manual", label: "Manual" },
-  { key: "due", label: "Due date" },
+  { key: "due", label: "Due Date" },
   { key: "priority", label: "Priority" },
   { key: "name", label: "Name" },
 ];
 const SUBTASK_CHOICES: { key: NonNullable<ViewSettings["subtasks"]>; label: string; blurb: string }[] = [
   { key: "collapsed", label: "Collapsed", blurb: "Only the parent shows, with a count" },
   { key: "expanded", label: "Expanded", blurb: "Subtasks show under their parent" },
-  { key: "separate", label: "As separate tasks", blurb: "Subtasks are rows of their own" },
+  { key: "separate", label: "As Separate Tasks", blurb: "Subtasks are rows of their own" },
 ];
 
 export function groupLabel(key: GroupKey, fields: FieldDef[]) {
@@ -316,7 +316,7 @@ export function Customize({
             <Switch on={!!settings.closed} label="Show closed tasks" onChange={(v) => patch({ closed: v })} />
           </div>
           <span className="ld-row" style={{ justifyContent: "flex-end", paddingTop: 8 }}>
-            <button type="button" className="ld-btn sm gp-auto" onClick={() => patch({ who: undefined, priority: undefined, q: undefined, closed: undefined })}>Clear filters</button>
+            <button type="button" className="ld-btn sm gp-auto" onClick={() => patch({ who: undefined, priority: undefined, q: undefined, closed: undefined })}>Clear Filters</button>
           </span>
         </>
       )}

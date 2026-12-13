@@ -17,7 +17,7 @@ type Row = HomeOut["todayTasks"][number];
 
 const HEALTH_TEXT = { on: "On track", risk: "At risk", off: "Off track", done: "Done" } as const;
 const LENGTHS = [{ m: 15, label: "15 min" }, { m: 30, label: "30 min" }, { m: 60, label: "1 hour" }, { m: 120, label: "2 hours" }] as const;
-const WHENS = [{ k: "first", label: "First open time" }, { k: "tomorrow", label: "Tomorrow" }, { k: "next_week", label: "Next week" }] as const;
+const WHENS = [{ k: "first", label: "First Open Time" }, { k: "tomorrow", label: "Tomorrow" }, { k: "next_week", label: "Next Week" }] as const;
 type When = (typeof WHENS)[number]["k"];
 
 /** Find time, open below a row: how long and when, the time found, then Save. */
@@ -53,8 +53,8 @@ function FindTime({ orgId, taskId, hasTime, defaultMinutes, onDone }: { orgId: n
       </div>
       <div className="gp-ft-b">
         <button type="button" className="ld-btn p" disabled={!r?.found || save.isPending} onClick={() => r?.found && save.mutate({ organizationId: orgId, taskId, start: new Date(r.start), minutes: r.minutes })}>Save</button>
-        <button type="button" className="ld-btn" disabled={!r?.found || find.isPending} onClick={() => r?.found && look(minutes, when, new Date(r.start))}>Another time</button>
-        {hasTime && <button type="button" className="ld-btn" disabled={clear.isPending} onClick={() => clear.mutate({ organizationId: orgId, taskId })}>Remove time</button>}
+        <button type="button" className="ld-btn" disabled={!r?.found || find.isPending} onClick={() => r?.found && look(minutes, when, new Date(r.start))}>Another Time</button>
+        {hasTime && <button type="button" className="ld-btn" disabled={clear.isPending} onClick={() => clear.mutate({ organizationId: orgId, taskId })}>Remove Time</button>}
         <button type="button" className="ld-btn" onClick={onDone}>Cancel</button>
       </div>
     </div>
@@ -143,7 +143,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
                   {fixable.length > 3 && <span className="gp-hsl ld-muted">and {fixable.length - 3} more</span>}
                 </span>
                 <span className="ld-row">
-                  <button type="button" className="ld-btn p sm" disabled={fix.isPending} onClick={() => fix.mutate({ organizationId: orgId, ids: fixable.map((t) => t.id) })}>Apply all</button>
+                  <button type="button" className="ld-btn p sm" disabled={fix.isPending} onClick={() => fix.mutate({ organizationId: orgId, ids: fixable.map((t) => t.id) })}>Apply All</button>
                   <button type="button" className="ld-btn sm" onClick={() => setSkipped(new Set(Array.from(skipped).concat(fixable.map((t) => t.id))))}>Skip</button>
                 </span>
               </div>

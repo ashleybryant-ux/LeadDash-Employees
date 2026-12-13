@@ -113,7 +113,7 @@ export function TableEditor({ table, onChange }: { table: HbTable; onChange: (t:
         </div>
       ))}
       <div>
-        <button type="button" className="ld-btn" onClick={() => onChange({ ...table, rows: [...table.rows, table.columns.map(() => "")] })}>Add row</button>
+        <button type="button" className="ld-btn" onClick={() => onChange({ ...table, rows: [...table.rows, table.columns.map(() => "")] })}>Add Row</button>
       </div>
     </div>
   );

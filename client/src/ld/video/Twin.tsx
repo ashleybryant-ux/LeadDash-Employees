@@ -287,7 +287,7 @@ function TwinCard({ t, data }: { t: TV | null; data: TwinList }) {
         </div>
         <div className="ld-tw-btns">
           <button type="button" className="ld-btn" disabled={progress !== null || t?.status === "preparing"} onClick={() => fileRef.current?.click()}>{t?.sourceUrl ? "Replace" : "Upload video"}</button>
-          {!t?.sourceUrl && <button type="button" className="ld-btn" disabled={progress !== null} onClick={() => setMode("record")}>Record here</button>}
+          {!t?.sourceUrl && <button type="button" className="ld-btn" disabled={progress !== null} onClick={() => setMode("record")}>Record Here</button>}
         </div>
       </div>
 
@@ -329,7 +329,7 @@ function TwinCard({ t, data }: { t: TV | null; data: TwinList }) {
           ) : consentDone ? (
             <button type="button" className="ld-btn" disabled={makeVoice.isPending} onClick={() => makeVoice.mutate({ organizationId: orgId, id: t!.id })}>{makeVoice.isPending ? "Making..." : "Make voice"}</button>
           ) : (
-            <button type="button" className="ld-btn" disabled>Play sample</button>
+            <button type="button" className="ld-btn" disabled>Play Sample</button>
           )}
         </div>
       </div>
@@ -337,7 +337,7 @@ function TwinCard({ t, data }: { t: TV | null; data: TwinList }) {
       <ErrorLine error={makeVoice.error ?? play.error ?? remove.error} />
       {t && (
         <div style={{ paddingBottom: 14 }}>
-          <button type="button" className="ld-btn" style={{ width: 150 }} disabled={remove.isPending} onClick={() => window.confirm("Delete your twin and its looks? Videos already made stay.") && remove.mutate({ organizationId: orgId, id: t.id })}>Delete twin</button>
+          <button type="button" className="ld-btn" style={{ width: 150 }} disabled={remove.isPending} onClick={() => window.confirm("Delete your twin and its looks? Videos already made stay.") && remove.mutate({ organizationId: orgId, id: t.id })}>Delete Twin</button>
         </div>
       )}
     </div>
@@ -583,8 +583,8 @@ function LookPanel({ t, l, onClose }: { t: TV; l: LookV; onClose: () => void }) 
         {l.status === "failed" && <span className="ld-small" style={{ color: "var(--ld-bad)" }}>{l.error}</span>}
         {l.status === "preview" && <span className="ld-small" style={{ lineHeight: 1.5 }}>Check that your face, hair and hands still look like you. Only saved looks are used in videos.</span>}
         <div className="ld-row" style={{ gap: 8, flexWrap: "wrap" }}>
-          {l.status === "preview" && <button type="button" className="ld-btn p" style={{ width: 130 }} disabled={save.isPending} onClick={() => save.mutate({ organizationId: orgId, id: l.id })}>Save look</button>}
-          {(l.status === "preview" || l.status === "failed") && <button type="button" className="ld-btn" style={{ width: 130 }} disabled={retry.isPending} onClick={again}>Try again</button>}
+          {l.status === "preview" && <button type="button" className="ld-btn p" style={{ width: 130 }} disabled={save.isPending} onClick={() => save.mutate({ organizationId: orgId, id: l.id })}>Save Look</button>}
+          {(l.status === "preview" || l.status === "failed") && <button type="button" className="ld-btn" style={{ width: 130 }} disabled={retry.isPending} onClick={again}>Try Again</button>}
           {l.status !== "making" && (
             <button type="button" className="ld-btn" style={{ width: 130 }} disabled={remove.isPending} onClick={() => (l.status === "saved" ? window.confirm(`Delete the look "${l.name}"?`) : true) && remove.mutate({ organizationId: orgId, id: l.id })}>{l.status === "saved" ? "Delete" : "Cancel"}</button>
           )}

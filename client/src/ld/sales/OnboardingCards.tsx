@@ -9,9 +9,9 @@ type Rule = Outputs["onboarding"]["get"]["rules"][number];
 type Mode = Rule["mode"];
 
 const MODES: { key: Mode; label: string }[] = [
-  { key: "ask", label: "Ask me first" },
+  { key: "ask", label: "Ask Me First" },
   { key: "first5", label: "Ask for the first 5, then on its own" },
-  { key: "auto", label: "On its own" },
+  { key: "auto", label: "On Its Own" },
 ];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HOURS = Array.from({ length: 29 }, (_, i) => {
@@ -201,7 +201,7 @@ export function LeadSetupCard({ emp, rule }: { emp: EmployeeRow; rule: Rule | un
           </div>
           <div style={col}>
             <span className="ld-lbl">New leads are</span>
-            {editing ? <Choice options={[{ key: "therapy", label: "People seeking care" }, { key: "software", label: "Businesses" }]} value={d.sells} onChange={(v) => setD({ ...d, sells: v })} /> : <span className="ld-body">{therapy ? "People seeking care" : "Businesses"}</span>}
+            {editing ? <Choice options={[{ key: "therapy", label: "People Seeking Care" }, { key: "software", label: "Businesses" }]} value={d.sells} onChange={(v) => setD({ ...d, sells: v })} /> : <span className="ld-body">{therapy ? "People seeking care" : "Businesses"}</span>}
           </div>
           <div style={col}>
             <span className="ld-lbl">Replies</span>
@@ -280,7 +280,7 @@ export function LinkedInStepCard({ emp }: { emp: EmployeeRow }) {
           <span className="ld-lbl">LinkedIn step</span>
           {row("Add a LinkedIn step", cur.on ? "Yes" : "No", <Choice options={[{ key: "yes", label: "Yes" }, { key: "no", label: "No" }]} value={d.on ? "yes" : "no"} onChange={(v) => setD({ ...d, on: v === "yes" })} />, `${emp.name} finds the owner's profile and writes the note. You send it from your LinkedIn.`)}
           {cur.on && row("When", cur.when === "same_day" ? "Same day as email 1" : "Day after email 1", <Choice options={[{ key: "next_day", label: "Day after email 1" }, { key: "same_day", label: "Same day as email 1" }]} value={d.when} onChange={(v) => setD({ ...d, when: v })} />)}
-          {cur.on && row("Note", cur.note ? "Short note" : "No note", <Choice options={[{ key: "yes", label: "Short note" }, { key: "no", label: "No note" }]} value={d.note ? "yes" : "no"} onChange={(v) => setD({ ...d, note: v === "yes" })} />, "Notes can be up to 200 characters on a free LinkedIn account (300 with Premium). Free accounts can send only a few notes a month.")}
+          {cur.on && row("Note", cur.note ? "Short note" : "No note", <Choice options={[{ key: "yes", label: "Short Note" }, { key: "no", label: "No Note" }]} value={d.note ? "yes" : "no"} onChange={(v) => setD({ ...d, note: v === "yes" })} />, "Notes can be up to 200 characters on a free LinkedIn account (300 with Premium). Free accounts can send only a few notes a month.")}
           <ErrorLine error={save.error} />
         </div>
         <Buttons editing={editing} saving={save.isPending} onEdit={() => { setD({ ...s }); setEditing(true); }} onSave={() => save.mutate({ organizationId: currentOrgId, linkedin: d })} onCancel={() => setEditing(false)} />

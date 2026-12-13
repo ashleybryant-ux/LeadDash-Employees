@@ -419,7 +419,7 @@ export default function Team() {
                 Cancel
               </button>
               <button type="submit" className="ld-btn p" disabled={add.isPending}>
-                Send invite
+                Send Invite
               </button>
             </span>
           </div>
