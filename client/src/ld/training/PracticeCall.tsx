@@ -101,6 +101,7 @@ export default function PracticeCall({ orgId, moduleId, setup }: { orgId: number
   const startCall = trpc.training.callStart.useMutation();
   const sendTurn = trpc.training.callTurn.useMutation();
   const endCall = trpc.training.callEnd.useMutation();
+  const voiceLine = trpc.training.callVoice.useMutation();
   const [phase, setPhase] = React.useState<"ready" | "live" | "scoring" | "feedback">("ready");
   const [who, setWho] = React.useState<"prospect" | "you" | "thinking">("thinking");
   const [lines, setLines] = React.useState<Turn[]>([]);
@@ -183,25 +184,41 @@ export default function PracticeCall({ orgId, moduleId, setup }: { orgId: number
     try { rec.start(); } catch { /* it is already listening */ }
   };
 
-  const play = (text: string, audio: string | null) => {
+  /** The prospect's line, said one sentence at a time: the first sentence plays while the next is being voiced. */
+  const play = (text: string, _audio: string | null) => {
     const L = live.current;
     if (!L || !L.on) return;
     setWho("prospect");
-    const next = () => { if (L.on) listen(); };
-    if (audio && L.out) {
-      L.out.src = audio;
-      L.out.onended = next;
-      L.out.onerror = next;
-      L.out.play().catch(next);
-      return;
-    }
-    // LeadDash voices did not answer: the browser's own voice says the line, so the call goes on.
-    if (window.speechSynthesis) {
-      const u = new SpeechSynthesisUtterance(text);
-      u.onend = next;
-      u.onerror = next;
-      window.speechSynthesis.speak(u);
-    } else next();
+    const parts = (text.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) ?? [text]).map((x) => x.trim()).filter(Boolean);
+    const fetched = new Map<number, Promise<string | null>>();
+    const get = (i: number) => {
+      if (i >= parts.length) return Promise.resolve(null);
+      if (!fetched.has(i)) fetched.set(i, voiceLine.mutateAsync({ organizationId: orgId, callId: L.id, text: parts[i] }).then((r) => r.audio, () => null));
+      return fetched.get(i)!;
+    };
+    const say = async (i: number) => {
+      if (!L.on) return;
+      if (i >= parts.length) return listen();
+      const audio = await get(i);
+      if (!L.on) return;
+      void get(i + 1);
+      const next = () => { void say(i + 1); };
+      if (audio && L.out) {
+        L.out.src = audio;
+        L.out.onended = next;
+        L.out.onerror = next;
+        L.out.play().catch(next);
+        return;
+      }
+      // LeadDash voices did not answer: the browser's own voice says the sentence, so the call goes on.
+      if (window.speechSynthesis) {
+        const u = new SpeechSynthesisUtterance(parts[i]);
+        u.onend = next;
+        u.onerror = next;
+        window.speechSynthesis.speak(u);
+      } else next();
+    };
+    void say(0);
   };
 
   const said = async () => {

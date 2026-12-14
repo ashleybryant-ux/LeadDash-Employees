@@ -37,6 +37,9 @@ describe("Practice calls", () => {
 
     const a = await me.training.callTurn({ organizationId: orgId, callId: started.id, text: "Thanks for your time. What do you pay now?", at: 3 });
     expect(a.text).toMatch(/price/);
+    // Only the caller gets the prospect's voice, and only for words the prospect said (no voice in tests, so null).
+    expect(await me.training.callVoice({ organizationId: orgId, callId: started.id, text: a.text })).toEqual({ audio: null });
+    await expect(caller(other).training.callVoice({ organizationId: orgId, callId: started.id, text: a.text })).rejects.toThrow(/gone/);
     await me.training.callTurn({ organizationId: orgId, callId: started.id, text: "That is a strong reason. Can we book your onboarding call?", at: 20 });
     const done = await me.training.callEnd({ organizationId: orgId, callId: started.id, talkSeconds: 30, longestSeconds: 12 });
     expect(done.status).toBe("done");

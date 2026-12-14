@@ -6376,6 +6376,14 @@ export const appRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: err instanceof Error ? err.message : "The prospect did not answer. Try again." });
       }
     }),
+    /** One sentence of the prospect's last line as speech, for the person on the call. */
+    callVoice: protectedProcedure.input(orgInput.extend({ callId: z.number().int(), text: z.string().trim().min(1).max(700) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "chat");
+      const pc = await import("./work/practiceCalls");
+      const c = pc.callById(input.organizationId, input.callId);
+      if (!c || c.userId !== ctx.user.id) throw new TRPCError({ code: "NOT_FOUND", message: "That call is gone." });
+      return pc.voice(c, input.text);
+    }),
     callEnd: protectedProcedure.input(orgInput.extend({ callId: z.number().int(), talkSeconds: z.number().min(0).max(7200), longestSeconds: z.number().min(0).max(7200) })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "chat");
       const pc = await import("./work/practiceCalls");

@@ -69,7 +69,7 @@ function prospectSystem(s: CallSetup) {
     `Who you are: ${s.prospect}.`,
     s.situation ? `Your situation and your concern: ${s.situation}` : "",
     `What the rep is trying to get: ${s.goal}. You do not know this is their goal.`,
-    "Rules: Speak as the prospect only, in the first person, one to three short sentences, the way a real person talks on the phone.",
+    "Rules: Speak as the prospect only, in the first person, one or two short sentences and under 35 words, the way a real person talks on the phone.",
     "Raise your concern early and hold it until the rep earns the answer by asking about your practice and speaking to what you said. Do not give in to a pitch that ignores your concern.",
     "If the rep asks good questions and answers your concern, warm up and agree to the next step when they ask for it. If they never ask for it, do not offer it.",
     "Answer questions with realistic, specific details you make up and keep consistent. Never coach the rep, never mention that this is practice, never use stage directions, lists or symbols.",
@@ -78,7 +78,7 @@ function prospectSystem(s: CallSetup) {
     .join("\n");
 }
 
-const LINE_SCHEMA: JsonSchema = { type: "object", additionalProperties: false, required: ["line"], properties: { line: { type: "string", description: "What the prospect says next, one to three short spoken sentences, nothing else" } } };
+const LINE_SCHEMA: JsonSchema = { type: "object", additionalProperties: false, required: ["line"], properties: { line: { type: "string", description: "What the prospect says next, one or two short spoken sentences, nothing else" } } };
 
 /** The prospect's next line. In tests the AI is not called. */
 async function prospectLine(s: CallSetup, turns: Turn[]): Promise<string> {
@@ -103,6 +103,18 @@ async function voiceOf(s: CallSetup, text: string): Promise<string | null> {
   }
 }
 
+/**
+ * One sentence of the prospect's line as speech. The browser asks sentence by sentence, so the first words play
+ * while the rest is still being made (a whole line took 13 seconds to voice, 2026-12-14). Only words the prospect
+ * really said on this call are voiced, so this cannot be used to voice anything else.
+ */
+export async function voice(c: TrCall, text: string) {
+  const setup = parse<CallSetup | null>(c.setup, null);
+  const said = text.trim();
+  if (!setup || !said || !turnsOf(c).some((t) => t.who === "prospect" && t.text.includes(said))) return { audio: null as string | null };
+  return { audio: await voiceOf(setup, said) };
+}
+
 // ---------- a call ----------
 
 export async function start(orgId: number, m: TrModule, userId: number) {
@@ -114,7 +126,7 @@ export async function start(orgId: number, m: TrModule, userId: number) {
   const text = await prospectLine(setup, []);
   const turns: Turn[] = [{ who: "prospect", text, at: 0 }];
   const row = d.insert(trCalls).values({ organizationId: orgId, moduleId: m.id, courseId: m.courseId, userId, setup: JSON.stringify(setup), turns: JSON.stringify(turns), startedAt: new Date() }).returning().all()[0];
-  return { id: row.id, text, audio: await voiceOf(setup, text), minutes: setup.minutes };
+  return { id: row.id, text, audio: null as string | null, minutes: setup.minutes };
 }
 
 const elapsed = (c: TrCall) => Math.max(0, Math.round((Date.now() - new Date(c.startedAt).getTime()) / 1000));
@@ -130,7 +142,7 @@ export async function turn(c: TrCall, text: string, at: number) {
   const reply = await prospectLine(setup, turns);
   turns.push({ who: "prospect", text: reply, at: elapsed(c) });
   getDb().update(trCalls).set({ turns: JSON.stringify(turns) }).where(eq(trCalls.id, c.id)).run();
-  return { text: reply, audio: await voiceOf(setup, reply) };
+  return { text: reply, audio: null as string | null };
 }
 
 type Scored = { skills: { name: string; score: number; note: string; turn: number }[]; well: string[]; work: string[]; questions: number; booked: boolean };
