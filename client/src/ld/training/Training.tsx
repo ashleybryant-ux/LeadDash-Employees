@@ -24,6 +24,8 @@ export default function Training() {
   });
   const join = trpc.training.enrollSelf.useMutation({ onSuccess: () => utils.training.home.invalidate() });
   const create = trpc.training.saveCourse.useMutation({ onSuccess: (r) => go(`/training/edit/${r.id}`) });
+  const [enrolling, setEnrolling] = React.useState<{ courseId: number; ids: number[] } | null>(null);
+  const saveLearners = trpc.training.setLearners.useMutation({ onSuccess: () => { setEnrolling(null); utils.training.home.invalidate(); } });
   const [picked, setPicked] = React.useState<number | null>(null);
   const [adding, setAdding] = React.useState(false);
   const [title, setTitle] = React.useState("");
@@ -51,9 +53,6 @@ export default function Training() {
             <div>
               <div className="ld-hl" style={{ fontSize: 24, lineHeight: 1.1 }}>
                 {current.done} of {current.total} Modules
-              </div>
-              <div>
-                {current.signed} of {current.total} skills signed off
               </div>
             </div>
           </div>
@@ -156,11 +155,36 @@ export default function Training() {
                       Edit
                     </Link>
                   )}
+                  {d?.canManage && enrolling?.courseId !== c.id && (
+                    <button type="button" className="ld-btn sm" onClick={() => { saveLearners.reset(); setEnrolling({ courseId: c.id, ids: d.learnerIds[c.id] ?? [] }); }}>
+                      Enroll
+                    </button>
+                  )}
                   {c.canSign && (
                     <Link href={`/training/report/${c.id}`} className="ld-btn sm">
                       Report
                     </Link>
                   )}
+                </div>
+              )}
+              {d?.canManage && enrolling?.courseId === c.id && (
+                <div className="tr-enroll">
+                  <div className="ld-strong">Who Takes This Course</div>
+                  {d.people.map((p) => (
+                    <label key={p.userId} className="tr-enroll-row">
+                      <input
+                        type="checkbox"
+                        checked={enrolling.ids.includes(p.userId)}
+                        onChange={(e) => setEnrolling({ courseId: c.id, ids: e.target.checked ? [...enrolling.ids, p.userId] : enrolling.ids.filter((x) => x !== p.userId) })}
+                      />
+                      <span>{p.name}</span>
+                    </label>
+                  ))}
+                  <ErrorLine error={saveLearners.error} />
+                  <div className="ld-row">
+                    <button type="button" className="ld-btn sm" onClick={() => setEnrolling(null)}>Cancel</button>
+                    <button type="button" className="ld-btn p sm" disabled={saveLearners.isPending} onClick={() => saveLearners.mutate({ organizationId: currentOrgId, courseId: c.id, userIds: enrolling.ids })}>Save</button>
+                  </div>
                 </div>
               )}
             </div>

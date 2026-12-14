@@ -190,4 +190,34 @@ describe("Training report, open enrollment and documents", () => {
     expect(home.docs[courseId].map((x) => x.title)).toEqual(["Answering the Phone"]);
     expect(JSON.stringify(home)).not.toContain("Their Private SOP");
   });
+  it("lets a manager set who takes a course in one save, and keeps learners and outsiders out", async () => {
+    const { orgId, owner } = await makeWorkspace("training-enroll");
+    const a = await makeUser("a@training-enroll.test", "user", "Avery One");
+    const b = await makeUser("b@training-enroll.test", "user", "Blake Two");
+    const stranger = await makeUser("s@training-enroll.test", "user", "Sam Outside");
+    await db.addOrganizationMember({ organizationId: orgId, userId: a.id, role: "chat" });
+    await db.addOrganizationMember({ organizationId: orgId, userId: b.id, role: "chat" });
+    const boss = caller(owner);
+    const { id: courseId } = await boss.training.addStarter({ organizationId: orgId });
+
+    let home = await boss.training.home({ organizationId: orgId });
+    expect(home.people.map((p) => p.name)).toEqual(expect.arrayContaining(["Avery One", "Blake Two"]));
+    expect(home.learnerIds[courseId]).toEqual([]);
+
+    expect(await boss.training.setLearners({ organizationId: orgId, courseId, userIds: [a.id, b.id] })).toEqual({ learners: 2 });
+    expect((await caller(a).training.home({ organizationId: orgId })).courses.length).toBe(1);
+    // Saving again without one person removes only that person.
+    await boss.training.setLearners({ organizationId: orgId, courseId, userIds: [b.id] });
+    home = await boss.training.home({ organizationId: orgId });
+    expect(home.learnerIds[courseId]).toEqual([b.id]);
+    expect((await caller(a).training.home({ organizationId: orgId })).courses).toEqual([]);
+
+    // A learner sees no people list and cannot enroll anyone; someone outside the workspace cannot be added.
+    const mine = await caller(b).training.home({ organizationId: orgId });
+    expect(mine.people).toEqual([]);
+    expect(mine.learnerIds).toEqual({});
+    await expect(caller(b).training.setLearners({ organizationId: orgId, courseId, userIds: [a.id] })).rejects.toThrow();
+    await expect(boss.training.setLearners({ organizationId: orgId, courseId, userIds: [stranger.id] })).rejects.toThrow(/not in this workspace/);
+    expect((await boss.training.home({ organizationId: orgId })).learnerIds[courseId]).toEqual([b.id]);
+  });
 });

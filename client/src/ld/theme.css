@@ -3382,6 +3382,9 @@ html[data-theme="dark"] .tr-stage.alone { background: #1b7f5a; }
 .tr-form { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .tr-form .ld-in { width: 100%; }
 .tr-line { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--ld-line); }
+.tr-enroll { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--ld-line); }
+.tr-enroll-row { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.tr-enroll-row input { width: 18px; height: 18px; flex: none; }
 .tr-sw { width: 30px; height: 30px; border-radius: 8px; border: 0; padding: 0; display: inline-block; cursor: pointer; }
 .tr-sw.on { outline: 3px solid var(--ld-ink); outline-offset: 2px; }
 @media (max-width: 1100px) { .tr-side { flex: 1 1 100%; width: auto; padding: 0 20px 20px; } .ld:has(.tr-side) { flex-wrap: wrap; } }

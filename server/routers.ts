@@ -6119,6 +6119,9 @@ export const appRouter = router({
         docs: Object.fromEntries(mine.map((c) => [c.id, docsOf(c)])) as Record<number, { id: number; title: string }[]>,
         open: Object.fromEntries(mine.map((c) => [c.id, c.openEnroll])) as Record<number, boolean>,
         canManage: manage,
+        // Who can be enrolled, and who is in each course now. Managers only.
+        people: manage ? members.map((u) => ({ userId: u.userId, name: u.name || u.email })) : [],
+        learnerIds: (manage ? Object.fromEntries(mine.map((c) => [c.id, tr.enrolled(input.organizationId, c.id)])) : {}) as Record<number, number[]>,
         firstName: (ctx.user.name || "").split(" ")[0] || "",
         courses: mine.map((c) => ({ ...tr.courseView(input.organizationId, c, ctx.user.id), trainerName: nameOf(c.trainerUserId), enrolled: tr.isEnrolled(input.organizationId, c.id, ctx.user.id), canSign: manage || c.trainerUserId === ctx.user.id, learners: tr.enrolled(input.organizationId, c.id).length })),
       };
@@ -6336,6 +6339,20 @@ export const appRouter = router({
       await requireMember(ctx, input.organizationId, "admin");
       (await import("./work/training")).moveModule(input.organizationId, input.id, input.dir);
       return { ok: true };
+    }),
+    /** Set everyone who takes a course in one save. People left out are removed; their progress is kept. */
+    setLearners: protectedProcedure.input(orgInput.extend({ courseId: z.number().int(), userIds: z.array(z.number().int()).max(500) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      const tr = await import("./work/training");
+      const c = tr.course(input.organizationId, input.courseId);
+      if (!c || c.archived) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+      const members = new Set((await db.listMembers(input.organizationId)).map((u) => u.userId));
+      const want = Array.from(new Set(input.userIds));
+      for (const id of want) if (!members.has(id)) throw new TRPCError({ code: "BAD_REQUEST", message: "That person is not in this workspace." });
+      const now = tr.enrolled(input.organizationId, c.id);
+      for (const id of now) if (!want.includes(id)) tr.setEnrolled(input.organizationId, c.id, id, false);
+      for (const id of want) if (!now.includes(id)) tr.setEnrolled(input.organizationId, c.id, id, true);
+      return { learners: want.length };
     }),
     enroll: protectedProcedure.input(orgInput.extend({ courseId: z.number().int(), userId: z.number().int(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "admin");
