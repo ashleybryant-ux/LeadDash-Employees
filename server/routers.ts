@@ -6168,28 +6168,6 @@ export const appRouter = router({
       return { ok: true };
     }),
     /** The skill path for one course: my own, or everyone's for the trainer and managers. */
-    path: protectedProcedure.input(orgInput.extend({ courseId: z.number().int() })).query(async ({ ctx, input }) => {
-      const m = await requireMember(ctx, input.organizationId, "chat");
-      const tr = await import("./work/training");
-      const c = tr.course(input.organizationId, input.courseId);
-      if (!c || c.archived) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
-      const canSign = RANK[m.role] >= RANK.admin || c.trainerUserId === ctx.user.id;
-      if (!canSign && !tr.isEnrolled(input.organizationId, c.id, ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN", message: "You are not in this course." });
-      const team = await tr.teamView(input.organizationId, c);
-      const skills = tr.modules(input.organizationId, c.id).map((x, i) => ({ id: x.id, number: i + 1, title: x.title }));
-      return { course: { id: c.id, title: c.title }, canSign, skills, people: canSign ? team : team.filter((p) => p.userId === ctx.user.id), stages: tr.STAGES.map((k) => ({ key: k, label: tr.STAGE_LABEL[k] })) };
-    }),
-    signOff: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int(), userId: z.number().int(), stage: z.enum(["none", "shown", "help", "alone"]) })).mutation(async ({ ctx, input }) => {
-      const m = await requireMember(ctx, input.organizationId, "chat");
-      const tr = await import("./work/training");
-      const mod = tr.moduleById(input.organizationId, input.moduleId);
-      const c = mod && tr.course(input.organizationId, mod.courseId);
-      if (!mod || !c) throw new TRPCError({ code: "NOT_FOUND", message: "That skill is gone." });
-      if (!(RANK[m.role] >= RANK.admin || c.trainerUserId === ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN", message: "Only the trainer or an admin signs skills off." });
-      if (!tr.isEnrolled(input.organizationId, c.id, input.userId)) throw new TRPCError({ code: "BAD_REQUEST", message: "That person is not in this course." });
-      tr.signOff(input.organizationId, mod.id, input.userId, input.stage, ctx.user.name || ctx.user.email);
-      return { ok: true };
-    }),
     /** Everything the course editor needs: the course, its modules in full, and who is in it. */
     edit: protectedProcedure.input(orgInput.extend({ courseId: z.number().int() })).query(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "admin");

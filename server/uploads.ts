@@ -35,6 +35,7 @@ const LIMITS: Record<string, number> = {
   attachment: 25_000_000,
   letter: 25_000_000,
   video: 250_000_000,
+  training_video: 250_000_000,
   resume: 20_000_000,
   post_media: 250_000_000,
   broll: 250_000_000,
@@ -412,6 +413,20 @@ export function registerUploads(app: Express) {
         const saved = await storagePutStream(`org-${orgId}/social/${name}`, req, cap);
         if (saved.size === 0) return res.status(400).json({ error: "The file was empty." });
         return res.json({ url: saved.url, kind: isVideo ? "video" : "image", size: saved.size });
+      }
+
+      // A lesson video for a Training course: a workspace admin adds it, and people on the workspace play it.
+      if (slot === "training_video") {
+        if (user.role !== "admin") {
+          const m = await db.getOrganizationMembership(orgId, user.id);
+          if (!m || (m.role !== "owner" && m.role !== "admin")) return res.status(403).json({ error: "Only a workspace admin can add a lesson video." });
+        }
+        if (!/\.(mp4|m4v|webm)$/i.test(name)) return res.status(400).json({ error: "Upload an MP4 or WebM video." });
+        const declared = Number(req.headers["content-length"] || 0);
+        if (declared > max) return res.status(400).json({ error: `Videos must be under ${Math.round(max / 1_000_000)} MB.` });
+        const saved = await storagePutStream(`org-${orgId}/training/${Date.now().toString(36)}-${name}`, req, max);
+        if (saved.size === 0) return res.status(400).json({ error: "The file was empty." });
+        return res.json({ url: saved.url, name });
       }
 
       if (slot === "video") {

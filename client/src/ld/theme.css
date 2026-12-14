@@ -3342,6 +3342,9 @@ html[data-theme="dark"] .ld-sc-warn b { color: #ffd166; }
 .tr-done { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--ld-ink); display: inline-flex; align-items: center; justify-content: center; }
 .tr-done.on { background: var(--ld-accent); border-color: var(--ld-accent); }
 .tr-video { width: 100%; max-height: 420px; border-radius: 12px; background: #0d3b2e; display: block; }
+.tr-video-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tr-video-row .ld-in { flex: 1 1 260px; min-width: 0; }
+.tr-video.sm { max-width: 360px; margin-top: 8px; }
 .tr-video-card { min-height: 280px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; box-sizing: border-box; color: #fff; position: relative; overflow: hidden; }
 .tr-video-card::before { content: ""; position: absolute; left: -70px; bottom: -110px; width: 280px; height: 280px; border-radius: 50%; background: #15543f; }
 .tr-video-card::after { content: ""; position: absolute; right: 60px; top: -50px; width: 130px; height: 130px; border-radius: 28px; background: #8fd3b6; transform: rotate(18deg); }

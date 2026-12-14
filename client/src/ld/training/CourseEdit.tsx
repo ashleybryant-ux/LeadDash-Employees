@@ -3,6 +3,7 @@ import { Link, useLocation, useRoute } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
 import { ErrorLine, Page } from "../ui";
+import { uploadFile } from "../meta";
 import { COLORS } from "./shared";
 
 type Mod = { id: number; number: number; title: string; summary: string; videoUrl: string; steps: string[]; quiz: { question: string; options: string[]; answer: number; right: string; wrong: string } | null; practice: string };
@@ -22,10 +23,26 @@ const F = ({ label, children, wide }: { label: string; children: React.ReactNode
 );
 
 /** The form for one module: the lesson, its quick check and its practice task. */
-function ModuleForm({ start, busy, onSave, onCancel }: { start: Omit<Mod, "id" | "number">; busy: boolean; onSave: (m: Omit<Mod, "id" | "number">) => void; onCancel: () => void }) {
+function ModuleForm({ orgId, start, busy, onSave, onCancel }: { orgId: number; start: Omit<Mod, "id" | "number">; busy: boolean; onSave: (m: Omit<Mod, "id" | "number">) => void; onCancel: () => void }) {
   const [title, setTitle] = React.useState(start.title);
   const [summary, setSummary] = React.useState(start.summary);
   const [videoUrl, setVideoUrl] = React.useState(start.videoUrl);
+  const [pct, setPct] = React.useState<number | null>(null);
+  const [upErr, setUpErr] = React.useState("");
+  const pick = React.useRef<HTMLInputElement>(null);
+  const upload = async (f: File | undefined) => {
+    if (!f) return;
+    setUpErr("");
+    setPct(0);
+    try {
+      const r = await uploadFile("training_video", f, { organizationId: orgId }, (p) => setPct(p));
+      setVideoUrl(r.url);
+    } catch (e) {
+      setUpErr(e instanceof Error ? e.message : "Upload failed.");
+    }
+    setPct(null);
+    if (pick.current) pick.current.value = "";
+  };
   const [steps, setSteps] = React.useState(start.steps.join("\n"));
   const [question, setQuestion] = React.useState(start.quiz?.question ?? "");
   const [options, setOptions] = React.useState((start.quiz?.options ?? []).join("\n"));
@@ -39,7 +56,17 @@ function ModuleForm({ start, busy, onSave, onCancel }: { start: Omit<Mod, "id" |
     <form className="tr-form" onSubmit={(e) => { e.preventDefault(); if (!title.trim() || !quizOk) return; onSave({ title: title.trim(), summary: summary.trim(), videoUrl: videoUrl.trim(), steps: steps.split("\n").map((s) => s.trim()).filter(Boolean), quiz: question.trim() ? { question: question.trim(), options: opts, answer: Math.min(answer, opts.length - 1), right: right.trim(), wrong: wrong.trim() } : null, practice: practice.trim() }); }}>
       <F label="Title"><input className="ld-in lg" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} autoFocus /></F>
       <F label="Line on the Video Card"><input className="ld-in lg" value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={200} /></F>
-      <F label="Video Link" wide><input className="ld-in lg" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="https://" maxLength={500} /></F>
+      <div className="ld-field" style={{ flex: "1 1 100%" }}>
+        <span className="ld-strong ld-small">Video</span>
+        <div className="tr-video-row">
+          <input className="ld-in lg" aria-label="Video link" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="Upload a video, or paste a link" maxLength={500} />
+          <input ref={pick} type="file" accept="video/mp4,video/webm,.mp4,.m4v,.webm" hidden onChange={(e) => upload(e.target.files?.[0])} />
+          <button type="button" className="ld-btn sm" disabled={pct !== null} onClick={() => pick.current?.click()}>{pct !== null ? `Uploading ${pct}%` : videoUrl ? "Replace Video" : "Upload Video"}</button>
+          {videoUrl && pct === null && <button type="button" className="ld-btn sm" onClick={() => setVideoUrl("")}>Remove</button>}
+        </div>
+        {upErr && <span className="ld-small" style={{ color: "var(--ld-red, #c8102e)" }}>{upErr}</span>}
+        {videoUrl && pct === null && <video className="tr-video sm" src={videoUrl} controls preload="metadata" />}
+      </div>
       <F label="Steps, One per Line" wide><textarea className="ld-in" style={{ height: 120, padding: 9 }} value={steps} onChange={(e) => setSteps(e.target.value)} /></F>
       <F label="Quick Check Question" wide><input className="ld-in lg" value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={400} /></F>
       {question.trim() && (
@@ -58,7 +85,7 @@ function ModuleForm({ start, busy, onSave, onCancel }: { start: Omit<Mod, "id" |
       )}
       <F label="Practice Task" wide><textarea className="ld-in" style={{ height: 64, padding: 9 }} value={practice} onChange={(e) => setPractice(e.target.value)} maxLength={1000} /></F>
       <div className="ld-row" style={{ flex: "1 1 100%" }}>
-        <button type="submit" className="ld-btn p sm" disabled={busy || !title.trim() || !quizOk}>Save</button>
+        <button type="submit" className="ld-btn p sm" disabled={busy || pct !== null || !title.trim() || !quizOk}>Save</button>
         <button type="button" className="ld-btn sm" onClick={onCancel}>Cancel</button>
         {!quizOk && <span className="tr-wrong ld-strong">Add at least two answers.</span>}
       </div>
@@ -215,11 +242,11 @@ export default function CourseEdit() {
                 {open === m.id && (
                   <div className="tr-pdetail" style={{ display: "block" }}>
                     {modEdit === m.id ? (
-                      <ModuleForm start={m} busy={saveModule.isPending} onCancel={() => setModEdit(null)} onSave={(v) => saveModule.mutate({ organizationId: currentOrgId, courseId, id: m.id, ...v })} />
+                      <ModuleForm orgId={currentOrgId} start={m} busy={saveModule.isPending} onCancel={() => setModEdit(null)} onSave={(v) => saveModule.mutate({ organizationId: currentOrgId, courseId, id: m.id, ...v })} />
                     ) : (
                       <>
                         <Row k="Video Card">{m.summary || "None"}</Row>
-                        <Row k="Video">{m.videoUrl || "None yet"}</Row>
+                        <Row k="Video">{m.videoUrl ? (m.videoUrl.startsWith("/files/") ? "Uploaded" : m.videoUrl) : "None yet"}</Row>
                         <Row k="Steps">{m.steps.length ? <ol style={{ margin: 0, paddingLeft: 20 }}>{m.steps.map((s, n) => <li key={n}>{s}</li>)}</ol> : "None"}</Row>
                         <Row k="Quick Check">{m.quiz ? `${m.quiz.question} Right answer: ${m.quiz.options[m.quiz.answer]}` : "None"}</Row>
                         <Row k="Practice">{m.practice || "None"}</Row>
@@ -235,7 +262,7 @@ export default function CourseEdit() {
             ))}
             {modEdit === "new" && (
               <div className="tr-pdetail" style={{ display: "block" }}>
-                <ModuleForm start={blank} busy={saveModule.isPending} onCancel={() => setModEdit(null)} onSave={(v) => saveModule.mutate({ organizationId: currentOrgId, courseId, ...v })} />
+                <ModuleForm orgId={currentOrgId} start={blank} busy={saveModule.isPending} onCancel={() => setModEdit(null)} onSave={(v) => saveModule.mutate({ organizationId: currentOrgId, courseId, ...v })} />
               </div>
             )}
           </section>

@@ -7,7 +7,7 @@ import * as db from "./db";
  * signs each skill off in three stages. Learners only reach their own courses.
  */
 describe("Training", () => {
-  it("adds the starter course, lets a learner finish a lesson by passing the quick check, and the trainer signs the skill off", async () => {
+  it("adds the starter course, lets a learner finish a lesson by passing the quick check, with no sign-off step", async () => {
     const { orgId, owner } = await makeWorkspace("training-a");
     const learner = await makeUser("learner@training-a.test", "user", "Casey Learner");
     await db.addOrganizationMember({ organizationId: orgId, userId: learner.id, role: "chat" });
@@ -44,19 +44,9 @@ describe("Training", () => {
     expect(mine.percent).toBe(13);
     expect(mine.nextNumber).toBe(2);
 
-    // A learner cannot sign their own skill off or edit the course.
-    await expect(me.training.signOff({ organizationId: orgId, moduleId: first.id, userId: learner.id, stage: "alone" })).rejects.toThrow(/trainer or an admin/);
+    // A learner cannot edit the course. The old sign-off routes are gone (2026-12-13): the course report replaced them.
     await expect(me.training.edit({ organizationId: orgId, courseId })).rejects.toThrow();
-
-    let path = await boss.training.path({ organizationId: orgId, courseId });
-    expect(path.people).toHaveLength(1);
-    expect(path.people[0].waiting).toBe(1);
-    expect(path.people[0].modules[0].practiceText).toMatch(/initial intake/);
-    await boss.training.signOff({ organizationId: orgId, moduleId: first.id, userId: learner.id, stage: "alone" });
-    path = await me.training.path({ organizationId: orgId, courseId });
-    expect(path.canSign).toBe(false);
-    expect(path.people[0].signed).toBe(1);
-    expect(path.people[0].modules[0].signedBy).toBe(owner.name);
+    await expect((me.training as any).signOff({ organizationId: orgId, moduleId: first.id, userId: learner.id, stage: "alone" })).rejects.toThrow(/No procedure/);
   });
 
   it("lets a manager edit a course and its modules, and keeps one workspace's courses out of another", async () => {
