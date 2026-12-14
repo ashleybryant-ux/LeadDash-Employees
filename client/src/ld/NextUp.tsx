@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBuyHours } from "./HoursAsk";
+import { ClientNamesSwitch } from "./ui";
 
 /**
  * Next up: a slim bar across the top of every page with the next appointment
@@ -24,6 +25,8 @@ export function NextUpBar() {
   const { currentOrgId, currentOrg } = useTenant();
   const q = trpc.calendar.nextUp.useQuery({ organizationId: currentOrgId }, { enabled: currentOrgId > 0, refetchInterval: 60_000, staleTime: 30_000 });
   const role = (currentOrg as { role?: string } | null)?.role;
+  // Practices that work with client information choose how client names show, from any page.
+  const names = currentOrg?.orgType === "healthcare";
   const manager = role === "owner" || role === "admin";
   const hq = trpc.hours.get.useQuery({ organizationId: currentOrgId }, { enabled: currentOrgId > 0 && manager, refetchInterval: 120_000, staleTime: 60_000 });
   const buyer = useBuyHours();
@@ -48,6 +51,7 @@ export function NextUpBar() {
         <span className="ld-nextbar-k">0 work hours left.</span>
         <span className="ld-nextbar-t">Paused until {h.resetsOn}. Chat still works.</span>
         <span className="ld-nextbar-sp" />
+        {names && <ClientNamesSwitch />}
         {h.topUps.map((t, i) => (
           <button key={t.hours} type="button" className={`ld-nextbar-b ${i === h.topUps.length - 1 ? "p" : ""}`} style={{ width: 96, justifyContent: "center" }} disabled={buyer.pending} onClick={() => buyer.start(t.hours)}>
             {t.hours} hr, ${t.price}
@@ -64,6 +68,7 @@ export function NextUpBar() {
         <span className="ld-nextbar-k">Next up</span>
         <span className="ld-nextbar-t">Nothing scheduled in the next 7 days</span>
         <span className="ld-nextbar-sp" />
+        {names && <ClientNamesSwitch />}
         <Link href="/calendar" className="ld-nextbar-b">Open calendar</Link>
       </div>
     );
@@ -98,6 +103,7 @@ export function NextUpBar() {
       <span className="ld-nextbar-t" title={`${it.title} · ${when}`}>{it.title} · {when}</span>
       <span className={`ld-nextbar-c ${live ? "live" : ""}`}>{count}</span>
       <span className="ld-nextbar-sp" />
+      {names && <ClientNamesSwitch />}
       <Link href="/calendar" className="ld-nextbar-b">Open calendar</Link>
       {it.meeting && (
         <button type="button" className="ld-nextbar-b p" onClick={join}>

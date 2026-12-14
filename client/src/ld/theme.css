@@ -3468,3 +3468,14 @@ html[data-theme="dark"] .tr-stage.alone { background: #1b7f5a; }
 .gp-gsum-c { background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 @media (max-width: 1100px) { .gp-gsum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .gp-gside { display: none; } }
+
+/* Client Names sits in the top bar on computers; on phones it stays in the chat header. */
+.ld-nextbar .ld-names { padding: 2px; border-radius: 8px; gap: 2px; margin-right: 8px; }
+.ld-nextbar .ld-names button { height: 24px; font-size: 12px; padding: 0 8px; }
+.ld-nextbar .ld-names-lbl { font-weight: 700; }
+html.ld-next .ld-names { display: none; }
+html.ld-next .ld-nextbar .ld-names { display: flex; }
+@media (max-width: 760px) {
+  html.ld-next .ld-names { display: flex; }
+  html.ld-next .ld-nextbar .ld-names { display: none; }
+}
