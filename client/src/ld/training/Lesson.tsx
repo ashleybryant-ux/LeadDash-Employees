@@ -2,9 +2,10 @@ import React from "react";
 import { Link, useRoute } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
-import { Avatar, BottomNav, ErrorLine, Rail } from "../ui";
+import { BottomNav, ErrorLine, Rail } from "../ui";
 import { Bar, Done } from "./shared";
 import PracticeCall from "./PracticeCall";
+import CoachChat from "./CoachChat";
 
 /** One lesson: the video, the steps, a quick check and a practice task, with the course outline and the coach beside it. */
 export default function Lesson() {
@@ -173,23 +174,7 @@ export default function Lesson() {
               ))}
             </div>
           </section>
-          {d.coach && (
-            <section className="tr-coach">
-              <div className="ld-row" style={{ gap: 10 }}>
-                <Avatar kind={d.coach.kind} name={d.coach.name} size={40} />
-                <div>
-                  <h2 className="tr-h2" style={{ color: "#fff" }}>{d.coach.name}, Your Coach</h2>
-                  <div className="ld-small">Ask anything about this lesson</div>
-                </div>
-              </div>
-              <Link href={`/chats/${d.coach.kind}`} className="tr-coach-b p">
-                Practice the Call
-              </Link>
-              <Link href={`/chats/${d.coach.kind}`} className="tr-coach-b">
-                Ask a Question
-              </Link>
-            </section>
-          )}
+          {d.coach && m && <CoachChat orgId={currentOrgId} coach={d.coach} lesson={m.title} course={d.course.title} />}
         </aside>
       )}
       <BottomNav active="training" />

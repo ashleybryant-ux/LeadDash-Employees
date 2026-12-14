@@ -3365,8 +3365,16 @@ html[data-theme="dark"] .ld-sc-warn b { color: #ffd166; }
 .ld a.tr-out:hover, .ld a.tr-out.on { background: var(--ld-accent-bg); }
 .ld a.tr-out.on { font-weight: 700; }
 .tr-coach { background: #0d3b2e; color: #fff; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
-.ld a.tr-coach-b { display: flex; align-items: center; justify-content: center; height: 40px; border-radius: 8px; border: 1px solid #fff; color: #fff; font-weight: 700; text-decoration: none; }
-.ld a.tr-coach-b.p { background: #8fd3b6; border-color: #8fd3b6; color: #000; }
+.ld a.tr-coach-b, .ld button.tr-coach-b { display: flex; align-items: center; justify-content: center; height: 40px; border-radius: 8px; border: 1px solid #fff; background: transparent; color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.ld a.tr-coach-b.p, .ld button.tr-coach-b.p { background: #fff; border-color: #fff; color: #000; }
+.ld button.tr-coach-b:disabled { opacity: 0.6; cursor: default; }
+.tr-coach-msgs { background: var(--ld-surface); color: var(--ld-ink); border-radius: 8px; padding: 10px 12px; max-height: 380px; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.tr-coach-m { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.tr-coach-m.me { background: var(--ld-hover); border-radius: 8px; padding: 6px 8px; }
+.tr-coach-m a { color: var(--ld-accent-text); }
+.tr-coach-form { display: flex; flex-direction: column; gap: 8px; }
+.tr-coach-form textarea { height: 72px; padding: 8px 10px; background: var(--ld-surface); color: var(--ld-ink); resize: none; }
+.tr-coach .ld-err, .tr-coach [role="alert"] { background: #fff; border-radius: 6px; padding: 4px 8px; }
 .tr-nums { display: flex; flex-wrap: wrap; gap: 16px; }
 .tr-prow { display: grid; grid-template-columns: minmax(0, 2fr) 120px 130px minmax(0, 1.2fr) 280px; gap: 14px; align-items: center; padding: 10px 20px; border-top: 1px solid var(--ld-line); }
 .tr-phead { border-top: 0; font-size: 13px; font-weight: 700; background: var(--ld-faint); }

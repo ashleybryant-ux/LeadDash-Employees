@@ -505,7 +505,7 @@ function excerptOf(text: string) {
 }
 
 /** An employee's message with **bold** shown as bold and "# " heading marks dropped, so no stray asterisks show. */
-function Rich({ text }: { text: string }) {
+export function Rich({ text }: { text: string }) {
   const clean = text.replace(/^#{1,6}\s+/gm, "");
   const parts = clean.split(/\*\*(.+?)\*\*/g);
   return <>{parts.map((p, i) => (i % 2 ? <strong key={i}>{p}</strong> : <React.Fragment key={i}>{p.replace(/(^|\s)\*(\S[^*\n]*?)\*(?=\s|[.,!?]|$)/g, "$1$2")}</React.Fragment>))}</>;

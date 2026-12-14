@@ -6157,7 +6157,7 @@ export const appRouter = router({
         module: { id: mod.id, number: row.number, title: mod.title, summary: mod.summary, videoUrl: mod.videoUrl, steps: tr.stepsOf(mod), practice: mod.practice, quiz: quiz ? { question: quiz.question, options: quiz.options } : null, call: (await import("./work/practiceCalls")).setupOf(mod) },
         mine: { lessonDone: row.lessonDone, quizPassed: row.quizPassed, complete: row.complete, practiceText: row.practiceText, practiceAt: row.practiceAt, stage: row.stage },
         nextModuleId: view.modules[i + 1]?.id ?? null,
-        coach: coach ? { name: coach.name, kind: coach.kind } : null,
+        coach: coach ? { id: coach.id, name: coach.name, kind: coach.kind } : null,
       };
     }),
     markLesson: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int() })).mutation(async ({ ctx, input }) => {
