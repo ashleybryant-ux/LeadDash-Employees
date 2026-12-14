@@ -26,7 +26,21 @@ export type Viewer =
   | { kind: "employee"; employeeId: number; name: string }
   | { kind: "system" };
 
-export function levelFor(orgId: number, v: Viewer, list: PjList, shares = db.work.shares.where(orgId, "listId", list.id)): Level | null {
+/**
+ * Folders this viewer is kept out of: the ones in a private Space they were
+ * not added to. Owners, admins and AI employees are never kept out; a guest
+ * only ever sees what was shared with them.
+ */
+export function lockedFolders(orgId: number, v: Viewer): Set<number> {
+  if (v.kind !== "member" || v.role === "owner" || v.role === "admin") return new Set();
+  const closed = db.work.spaces.all(orgId).filter((s) => s.private);
+  if (!closed.length) return new Set();
+  const mine = new Set(db.work.spaceMembers.where(orgId, "userId", v.userId).map((m) => m.spaceId));
+  const shut = new Set(closed.filter((s) => !mine.has(s.id)).map((s) => s.id));
+  return new Set(db.work.folders.all(orgId).filter((f) => f.spaceId && shut.has(f.spaceId)).map((f) => f.id));
+}
+
+export function levelFor(orgId: number, v: Viewer, list: PjList, shares = db.work.shares.where(orgId, "listId", list.id), locked = lockedFolders(orgId, v)): Level | null {
   // An archived list is read only for everyone until it is restored.
   const cap = (lv: Level | null): Level | null => (lv && list.archivedAt ? "view" : lv);
   if (v.kind === "system") return cap("full");
@@ -36,6 +50,8 @@ export function levelFor(orgId: number, v: Viewer, list: PjList, shares = db.wor
     if (list.private && list.adminsOnly) return null;
     const s = shares.find((x) => x.kind === "user" && x.userId === v.userId);
     if (s) return cap(s.level);
+    // In a private Space they were not added to: only a list shared with them by name shows.
+    if (list.folderId && locked.has(list.folderId)) return null;
     if (list.private) return null;
     return cap(v.role === "reviewer" ? "view" : "edit");
   }
@@ -49,10 +65,11 @@ export function levelFor(orgId: number, v: Viewer, list: PjList, shares = db.wor
 /** Every list this viewer can open, with their level on it. Archived lists stay out unless asked for. */
 export function visibleLists(orgId: number, v: Viewer, opts: { archived?: boolean } = {}) {
   const shares = db.work.shares.all(orgId);
+  const locked = lockedFolders(orgId, v);
   return db.work.lists
     .all(orgId)
     .filter((l) => opts.archived || !l.archivedAt)
-    .map((l) => ({ list: l, level: levelFor(orgId, v, l, shares.filter((s) => s.listId === l.id)) }))
+    .map((l) => ({ list: l, level: levelFor(orgId, v, l, shares.filter((s) => s.listId === l.id), locked) }))
     .filter((x): x is { list: PjList; level: Level } => x.level !== null);
 }
 

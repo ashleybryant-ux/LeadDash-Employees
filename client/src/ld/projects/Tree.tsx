@@ -5,6 +5,7 @@ import { Menu } from "../goals/shared";
 import type { Outputs } from "../types";
 import type { Where } from "../pages/Projects";
 import { useLocation } from "wouter";
+import { useTenant } from "@/contexts/TenantContext";
 import { NAV, NAV_ICONS, navIcon, navLabel, type NavKey } from "./Sidebar";
 
 /**
@@ -18,7 +19,7 @@ import { NAV, NAV_ICONS, navIcon, navLabel, type NavKey } from "./Sidebar";
  * at the bottom and open read only. On a phone it opens as a drawer. A guest
  * sees only the lists and docs shared with them.
  */
-const COLORS = ["var(--ld-accent)", "#b45309", "#7c3aed", "#2563eb", "#0f766e", "#9a4f2c", "#c2253c", "#4b5563"];
+const COLORS = ["#0d3b2e", "#b45309", "#7c3aed", "#2563eb", "#0f766e", "#9a4f2c", "#c2253c", "#4b5563"];
 type Tree = Outputs["pj"]["tree"];
 type Kind = "folder" | "list" | "doc" | "board" | "form";
 const ICON: Record<string, string> = { doc: "📄", board: "▢", form: "☰" };
@@ -28,7 +29,7 @@ const NOUN: Record<Kind, string> = { folder: "Folder", list: "List", doc: "Doc",
 export type Ask = { kind: "folder" | "list"; n: number; folderId?: number | null; id?: number } | null;
 
 export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTask, onHome, ask, drawer, onCloseDrawer }: { orgId: number; tree: Tree | undefined; where: Where; onPick: (w: Where) => void; onPickView?: (w: Where, kind: string, savedId: number | null) => void; refresh: () => Promise<unknown>; onNewTask: () => void; onHome?: () => void; ask: Ask; drawer: boolean; onCloseDrawer: () => void }) {
-  const [form, setForm] = React.useState<{ kind: Kind; id?: number; folderId?: number | null; name: string; color: string } | null>(null);
+  const [form, setForm] = React.useState<{ kind: Kind; id?: number; folderId?: number | null; spaceId?: number | null; name: string; color: string } | null>(null);
   // The page can ask for a new folder or list (from the empty state).
   React.useEffect(() => {
     if (!ask) return;
@@ -134,6 +135,68 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
     </div>
   );
   const guest = !!tree?.guest;
+  // Spaces: groups of folders. Owners and admins add them and choose who is on a private one.
+  const { currentOrg, organizations, switchOrganization } = useTenant();
+  const admin = currentOrg?.role === "owner" || currentOrg?.role === "admin" || (!guest && !currentOrg?.role);
+  const [space, setSpace] = React.useState<{ id?: number; name: string; color: string; private: boolean; userIds: number[] } | null>(null);
+  const [toSpace, setToSpace] = React.useState<{ folderId: number; spaceId: string } | null>(null);
+  const spacesQ = trpc.pj.spaces.useQuery({ organizationId: orgId }, { enabled: orgId > 0 && admin && !!space });
+  const afterSpace = async () => { setSpace(null); setToSpace(null); await refresh(); };
+  const saveSpace = trpc.pj.saveSpace.useMutation({ onSuccess: afterSpace });
+  const removeSpace = trpc.pj.removeSpace.useMutation({ onSuccess: afterSpace });
+  const moveFolder = trpc.pj.moveFolder.useMutation({ onSuccess: afterSpace });
+  const SPACE_COLORS = spacesQ.data?.colors ?? ["#0d3b2e", "#1d4e89", "#b4472b", "#6b3fa0", "#0b6e7a", "#8a4b08", "#3f4e48", "#c8102e"];
+  const editSpace = (id: number) => {
+    const sp = tree?.spaces.find((x) => x.id === id);
+    if (sp) setSpace({ id, name: sp.name, color: sp.color, private: sp.private, userIds: [] });
+  };
+  // The people already on a Space load with the form.
+  const loadedFor = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (!space?.id || !spacesQ.data || loadedFor.current === space.id) return;
+    loadedFor.current = space.id;
+    const have = spacesQ.data.spaces.find((x) => x.id === space.id);
+    if (have) setSpace((sp) => (sp ? { ...sp, userIds: have.userIds } : sp));
+  }, [space?.id, spacesQ.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (!space) loadedFor.current = null; }, [space]);
+  const SpaceForm = space && (
+    <div className="gp-tf-form gp-spaceform">
+      <input className="ld-in xs" autoFocus aria-label="Space name" placeholder="Space name" value={space.name} onChange={(e) => setSpace({ ...space, name: e.target.value })} />
+      <span className="ld-row" style={{ flexWrap: "wrap" }} role="radiogroup" aria-label="Color">
+        {SPACE_COLORS.map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={space.color === c} aria-label={c} className={`gp-sw sm ${space.color === c ? "on" : ""}`} style={{ background: c }} onClick={() => setSpace({ ...space, color: c })} />
+        ))}
+      </span>
+      <label className="ld-row" style={{ gap: 8 }}>
+        <input type="checkbox" checked={space.private} onChange={(e) => setSpace({ ...space, private: e.target.checked })} />
+        <span>Private</span>
+      </label>
+      {space.private && (
+        <div className="gp-spacepeople">
+          <b>Who Can See It</b>
+          <span>Owners and admins always can.</span>
+          {(spacesQ.data?.people ?? []).map((p) => (
+            <label key={p.id} className="ld-row" style={{ gap: 8 }}>
+              <input type="checkbox" checked={space.userIds.includes(p.id)} onChange={(e) => setSpace({ ...space, userIds: e.target.checked ? [...space.userIds, p.id] : space.userIds.filter((x) => x !== p.id) })} />
+              <span className="gp-ell">{p.name}</span>
+            </label>
+          ))}
+          {spacesQ.data && !spacesQ.data.people.length && <span>Nobody else is on this workspace yet.</span>}
+        </div>
+      )}
+      <span className="ld-row">
+        <button type="button" className="ld-btn sm" onClick={() => setSpace(null)}>Cancel</button>
+        <button type="button" className="ld-btn p sm" disabled={!space.name.trim() || saveSpace.isPending} onClick={() => saveSpace.mutate({ organizationId: orgId, id: space.id, name: space.name, color: space.color, private: space.private, userIds: space.userIds })}>Save</button>
+      </span>
+      <ErrorLine error={saveSpace.error || removeSpace.error || spacesQ.error} />
+    </div>
+  );
+  const spaceIds = new Set((tree?.spaces ?? []).map((x) => x.id));
+  const groups = [
+    { id: null as number | null, name: currentOrg?.name ?? "This Workspace", color: "var(--ld-accent)", private: false },
+    ...(tree?.spaces ?? []),
+  ];
+  const others = organizations.filter((o) => o.id !== orgId);
   const archivedQ = trpc.pj.archived.useQuery({ organizationId: orgId }, { enabled: showArchived && !guest });
   const archiveList = trpc.pj.archiveList.useMutation({ onSuccess: async () => { await refresh(); void archivedQ.refetch(); } });
   const archiveFolder = trpc.pj.archiveFolder.useMutation({ onSuccess: async () => { await refresh(); void archivedQ.refetch(); } });
@@ -152,7 +215,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
   const submit = () => {
     if (!form || !form.name.trim()) return;
     const folderId = form.folderId ?? null;
-    if (form.kind === "folder") saveFolder.mutate({ organizationId: orgId, id: form.id, name: form.name, color: form.color });
+    if (form.kind === "folder") saveFolder.mutate({ organizationId: orgId, id: form.id, name: form.name, color: form.color, ...(form.id ? {} : { spaceId: form.spaceId ?? null }) });
     else if (form.kind === "list") saveList.mutate({ organizationId: orgId, id: form.id, name: form.name, folderId });
     else if (form.kind === "doc") saveDoc.mutate({ organizationId: orgId, title: form.name, folderId });
     else if (form.kind === "board") saveBoard.mutate({ organizationId: orgId, title: form.name, folderId });
@@ -246,7 +309,8 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
           </div>
         ) : (
           <>
-            <WorkspaceHead />
+            <h2 className="ld-hl ld-chatlist-h" style={{ padding: "6px 10px 10px" }}>Project Management</h2>
+            <div className="ld-chatlist-ws"><WorkspaceHead /></div>
             <Menu label="Create" align="left" button="+ New" buttonClass="ld-btn p gp-new">
               {(close) => (
                 <>
@@ -287,13 +351,32 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
               </>
             )}
             <div className="ph2" style={{ marginTop: 10 }}>
-              <span>Folders</span>
-              <button type="button" className="gp-plus" aria-label="New folder" title="New folder" onClick={() => setForm({ kind: "folder", name: "", color: COLORS[(tree?.folders.length ?? 0) % COLORS.length] })}>+</button>
+              <span>Spaces</span>
+              {admin && <button type="button" className="gp-plus" aria-label="New Space" title="New Space" onClick={() => setSpace({ name: "", color: SPACE_COLORS[(tree?.spaces.length ?? 0) % SPACE_COLORS.length], private: false, userIds: [] })}>+</button>}
             </div>
           </>
         )}
-        {form?.kind === "folder" && !form.id && Form}
-        {(tree?.folders ?? []).map((f) => (
+        {space && !space.id && SpaceForm}
+        {groups.filter((g) => !guest || g.id === null).map((g) => (
+          <div key={g.id ?? 0} className="gp-space">
+            {!guest && (space && space.id && space.id === g.id ? (
+              <>
+                {SpaceForm}
+                <button type="button" className="gp-tl add danger" onClick={() => { if (window.confirm(`Remove the ${g.name} Space? Its folders stay, in ${currentOrg?.name ?? "the workspace"}.`)) removeSpace.mutate({ organizationId: orgId, id: g.id! }); }}>Remove Space</button>
+              </>
+            ) : (
+              <div className="gp-space-h">
+                <span className="gp-space-sq" style={{ background: g.color }} />
+                <span className="gp-ell">{g.name}</span>
+                {g.private && <span className="gp-space-lock" title="Private" aria-label="Private">🔒</span>}
+                <span className="gp-tf-acts">
+                  <button type="button" className="gp-plus sm" aria-label={`New folder in ${g.name}`} title="New Folder" onClick={() => setForm({ kind: "folder", spaceId: g.id, name: "", color: COLORS[(tree?.folders.length ?? 0) % COLORS.length] })}>+</button>
+                  {admin && g.id !== null && <button type="button" className="gp-plus sm" aria-label={`Edit ${g.name}`} title="Edit Space" onClick={() => editSpace(g.id!)}>✎</button>}
+                </span>
+              </div>
+            ))}
+            {form?.kind === "folder" && !form.id && (form.spaceId ?? null) === g.id && Form}
+            {(tree?.folders ?? []).filter((f) => (g.id === null ? !f.spaceId || !spaceIds.has(f.spaceId) : f.spaceId === g.id)).map((f) => (
           <div key={f.id}>
             {form?.kind === "folder" && form.id === f.id ? (
               Form
@@ -313,6 +396,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
                           {adds(f.id, close)}
                           <button type="button" role="menuitem" onClick={() => { setForm({ kind: "folder", id: f.id, name: f.name, color: f.color }); close(); }}>Rename or Recolor</button>
                           <button type="button" role="menuitem" onClick={() => { setToPortfolio({ kind: "folder", id: f.id, name: f.name, portfolioId: "" }); close(); }}>Add to Portfolio</button>
+                          {admin && (tree?.spaces.length ?? 0) > 0 && <button type="button" role="menuitem" onClick={() => { setToSpace({ folderId: f.id, spaceId: f.spaceId ? String(f.spaceId) : "" }); close(); }}>Move to Space</button>}
                           <button type="button" role="menuitem" onClick={() => { if (window.confirm(`Archive the ${f.name} folder and every list in it?`)) { archiveFolder.mutate({ organizationId: orgId, id: f.id, on: true }); if (where.scope === "folder" && where.folderId === f.id) onPick({ scope: "everything" }); } close(); }}>Archive Folder</button>
                           <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Remove the ${f.name} folder? What's in it stays, out of the folder.`)) removeFolder.mutate({ organizationId: orgId, id: f.id }); close(); }}>Remove Folder</button>
                         </>
@@ -324,6 +408,19 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
             )}
             {form && form.kind !== "folder" && form.folderId === f.id && !form.id && Form}
             {toPortfolio?.kind === "folder" && toPortfolio.id === f.id && PortfolioForm}
+            {toSpace?.folderId === f.id && (
+              <div className="gp-tf-form">
+                <select className="ld-in xs" aria-label="Space" value={toSpace.spaceId} onChange={(e) => setToSpace({ ...toSpace, spaceId: e.target.value })}>
+                  <option value="">{currentOrg?.name ?? "This Workspace"}</option>
+                  {(tree?.spaces ?? []).map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+                </select>
+                <span className="ld-row">
+                  <button type="button" className="ld-btn sm" onClick={() => setToSpace(null)}>Cancel</button>
+                  <button type="button" className="ld-btn p sm" disabled={moveFolder.isPending} onClick={() => moveFolder.mutate({ organizationId: orgId, folderId: f.id, spaceId: toSpace.spaceId ? Number(toSpace.spaceId) : null })}>Save</button>
+                </span>
+                <ErrorLine error={moveFolder.error} />
+              </div>
+            )}
             {!shut.has(f.id) && (
               <>
                 {f.lists.map((l) => listRow(l, f.id))}
@@ -335,6 +432,19 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
             )}
           </div>
         ))}
+          </div>
+        ))}
+        {!guest && others.length > 0 && (
+          <>
+            <div className="ph2" style={{ marginTop: 10 }}><span>Other Workspaces</span></div>
+            {others.map((o) => (
+              <button key={o.id} type="button" className="gp-space-h gp-space-other" onClick={() => switchOrganization(o.id)}>
+                <span className="gp-space-sq" style={{ background: "#3f4e48" }} />
+                <span className="gp-ell">{o.name}</span>
+              </button>
+            ))}
+          </>
+        )}
         {((tree?.loose.length ?? 0) > 0 || (tree?.looseItems.length ?? 0) > 0) && <div className="ph2" style={{ marginTop: 8 }}><span>{guest ? "Lists" : "Not in a folder"}</span></div>}
         {tree?.loose.map((l) => listRow(l, null))}
         {tree?.looseItems.map((i) => itemRow(i))}

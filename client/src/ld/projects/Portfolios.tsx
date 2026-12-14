@@ -21,7 +21,7 @@ type Portfolio = Outputs["pj"]["portfolio"];
 type Row = Portfolio["rows"][number];
 type Tab = "list" | "timeline" | "dashboard" | "progress" | "workload";
 const TABS: [Tab, string][] = [["list", "☰ List"], ["timeline", "▭ Timeline"], ["dashboard", "▥ Dashboard"], ["progress", "◔ Progress"], ["workload", "⚖ Workload"]];
-const COLORS = ["var(--ld-accent)", "#b45309", "#7c3aed", "#2563eb", "#0f766e", "#9a4f2c", "#c2253c", "#4b5563"];
+const COLORS = ["#0d3b2e", "#b45309", "#7c3aed", "#2563eb", "#0f766e", "#9a4f2c", "#c2253c", "#4b5563"];
 
 export function PortfoliosPage({ orgId, onPick }: { orgId: number; onPick: (w: Where) => void }) {
   const q = trpc.pj.portfolios.useQuery({ organizationId: orgId });

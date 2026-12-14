@@ -1,9 +1,10 @@
+import { visibleSpaces } from "./pjSpaces";
 import { TRPCError } from "@trpc/server";
 import * as db from "../db";
 import type { PjList, PjTask } from "../../drizzle/schema";
 import { notify } from "../notify";
 import { owners, ownerOf, todayYmd, zoneOf, type Owner } from "./goals";
-import { levelFor, visibleLists, type Level, type Viewer } from "./pjAccess";
+import { levelFor, visibleLists, type Level, type Viewer, lockedFolders } from "./pjAccess";
 
 /**
  * Projects, in place of ClickUp: folders hold lists, docs, whiteboards and
@@ -101,14 +102,17 @@ export function tree(orgId: number, v: Viewer, me?: Assignee) {
   const vis = visibleLists(orgId, v);
   const visIds = new Set(vis.map((x) => x.list.id));
   const member = v.kind !== "guest";
-  const folders = db.work.folders.all(orgId).filter((f) => !f.archivedAt).sort((a, b) => a.sort - b.sort || a.id - b.id);
+  // Folders in a private Space the viewer was not added to stay out, with the docs, whiteboards and forms filed in them.
+  const locked = lockedFolders(orgId, v);
+  const folders = db.work.folders.all(orgId).filter((f) => !f.archivedAt && !locked.has(f.id)).sort((a, b) => a.sort - b.sort || a.id - b.id);
   const lists = vis.map((x) => x.list).sort((a, b) => a.sort - b.sort || a.id - b.id);
   const tasks = db.work.tasks.all(orgId).filter((t) => visIds.has(t.listId));
   const openIn = (l: PjList) => tasks.filter((t) => t.listId === l.id && !t.parentId && !t.closedAt).length;
   const mine = me ? tasks.filter((t) => !t.closedAt && parse<Assignee[]>(t.assignees, []).some((a) => a.type === me.type && a.id === me.id)).length : 0;
-  const docs = member ? db.work.docs.all(orgId).filter((d) => !d.parentId) : [];
-  const boards = member ? db.work.boards.all(orgId) : [];
-  const forms = member ? db.work.forms.all(orgId) : [];
+  const open = <T extends { folderId: number | null }>(rows: T[]) => rows.filter((r) => !r.folderId || !locked.has(r.folderId));
+  const docs = member ? open(db.work.docs.all(orgId).filter((d) => !d.parentId)) : [];
+  const boards = member ? open(db.work.boards.all(orgId)) : [];
+  const forms = member ? open(db.work.forms.all(orgId)) : [];
   // Docs and whiteboards made on a list sit under that list; the rest sit under their folder.
   const onList = (listId: number) => [
     ...docs.filter((d) => d.listId === listId).map((d) => ({ kind: "doc" as const, id: d.id, name: d.title, sort: d.sort })),
@@ -123,9 +127,10 @@ export function tree(orgId: number, v: Viewer, me?: Assignee) {
   const inFolder = new Set(folders.map((f) => f.id));
   return {
     folders: folders
-      .map((f) => ({ id: f.id, name: f.name, color: f.color, lists: lists.filter((l) => l.folderId === f.id).map(row), items: extras(f.id) }))
+      .map((f) => ({ id: f.id, name: f.name, color: f.color, spaceId: f.spaceId ?? null, lists: lists.filter((l) => l.folderId === f.id).map(row), items: extras(f.id) }))
       // A guest sees only folders holding a list shared with them.
       .filter((f) => member || f.lists.length > 0),
+    spaces: visibleSpaces(orgId, v).map((sp) => ({ id: sp.id, name: sp.name, color: sp.color, private: sp.private })),
     loose: lists.filter((l) => !l.folderId || !inFolder.has(l.folderId)).map(row),
     looseItems: extras(null),
     mine,
@@ -136,12 +141,13 @@ export function tree(orgId: number, v: Viewer, me?: Assignee) {
   };
 }
 
-export function saveFolder(orgId: number, input: { id?: number; name: string; color: string }) {
+export function saveFolder(orgId: number, input: { id?: number; name: string; color: string; spaceId?: number | null }) {
   const name = input.name.trim().slice(0, 80);
   if (!name) throw new TRPCError({ code: "BAD_REQUEST", message: "Name the folder." });
   const color = /^#[0-9a-f]{6}$/i.test(input.color) ? input.color : FOLDER_COLORS[0];
   if (input.id) return db.work.folders.update(orgId, input.id, { name, color })!;
-  return db.work.folders.insert({ organizationId: orgId, name, color, sort: db.work.folders.all(orgId).length });
+  const spaceId = input.spaceId && db.work.spaces.get(orgId, input.spaceId) ? input.spaceId : null;
+  return db.work.folders.insert({ organizationId: orgId, name, color, spaceId, sort: db.work.folders.all(orgId).length });
 }
 /** Removing a folder keeps its lists, docs, whiteboards and forms, out of the folder. */
 export function removeFolder(orgId: number, id: number) {

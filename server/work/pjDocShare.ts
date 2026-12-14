@@ -3,7 +3,7 @@ import * as db from "../db";
 import type { PjDoc } from "../../drizzle/schema";
 import { sendEmail } from "../_core/email";
 import { ENV } from "../_core/env";
-import { LEVEL_RANK, levelFor, type Viewer } from "./pjAccess";
+import { LEVEL_RANK, levelFor, lockedFolders, type Viewer } from "./pjAccess";
 
 /**
  * Who can open a doc, the way ClickUp's Docs hub works.
@@ -29,6 +29,8 @@ export function docLevel(orgId: number, v: Viewer, d: PjDoc): DocLevel | null {
   if (mine) return mine.level;
   if (d.private) return null;
   if (v.kind === "guest") return null;
+  // A doc filed in a private Space's folder follows the Space, even one marked for the whole workspace.
+  if (d.folderId && lockedFolders(orgId, v).has(d.folderId)) return null;
   if (d.workspaceWide) return v.kind === "member" && v.role === "reviewer" ? "view" : "edit";
   if (d.listId) {
     const l = db.work.lists.get(orgId, d.listId);

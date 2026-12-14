@@ -3396,3 +3396,15 @@ html[data-theme="dark"] .tr-stage.alone { background: #1b7f5a; }
   .ld-chatlist-h { display: none; }
   .ld-chatlist-ws { display: flex; }
 }
+
+/* Project Management Spaces: groups of folders in the sidebar. */
+.gp-space { margin-top: 6px; }
+.gp-space-h { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 7px 4px 7px 10px; font-weight: 700; border: 0; background: none; color: var(--ld-ink); font-size: 14px; text-align: left; border-radius: 8px; }
+.gp-space-h .gp-ell { flex: 1; min-width: 0; }
+.gp-space-sq { flex: 0 0 14px; width: 14px; height: 14px; border-radius: 4px; }
+.gp-space-lock { font-size: 12px; }
+.gp-space-other { cursor: pointer; font-family: inherit; }
+.gp-space-other:hover { background: var(--ld-hover); }
+.gp-spaceform { border: 1px solid var(--ld-line); border-radius: 10px; margin: 6px 8px; background: var(--ld-surface); }
+.gp-spacepeople { display: flex; flex-direction: column; gap: 6px; font-size: 13px; max-height: 200px; overflow: auto; }
+.gp-tl.add.danger { color: var(--ld-bad); }

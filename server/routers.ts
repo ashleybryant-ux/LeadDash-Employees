@@ -2509,6 +2509,7 @@ export const appRouter = router({
     }),
     overview: protectedProcedure.input(orgInput.extend({ folderId: z.number().int() })).query(async ({ ctx, input }) => {
       const v = await pjViewer(ctx, input.organizationId);
+      (await import("./work/pjSpaces")).mustFolder(input.organizationId, v, input.folderId);
       return (await import("./work/pjViews")).overview(input.organizationId, v, input.folderId);
     }),
     allDocs: protectedProcedure.input(orgInput.extend({ q: z.string().max(120).default("") })).query(async ({ ctx, input }) => {
@@ -2525,9 +2526,32 @@ export const appRouter = router({
       const v = await pjViewer(ctx, input.organizationId);
       return (await import("./work/projects")).detail(input.organizationId, v, input.id);
     }),
-    saveFolder: protectedProcedure.input(orgInput.extend({ id: z.number().int().optional(), name: z.string().max(80), color: z.string().max(9) })).mutation(async ({ ctx, input }) => {
+    saveFolder: protectedProcedure.input(orgInput.extend({ id: z.number().int().optional(), name: z.string().max(80), color: z.string().max(9), spaceId: z.number().int().nullable().optional() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "member");
+      const sp = await import("./work/pjSpaces");
+      const v = await pjViewer(ctx, input.organizationId);
+      if (input.id) sp.mustFolder(input.organizationId, v, input.id);
+      if (input.spaceId && !sp.visibleSpaces(input.organizationId, v).some((x) => x.id === input.spaceId)) throw new TRPCError({ code: "NOT_FOUND", message: "That Space isn't in this workspace." });
       return (await import("./work/projects")).saveFolder(input.organizationId, input);
+    }),
+    // Spaces: groups of folders. Owners and admins make them and choose who is on a private one.
+    spaces: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      return (await import("./work/pjSpaces")).manage(input.organizationId);
+    }),
+    saveSpace: protectedProcedure.input(orgInput.extend({ id: z.number().int().optional(), name: z.string().max(80), color: z.string().max(9), private: z.boolean(), userIds: z.array(z.number().int()).max(500) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      const { organizationId, ...rest } = input;
+      return (await import("./work/pjSpaces")).save(organizationId, rest, personName(ctx.user));
+    }),
+    removeSpace: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      (await import("./work/pjSpaces")).remove(input.organizationId, input.id);
+      return { ok: true };
+    }),
+    moveFolder: protectedProcedure.input(orgInput.extend({ folderId: z.number().int(), spaceId: z.number().int().nullable() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      return (await import("./work/pjSpaces")).moveFolder(input.organizationId, input.folderId, input.spaceId);
     }),
     removeFolder: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "admin");
@@ -2852,7 +2876,9 @@ export const appRouter = router({
     // Whiteboards
     board: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).query(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);
-      return (await import("./work/pjDocs")).board(input.organizationId, input.id);
+      const b = await (await import("./work/pjDocs")).board(input.organizationId, input.id);
+      if (b.board.folderId) (await import("./work/pjSpaces")).mustFolder(input.organizationId, await pjViewer(ctx, input.organizationId), b.board.folderId);
+      return b;
     }),
     saveBoard: protectedProcedure.input(orgInput.extend({ id: z.number().int().optional(), folderId: z.number().int().nullable().optional(), listId: z.number().int().nullable().optional(), title: z.string().max(200) })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "member");

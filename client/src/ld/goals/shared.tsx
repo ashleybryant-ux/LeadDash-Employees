@@ -13,7 +13,7 @@ export type Owner = { type: "user" | "employee" | "name"; id: number; name: stri
 export type Status = "on" | "risk" | "off" | "done";
 
 export const STATUS_TEXT: Record<Status, string> = { on: "On track", risk: "At risk", off: "Off track", done: "Done" };
-export const COLORS = ["var(--ld-accent)", "#2563eb", "#7c3aed", "#d97706", "#c2253c", "#0f766e", "#9a4f2c", "#475569"];
+export const COLORS = ["#0d3b2e", "#2563eb", "#7c3aed", "#d97706", "#c2253c", "#0f766e", "#9a4f2c", "#475569"];
 
 export function StatusPill({ s }: { s: Status | null | undefined }) {
   if (!s) return <span className="gp-sd s-none">No number yet</span>;

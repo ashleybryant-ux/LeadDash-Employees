@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import * as db from "../db";
 import type { PjList } from "../../drizzle/schema";
 import { fieldsOf, parse, type Assignee, type FieldDef } from "./projects";
-import { levelFor, mustMember, visibleLists, type Viewer } from "./pjAccess";
+import { levelFor, lockedFolders, mustMember, visibleLists, type Viewer } from "./pjAccess";
 import { docLevel, starsOf } from "./pjDocShare";
 
 /**
@@ -349,6 +349,7 @@ function blockText(blocks: Block[]) {
 export function allDocs(orgId: number, v: Viewer, q = "") {
   mustMember(v);
   const words = q.trim().toLowerCase();
+  const locked = lockedFolders(orgId, v);
   const folders = new Map(db.work.folders.all(orgId).map((f) => [f.id, f.name]));
   const lists = new Map(db.work.lists.all(orgId).map((l) => [l.id, l.name]));
   const place = (folderId: number | null, listId: number | null) => (listId && lists.has(listId) ? { kind: "list" as const, id: listId, name: lists.get(listId)! } : folderId && folders.has(folderId) ? { kind: "folder" as const, id: folderId, name: folders.get(folderId)! } : null);
@@ -361,8 +362,8 @@ export function allDocs(orgId: number, v: Viewer, q = "") {
       .all(orgId)
       .filter((d) => !d.parentId && docLevel(orgId, v, d))
       .map((d) => ({ kind: "doc" as const, id: d.id, name: d.title, where: place(d.folderId, d.listId), tags: parse<string[]>(d.tags, []), at: fmtWhen(d.updatedAt), by: d.editedBy, text: words ? blockText(parse<Block[]>(d.blocks, [])) : "", pages: db.work.docs.all(orgId).filter((x) => x.parentId === d.id).length, private: d.private, archived: !!d.archivedAt, ownerId: d.ownerUserId, shared: sharedWithMe.has(d.id), link: !!d.shareToken })),
-    ...db.work.boards.all(orgId).map((b) => ({ kind: "board" as const, id: b.id, name: b.title, where: place(b.folderId, b.listId), tags: parse<string[]>(b.tags, []), at: fmtWhen(b.updatedAt), by: b.editedBy, text: "", pages: 0, private: false, archived: false, ownerId: null as number | null, shared: false, link: false })),
-    ...db.work.forms.all(orgId).map((f) => ({ kind: "form" as const, id: f.id, name: f.title, where: place(f.folderId, f.listId), tags: [] as string[], at: fmtWhen(f.createdAt), by: "", text: "", pages: 0, private: false, archived: false, ownerId: null as number | null, shared: false, link: true })),
+    ...db.work.boards.all(orgId).filter((b) => !b.folderId || !locked.has(b.folderId)).map((b) => ({ kind: "board" as const, id: b.id, name: b.title, where: place(b.folderId, b.listId), tags: parse<string[]>(b.tags, []), at: fmtWhen(b.updatedAt), by: b.editedBy, text: "", pages: 0, private: false, archived: false, ownerId: null as number | null, shared: false, link: false })),
+    ...db.work.forms.all(orgId).filter((f) => !f.folderId || !locked.has(f.folderId)).map((f) => ({ kind: "form" as const, id: f.id, name: f.title, where: place(f.folderId, f.listId), tags: [] as string[], at: fmtWhen(f.createdAt), by: "", text: "", pages: 0, private: false, archived: false, ownerId: null as number | null, shared: false, link: true })),
   ]
     .filter((d) => !words || d.name.toLowerCase().includes(words) || d.tags.some((t) => t.toLowerCase().includes(words)) || d.text.includes(words))
     .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));

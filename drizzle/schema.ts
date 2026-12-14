@@ -3251,6 +3251,8 @@ export const pjFolders = sqliteTable(
     /** Custom fields every list in the folder has, same shape as a list's fields. */
     fields: text("fields").notNull().default("[]"),
     sort: integer("sort").notNull().default(0),
+    /** The Space this folder sits in; null is the workspace's own Space, open to the whole team. */
+    spaceId: integer("spaceId"),
     clickupId: text("clickupId"),
     /** Archived: out of the tree, Everything, Home and reports until restored. */
     archivedAt: integer("archivedAt", { mode: "timestamp" }),
@@ -4158,3 +4160,35 @@ export const trProgress = sqliteTable(
   (t) => [uniqueIndex("tr_progress_unique").on(t.moduleId, t.userId), index("tr_progress_org_idx").on(t.organizationId, t.userId)]
 );
 export type TrProgress = typeof trProgress.$inferSelect;
+
+/**
+ * A Space in Project Management: a group of folders. A private Space shows
+ * only to owners, admins and the people added to it.
+ */
+export const pjSpaces = sqliteTable(
+  "pj_spaces",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    name: text("name").notNull(),
+    color: text("color").notNull().default("#0d3b2e"),
+    private: integer("private", { mode: "boolean" }).notNull().default(false),
+    sort: integer("sort").notNull().default(0),
+    createdBy: text("createdBy").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [index("pj_spaces_org_idx").on(t.organizationId)]
+);
+export type PjSpace = typeof pjSpaces.$inferSelect;
+
+export const pjSpaceMembers = sqliteTable(
+  "pj_space_members",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    spaceId: integer("spaceId").notNull(),
+    userId: integer("userId").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("pj_space_members_uq").on(t.spaceId, t.userId), index("pj_space_members_org_idx").on(t.organizationId)]
+);
