@@ -6361,7 +6361,12 @@ export const appRouter = router({
     callStart: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int() })).mutation(async ({ ctx, input }) => {
       const mod = await lessonFor(ctx, input.organizationId, input.moduleId);
       const pc = await import("./work/practiceCalls");
-      return pc.start(input.organizationId, mod, ctx.user.id);
+      try {
+        return await pc.start(input.organizationId, mod, ctx.user.id);
+      } catch (err) {
+        if (err instanceof TRPCError) throw err;
+        throw new TRPCError({ code: "BAD_REQUEST", message: err instanceof Error ? err.message : "The call did not start." });
+      }
     }),
     /** What the learner just said, as text. The prospect answers. Only the person who started the call can add to it. */
     callTurn: protectedProcedure.input(orgInput.extend({ callId: z.number().int(), text: z.string().trim().min(1).max(2000), at: z.number().min(0).max(7200) })).mutation(async ({ ctx, input }) => {

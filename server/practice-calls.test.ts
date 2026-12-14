@@ -31,6 +31,9 @@ describe("Practice calls", () => {
 
     const started = await me.training.callStart({ organizationId: orgId, moduleId });
     expect(started.text).toContain("prospect");
+    // The call opens with instructions made from the lesson's setup.
+    expect(started.intro).toContain("I will play solo therapist who uses another EHR.");
+    expect(started.intro).toContain("Your goal is to book the onboarding call.");
     // Someone else cannot speak on, end or see my call.
     await expect(caller(other).training.callTurn({ organizationId: orgId, callId: started.id, text: "Hi", at: 1 })).rejects.toThrow(/gone/);
     await expect(caller(other).training.callEnd({ organizationId: orgId, callId: started.id, talkSeconds: 1, longestSeconds: 1 })).rejects.toThrow(/gone/);
@@ -94,6 +97,10 @@ describe("Practice calls", () => {
     // The AI's brief (the lesson's steps) never goes to the browser with the setup.
     expect(JSON.stringify(lesson.module.call)).not.toContain("brief");
     const c = await boss.training.callStart({ organizationId: orgId, moduleId });
+    // The coach says which lesson this is, who it plays and what to do, and its voice covers those words.
+    expect(c.intro).toContain("This practice is on the lesson Declined Cards.");
+    expect(c.intro).toContain("Ask for a new card.");
+    expect(await boss.training.callVoice({ organizationId: orgId, callId: c.id, text: "Here is what to do." })).toEqual({ audio: null });
     await boss.training.callTurn({ organizationId: orgId, callId: c.id, text: "Hello, I am calling about your card.", at: 2 });
     await boss.training.callTurn({ organizationId: orgId, callId: c.id, text: "Do you have a new card we can use?", at: 15 });
     const done = await boss.training.callEnd({ organizationId: orgId, callId: c.id, talkSeconds: 10, longestSeconds: 5 });
@@ -104,6 +111,15 @@ describe("Practice calls", () => {
     const rep = await boss.training.callReport({ organizationId: orgId, courseId, userId: owner.id });
     expect(rep.total).toBe(1);
     expect(rep.lessons.map((l) => l.title)).toEqual(["Declined Cards"]);
+    expect(rep.cost.cap).toBe(10);
+    expect(rep.calls[0].intro).toContain("I will play Marcus, a made-up client.");
+    // Once the month's practice spend reaches the limit, no new call starts in this workspace.
+    const { getDb } = await import("./db");
+    const { trCalls } = await import("../drizzle/schema");
+    const { eq } = await import("drizzle-orm");
+    getDb().update(trCalls).set({ setup: JSON.stringify({ cost: 10.5 }) }).where(eq(trCalls.id, c.id)).run();
+    expect((await boss.training.callReport({ organizationId: orgId, courseId, userId: owner.id })).cost.spent).toBe(10.5);
+    await expect(boss.training.callStart({ organizationId: orgId, moduleId })).rejects.toThrow(/practice call budget/);
   });
 
   it("shows what keeps happening once it shows up on two calls", async () => {

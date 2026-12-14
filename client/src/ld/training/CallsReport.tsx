@@ -74,6 +74,7 @@ export default function CallsReport({ orgId, courseId }: { orgId: number; course
           <option value={7}>Last 7 Days</option>
           <option value={30}>Last 30 Days</option>
         </select>
+        {d.cost.cap > 0 && <b className="pc-cost">{`Practice cost this month: about $${d.cost.spent.toFixed(2)} of $${d.cost.cap.toFixed(2)}`}</b>}
       </div>
       {d.total === 0 ? (
         <div className="ld-empty">No practice calls here yet.</div>

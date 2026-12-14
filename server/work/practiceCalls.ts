@@ -2,6 +2,8 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb, listMembers } from "../db";
 import { trCalls, type TrCall, type TrModule } from "../../drizzle/schema";
 import { generateJson, type JsonSchema } from "../_core/llm";
+import { ENV } from "../_core/env";
+import { tokenCost } from "../usage";
 
 /**
  * Practice calls: a learner talks out loud to a made-up prospect on a lesson.
@@ -13,7 +15,7 @@ import { generateJson, type JsonSchema } from "../_core/llm";
  * The prospect is always invented. No client information belongs in a setup.
  */
 
-export type CallSetup = { prospect: string; situation: string; goal: string; skills: string[]; minutes: number; passing: number; voice: "woman" | "man"; /** Made from the lesson for Practice With Coach, when the lesson has no call of its own. */ auto?: boolean; /** The lesson itself, for the AI only: never shown to the learner. */ brief?: string };
+export type CallSetup = { prospect: string; situation: string; goal: string; skills: string[]; minutes: number; passing: number; voice: "woman" | "man"; /** Made from the lesson for Practice With Coach, when the lesson has no call of its own. */ auto?: boolean; /** The lesson itself, for the AI only: never shown to the learner. */ brief?: string; /** What the coach says before the call starts: who it will play and what the learner should do. */ intro?: string; /** About what this call has cost in AI use, in dollars. */ cost?: number };
 export type Turn = { who: "you" | "prospect"; text: string; at: number };
 export type SkillScore = { name: string; score: number; note: string; turn: number };
 
@@ -82,6 +84,28 @@ function callsOf(orgId: number, courseId: number, userId: number) {
   return getDb().select().from(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.courseId, courseId), eq(trCalls.userId, userId))).orderBy(asc(trCalls.startedAt), asc(trCalls.id)).all();
 }
 
+// ---------- what practice costs ----------
+
+/**
+ * Practice calls spend only on the small model (never the writing gateway, never a paid voice), and a workspace
+ * has a monthly limit: PRACTICE_CALL_CAP dollars, 10 unless set. The owner asked for both on 2026-12-14 so
+ * practice can never run up a bill. Cost is worked out from the length of what was sent and returned.
+ */
+export const CAP = Math.max(0, Number(process.env.PRACTICE_CALL_CAP ?? 10) || 0);
+const monthStart = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); };
+export function spentThisMonth(orgId: number) {
+  const rows = getDb().select({ setup: trCalls.setup, startedAt: trCalls.startedAt }).from(trCalls).where(eq(trCalls.organizationId, orgId)).all();
+  const from = monthStart();
+  return rows.filter((r) => new Date(r.startedAt).getTime() >= from).reduce((n, r) => n + (Number(parse<{ cost?: number }>(r.setup, {}).cost) || 0), 0);
+}
+/** One question to the small model for a call. Adds what it cost to the call's setup, which the caller saves. */
+async function ask<T>(setup: CallSetup, q: { system: string; prompt: string; schemaName: string; schema: JsonSchema; temperature: number; timeoutMs: number }): Promise<T> {
+  const got = await generateJson<T>({ ...q, maxTokens: 4000, quick: true, quickOnly: true });
+  const tokens = (text: string) => Math.ceil(text.length / 3.5);
+  setup.cost = (setup.cost ?? 0) + tokenCost(ENV.browserModel || "haiku", tokens(q.system) + tokens(q.prompt) + 400, tokens(JSON.stringify(got)));
+  return got;
+}
+
 // ---------- the prospect ----------
 
 const transcript = (turns: Turn[]) => turns.map((t) => `${t.who === "you" ? "Rep" : "Prospect"}: ${t.text}`).join("\n");
@@ -89,12 +113,10 @@ const transcript = (turns: Turn[]) => turns.map((t) => `${t.who === "you" ? "Rep
 function prospectSystem(s: CallSetup) {
   return [
     "You are playing a prospect on a sales call so a new sales rep can practice. Stay in character the whole call.",
-    ...(s.brief
-      ? [
-          `The rep is practicing this lesson:\n${s.brief}`,
-          "Decide who the rep would be talking to in the conversation this lesson is about (a client, a caller, a prospect, or an insurance representative) and be that person, with a made-up first name. Pick one realistic situation from the lesson, with a concern or complication the steps are meant to handle, and stay with it. Never play the rep or a coworker. If the lesson is not about a conversation, be a new client calling the practice with a question the lesson answers.",
-        ]
-      : [`Who you are: ${s.prospect}.`, s.situation ? `Your situation and your concern: ${s.situation}` : "", `What the rep is trying to get: ${s.goal}. You do not know this is their goal.`]),
+    `Who you are: ${s.prospect}.`,
+    s.situation ? `Your situation and your concern: ${s.situation}` : "",
+    `What the rep is trying to do: ${s.goal}. You do not know this is their goal.`,
+    s.brief ? `For your background only, this is the lesson the rep is practicing. Give them a real chance to use its steps:\n${s.brief}` : "",
     "Rules: Speak as the prospect only, in the first person, one or two short sentences and under 35 words, the way a real person talks on the phone.",
     "Raise your concern early and hold it until the rep earns the answer by asking about your practice and speaking to what you said. Do not give in to a pitch that ignores your concern.",
     "If the rep asks good questions and answers your concern, warm up and agree to the next step when they ask for it. If they never ask for it, do not offer it.",
@@ -112,7 +134,7 @@ async function prospectLine(s: CallSetup, turns: Turn[]): Promise<string> {
   const prompt = turns.length === 0 ? "The rep has just called you. Answer the phone in one short sentence. Do not raise your concern yet." : `The call so far:\n${transcript(turns.slice(-30))}\n\nSay your next line as the prospect.`;
   // A call needs an answer in a second or two, so the line comes from the quick model with no thinking when the server has it.
   // The limit is roomy on purpose: a model that thinks first spent a small limit on thinking and cut the line off mid-word (2026-12-14).
-  const got = await generateJson<{ line: string }>({ system: prospectSystem(s), prompt, schemaName: "prospect_line", schema: LINE_SCHEMA, maxTokens: 1500, temperature: 0.8, timeoutMs: 30_000, quick: true });
+  const got = await ask<{ line: string }>(s, { system: prospectSystem(s), prompt, schemaName: "prospect_line", schema: LINE_SCHEMA, temperature: 0.8, timeoutMs: 30_000 });
   const out = String(got?.line ?? "");
   return out.replace(/^\s*(prospect|caller)\s*:\s*/i, "").replace(/[*_#]/g, "").trim().slice(0, 700) || "Sorry, can you say that again?";
 }
@@ -137,21 +159,58 @@ async function voiceOf(s: CallSetup, text: string): Promise<string | null> {
 export async function voice(c: TrCall, text: string) {
   const setup = parse<CallSetup | null>(c.setup, null);
   const said = text.trim();
-  if (!setup || !said || !turnsOf(c).some((t) => t.who === "prospect" && t.text.includes(said))) return { audio: null as string | null };
+  if (!setup || !said || !((setup.intro ?? "").includes(said) || turnsOf(c).some((t) => t.who === "prospect" && t.text.includes(said)))) return { audio: null as string | null };
   return { audio: await voiceOf(setup, said) };
 }
 
 // ---------- a call ----------
 
+type Scene = { who: string; situation: string; tasks: string[]; hello: string };
+const SCENE_SCHEMA: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["who", "situation", "tasks", "hello"],
+  properties: {
+    who: { type: "string", description: "Who you will play, with a made-up first name and a few words on why they are on this call: 'Marcus, a client whose card was declined this morning'. Never a real person." },
+    situation: { type: "string", description: "Two sentences of detail for playing this person: their concern or complication, taken from what the lesson's steps are meant to handle" },
+    tasks: { type: "array", items: { type: "string" }, description: "The two or three most important things the lesson says to do on this call, each a short instruction starting with a verb" },
+    hello: { type: "string", description: "How this person answers the phone, one short sentence" },
+  },
+};
+
+/** Practice With Coach: the scene for this call, made from the lesson, so the coach can say what is about to happen. */
+async function scene(setup: CallSetup): Promise<Scene> {
+  if (process.env.NODE_ENV === "test") return { who: "Marcus, a made-up client", situation: "His card was declined.", tasks: ["Call the client", "Ask for a new card"], hello: "Hello, this is the prospect." };
+  const system = "You set up a spoken practice call for a new staff member at a therapy practice or its software company. From the lesson, pick the one conversation it is about and who is on the other end (a client, a caller, a prospect or an insurance representative). Everything is made up. No dashes.";
+  return ask<Scene>(setup, { system, prompt: setup.brief ?? "", schemaName: "practice_scene", schema: SCENE_SCHEMA, temperature: 0.7, timeoutMs: 30_000 });
+}
+
+const lowerFirst = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
+const endStop = (x: string) => (/[.!?]$/.test(x.trim()) ? x.trim() : `${x.trim()}.`);
+
 export async function start(orgId: number, m: TrModule, userId: number) {
+  if (CAP > 0 && spentThisMonth(orgId) >= CAP) throw new Error("This workspace has used its practice call budget for the month. Practice calls start again on the 1st.");
   const setup = setupFor(m);
   const d = getDb();
   // A call left open (a closed tab) is closed before a new one starts.
   for (const c of d.select().from(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.moduleId, m.id), eq(trCalls.userId, userId), eq(trCalls.status, "live"))).all()) d.update(trCalls).set({ status: "dropped" }).where(eq(trCalls.id, c.id)).run();
-  const text = await prospectLine(setup, []);
+  let text: string;
+  if (setup.auto) {
+    // The coach reads the lesson, picks who to play, and tells the learner before the call starts.
+    const sc = await scene(setup);
+    setup.prospect = sc.who.trim().slice(0, 200);
+    setup.situation = sc.situation.trim().slice(0, 600);
+    const tasks = sc.tasks.map((t) => t.trim()).filter(Boolean).slice(0, 3);
+    setup.goal = tasks.join("; ").slice(0, 400) || setup.goal;
+    setup.intro = `This practice is on the lesson ${m.title}. I will play ${endStop(setup.prospect)} Here is what to do. ${tasks.map(endStop).join(" ")} The call starts when I answer the phone.`;
+    text = sc.hello.replace(/[*_#]/g, "").trim().slice(0, 300) || "Hello?";
+  } else {
+    setup.intro = `In this practice call I will play ${endStop(lowerFirst(setup.prospect))} ${setup.situation ? endStop(setup.situation) : ""} Your goal is to ${endStop(lowerFirst(setup.goal))} You are scored on ${setup.skills.map(lowerFirst).join(", ")}. The call starts when I answer the phone.`.replace(/\s+/g, " ");
+    text = await prospectLine(setup, []);
+  }
   const turns: Turn[] = [{ who: "prospect", text, at: 0 }];
   const row = d.insert(trCalls).values({ organizationId: orgId, moduleId: m.id, courseId: m.courseId, userId, setup: JSON.stringify(setup), turns: JSON.stringify(turns), startedAt: new Date() }).returning().all()[0];
-  return { id: row.id, text, audio: null as string | null, minutes: setup.minutes };
+  return { id: row.id, intro: setup.intro, text, audio: null as string | null, minutes: setup.minutes };
 }
 
 const elapsed = (c: TrCall) => Math.max(0, Math.round((Date.now() - new Date(c.startedAt).getTime()) / 1000));
@@ -166,7 +225,7 @@ export async function turn(c: TrCall, text: string, at: number) {
   turns.push({ who: "you", text: text.slice(0, 2000), at: Math.max(0, Math.min(now, Math.round(at))) });
   const reply = await prospectLine(setup, turns);
   turns.push({ who: "prospect", text: reply, at: elapsed(c) });
-  getDb().update(trCalls).set({ turns: JSON.stringify(turns) }).where(eq(trCalls.id, c.id)).run();
+  getDb().update(trCalls).set({ turns: JSON.stringify(turns), setup: JSON.stringify(setup) }).where(eq(trCalls.id, c.id)).run();
   return { text: reply, audio: null as string | null };
 }
 
@@ -205,7 +264,7 @@ async function score(setup: CallSetup, turns: Turn[]): Promise<Scored> {
   const numbered = turns.map((t, i) => `${i + 1}. ${t.who === "you" ? "Rep" : "Prospect"}: ${t.text}`).join("\n");
   const system = "You are a sales manager scoring a new rep's practice call. Be fair and exact. Praise only what happened. Plain words, no jargon, no dashes.";
   const prompt = `${setup.brief ? `The rep was practicing this lesson, and its steps are the standard to score against:\n${setup.brief}` : `The prospect: ${setup.prospect}\nThe prospect's situation: ${setup.situation}\nThe rep's goal: ${setup.goal}`}\n\nScore each of these skills, in this order, using these exact names:\n${setup.skills.map((s) => `- ${s}`).join("\n")}\n\nThe call (the rep's words came from speech recognition, so ignore missing punctuation and small mishearings):\n${numbered}`;
-  return generateJson<Scored>({ system, prompt, schemaName: "practice_call_score", schema: SCORE_SCHEMA, maxTokens: 4000, temperature: 0.2, timeoutMs: 90_000 });
+  return ask<Scored>(setup, { system, prompt, schemaName: "practice_call_score", schema: SCORE_SCHEMA, temperature: 0.2, timeoutMs: 90_000 });
 }
 
 /** The call is over: it is scored and the lesson counts as done. Too little said and it is dropped, not scored. */
@@ -240,6 +299,7 @@ export async function end(c: TrCall, stats: { talkSeconds: number; longestSecond
     skills: JSON.stringify(skills),
     well: JSON.stringify(got.well.slice(0, 2).map((s) => s.trim().slice(0, 300))),
     work: JSON.stringify(got.work.slice(0, 2).map((s) => s.trim().slice(0, 300))),
+    setup: JSON.stringify(setup),
   };
   d.update(trCalls).set(set).where(eq(trCalls.id, c.id)).run();
   // A lesson's own practice call finishes the lesson. Practice With Coach is extra practice and does not.
@@ -277,6 +337,7 @@ export function view(c: TrCall) {
     well: listOf(c.well),
     work: listOf(c.work),
     turns: turnsOf(c),
+    intro: setup?.intro ?? "",
     audioUrl: c.audioUrl,
   };
 }
@@ -347,6 +408,7 @@ export async function report(orgId: number, courseId: number, allLessons: { id: 
     learners,
     userId,
     lessons,
+    cost: { spent: Math.round(spentThisMonth(orgId) * 100) / 100, cap: CAP },
     total: calls.length,
     minutes: Math.round(calls.reduce((n, c) => n + c.seconds, 0) / 60),
     ready: passedInRow,

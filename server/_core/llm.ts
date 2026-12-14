@@ -131,6 +131,8 @@ export async function generateJson<T>(opts: {
   clientInfo?: boolean;
   /** A small routine decision (a browser step): runs on the cheaper browser model when it may. */
   quick?: boolean;
+  /** With quick: never fall back to the gateway. Practice calls use this, so they only ever spend on the small model. */
+  quickOnly?: boolean;
 }): Promise<T> {
   if (opts.reason && reasoningReady(opts.clientInfo)) {
     try {
@@ -143,9 +145,11 @@ export async function generateJson<T>(opts: {
     try {
       return await quickJson<T>(opts);
     } catch (err) {
+      if (opts.quickOnly) throw err;
       console.warn(`[ai] quick route failed, using the gateway: ${(err as Error).message.slice(0, 200)}`);
     }
   }
+  if (opts.quickOnly) throw new AiNotConfiguredError("The small AI model is not set up on the server, so this cannot run.");
   const messages: GatewayMessage[] = [
     { role: "system", content: plainSystem(opts.system) },
     { role: "user", content: opts.prompt },

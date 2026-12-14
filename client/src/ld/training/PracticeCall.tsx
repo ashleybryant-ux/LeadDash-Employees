@@ -29,6 +29,7 @@ export type CallView = {
   well: string[];
   work: string[];
   turns: Turn[];
+  intro?: string;
   audioUrl: string;
 };
 
@@ -81,6 +82,7 @@ export function CallDetail({ call, seek }: { call: CallView; seek?: number | nul
       </div>
       {words && (
         <div className="pc-lines">
+          {call.intro && <div className="pc-intro"><b>Instructions</b><span>{call.intro}</span></div>}
           {call.turns.map((t, i) => (
             <div key={i} className="pc-line"><b>{t.who === "you" ? "Rep" : "Prospect"}</b><span>{clock(t.at)}</span><span>{t.text}</span></div>
           ))}
@@ -108,6 +110,8 @@ export default function PracticeCall({ orgId, moduleId, setup, coachName, startS
   const [hearing, setHearing] = React.useState("");
   const [secs, setSecs] = React.useState(0);
   const [problem, setProblem] = React.useState("");
+  const [intro, setIntro] = React.useState("");
+  const [briefing, setBriefing] = React.useState(false);
   const [result, setResult] = React.useState<CallView | null>(null);
   const [open, setOpen] = React.useState<number | null>(null);
   // Everything the running call holds. Kept out of state so the listeners always see the latest.
@@ -185,7 +189,7 @@ export default function PracticeCall({ orgId, moduleId, setup, coachName, startS
   };
 
   /** The prospect's line, said one sentence at a time: the first sentence plays while the next is being voiced. */
-  const play = (text: string, _audio: string | null) => {
+  const play = (text: string, _audio: string | null, after?: () => void) => {
     const L = live.current;
     if (!L || !L.on) return;
     setWho("prospect");
@@ -198,7 +202,7 @@ export default function PracticeCall({ orgId, moduleId, setup, coachName, startS
     };
     const say = async (i: number) => {
       if (!L.on) return;
-      if (i >= parts.length) return listen();
+      if (i >= parts.length) return after ? after() : listen();
       const audio = await get(i);
       if (!L.on) return;
       void get(i + 1);
@@ -276,6 +280,8 @@ export default function PracticeCall({ orgId, moduleId, setup, coachName, startS
     }
     live.current = { id: 0, t0: Date.now(), rec: null, ctx, mic, out, recorder, chunks, said: "", interim: "", from: null, last: 0, talk: 0, longest: 0, quiet: 0, on: true, listening: false };
     ending.current = false;
+    setIntro("");
+    setBriefing(false);
     setLines([]);
     setSecs(0);
     setResult(null);
@@ -287,8 +293,15 @@ export default function PracticeCall({ orgId, moduleId, setup, coachName, startS
       if (!L) return;
       L.id = r.id;
       L.t0 = Date.now();
-      setLines([{ who: "prospect", text: r.text, at: 0 }]);
-      play(r.text, r.audio);
+      setIntro(r.intro || "");
+      // The coach first says what this practice is and what to do. Then the other person answers the phone.
+      const answer = () => {
+        if (!L.on) return;
+        setBriefing(false);
+        setLines([{ who: "prospect", text: r.text, at: (Date.now() - L.t0) / 1000 }]);
+        play(r.text, r.audio);
+      };
+      if (r.intro) { setBriefing(true); play(r.intro, null, answer); } else answer();
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "The call did not start.");
       stopAll();
@@ -368,12 +381,13 @@ export default function PracticeCall({ orgId, moduleId, setup, coachName, startS
             <div className="pc-live">
               <span className={`pc-orb ${who}`} role="img" aria-label={who === "prospect" ? "The prospect is speaking" : who === "you" ? "Listening to you" : "The prospect is thinking"} />
               <div className="pc-livetext">
-                <h3 className="tr-h3">{who === "prospect" ? `${other} Is Speaking` : who === "you" ? "Your Turn. Speak Now" : `${other} Is Thinking`}</h3>
+                <h3 className="tr-h3">{briefing ? "Your Instructions" : who === "prospect" ? `${other} Is Speaking` : who === "you" ? "Your Turn. Speak Now" : `${other} Is Thinking`}</h3>
                 <span className="ld-num">{clock(secs)}</span>
                 <b className="pc-rec">Recording</b>
               </div>
               <button type="button" className="ld-btn danger fill" style={{ width: 160 }} onClick={finish}>End Call</button>
             </div>
+            {intro && <div className="pc-intro"><b>Instructions</b><span>{intro}</span></div>}
             <div className="pc-lines" aria-live="polite">
               {lines.map((t, i) => (
                 <div key={i} className="pc-line"><b>{t.who === "you" ? "You" : other}</b><span>{clock(t.at)}</span><span>{t.text}</span></div>
