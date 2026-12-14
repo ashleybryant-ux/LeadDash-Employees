@@ -1,7 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { getDb, listMembers } from "../db";
 import { trCalls, type TrCall, type TrModule } from "../../drizzle/schema";
-import { generateJson, generateText, type JsonSchema } from "../_core/llm";
+import { generateJson, type JsonSchema } from "../_core/llm";
 
 /**
  * Practice calls: a learner talks out loud to a made-up prospect on a lesson.
@@ -78,11 +78,16 @@ function prospectSystem(s: CallSetup) {
     .join("\n");
 }
 
+const LINE_SCHEMA: JsonSchema = { type: "object", additionalProperties: false, required: ["line"], properties: { line: { type: "string", description: "What the prospect says next, one to three short spoken sentences, nothing else" } } };
+
 /** The prospect's next line. In tests the AI is not called. */
 async function prospectLine(s: CallSetup, turns: Turn[]): Promise<string> {
   if (process.env.NODE_ENV === "test") return turns.length === 0 ? "Hello, this is the prospect." : "I am still not sure about the price.";
   const prompt = turns.length === 0 ? "The rep has just called you. Answer the phone in one short sentence. Do not raise your concern yet." : `The call so far:\n${transcript(turns.slice(-30))}\n\nSay your next line as the prospect.`;
-  const out = await generateText({ system: prospectSystem(s), prompt, maxTokens: 220, temperature: 0.8, timeoutMs: 30_000 });
+  // A call needs an answer in a second or two, so the line comes from the quick model with no thinking when the server has it.
+  // The limit is roomy on purpose: a model that thinks first spent a small limit on thinking and cut the line off mid-word (2026-12-14).
+  const got = await generateJson<{ line: string }>({ system: prospectSystem(s), prompt, schemaName: "prospect_line", schema: LINE_SCHEMA, maxTokens: 1500, temperature: 0.8, timeoutMs: 30_000, quick: true });
+  const out = String(got?.line ?? "");
   return out.replace(/^\s*(prospect|caller)\s*:\s*/i, "").replace(/[*_#]/g, "").trim().slice(0, 700) || "Sorry, can you say that again?";
 }
 
@@ -163,7 +168,7 @@ async function score(setup: CallSetup, turns: Turn[]): Promise<Scored> {
   const numbered = turns.map((t, i) => `${i + 1}. ${t.who === "you" ? "Rep" : "Prospect"}: ${t.text}`).join("\n");
   const system = "You are a sales manager scoring a new rep's practice call. Be fair and exact. Praise only what happened. Plain words, no jargon, no dashes.";
   const prompt = `The prospect: ${setup.prospect}\nThe prospect's situation: ${setup.situation}\nThe rep's goal: ${setup.goal}\n\nScore each of these skills, in this order, using these exact names:\n${setup.skills.map((s) => `- ${s}`).join("\n")}\n\nThe call (the rep's words came from speech recognition, so ignore missing punctuation and small mishearings):\n${numbered}`;
-  return generateJson<Scored>({ system, prompt, schemaName: "practice_call_score", schema: SCORE_SCHEMA, maxTokens: 1500, temperature: 0.2, timeoutMs: 90_000 });
+  return generateJson<Scored>({ system, prompt, schemaName: "practice_call_score", schema: SCORE_SCHEMA, maxTokens: 4000, temperature: 0.2, timeoutMs: 90_000 });
 }
 
 /** The call is over: it is scored and the lesson counts as done. Too little said and it is dropped, not scored. */
