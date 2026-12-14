@@ -160,3 +160,19 @@ describe("Project Management views and search", () => {
     expect((await them.pj.embed({ organizationId: other.orgId, listId: null })).url).toBe("");
   });
 });
+
+describe("Calendar unscheduled tasks", () => {
+  it("lists only my own open tasks that have no time planned, from lists I can open", async () => {
+    const { orgId, owner } = await makeWorkspace("unsched-a");
+    const mate = await makeUser("mate@unsched-a.test", "user", "Mia Mate");
+    await db.addOrganizationMember({ organizationId: orgId, userId: mate.id, role: "member" });
+    const boss = caller(owner);
+    const m = caller(mate);
+    const list = (await boss.pj.saveList({ organizationId: orgId, name: "Front Desk", folderId: null }))!;
+    const mine = await boss.pj.create({ organizationId: orgId, listId: list.id, name: "Call the insurer", assignees: [{ type: "user", id: mate.id, name: "Mia Mate" }], dueDate: "2027-01-08" });
+    await boss.pj.create({ organizationId: orgId, listId: list.id, name: "Owner only task", assignees: [{ type: "user", id: owner.id, name: "Owner" }] });
+    expect((await m.pj.unscheduled({ organizationId: orgId })).map((t) => [t.name, t.dueDate])).toEqual([["Call the insurer", "2027-01-08"]]);
+    await m.pj.saveTime({ organizationId: orgId, taskId: mine.id, start: new Date(Date.now() + 86_400_000), minutes: 60 });
+    expect(await m.pj.unscheduled({ organizationId: orgId })).toEqual([]);
+  });
+});

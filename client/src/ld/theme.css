@@ -3438,3 +3438,19 @@ html[data-theme="dark"] .tr-stage.alone { background: #1b7f5a; }
 .gp-sx-row:hover { background: var(--ld-hover); }
 .gp-sx-row b.done { text-decoration: line-through; }
 .gp-sx-row span { font-size: 13px; }
+
+/* Calendar: the left panel with a small month, calendars and unscheduled tasks. */
+.ld-cal-left { width: 260px; flex-shrink: 0; box-sizing: border-box; background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.ld-cal-lh { font-weight: 700; margin-top: 10px; }
+.ld-cal-src { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.ld-cal-mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 8px; text-align: center; }
+.ld-cal-mini-grid .h { font-size: 12px; font-weight: 700; padding: 4px 0; }
+.ld-cal-mini-grid button { border: 0; background: none; font: inherit; font-size: 13px; color: var(--ld-ink); height: 30px; border-radius: 50%; cursor: pointer; padding: 0; }
+.ld-cal-mini-grid button:hover { background: var(--ld-hover); }
+.ld-cal-mini-grid button.out { font-weight: 400; }
+.ld-cal-mini-grid button { font-weight: 700; }
+.ld-cal-mini-grid button.today { font-weight: 800; box-shadow: inset 0 0 0 2px var(--ld-accent); }
+.ld-cal-mini-grid button.on { background: var(--ld-accent); color: #fff; }
+.ld-cal-mini-nav { border: 1px solid var(--ld-line); background: var(--ld-surface); color: var(--ld-ink); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font: inherit; }
+.ld-cal-un { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--ld-line); border-radius: 10px; overflow-wrap: anywhere; }
+.ld-cal-un .ld-btn { align-self: flex-start; }

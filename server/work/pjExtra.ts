@@ -101,3 +101,23 @@ export function search(orgId: number, v: Viewer, q: string) {
     comments: db.work.comments.all(orgId).filter((c) => c.kind === "comment" && byId.has(c.taskId) && has(c.body)).slice(-20).reverse().map((c) => ({ id: c.id, taskId: c.taskId, task: byId.get(c.taskId)!.name, who: c.authorName, body: c.body.slice(0, 200) })),
   };
 }
+
+/** My open tasks with no time planned on my calendar yet, soonest due first. */
+export function unscheduled(orgId: number, v: Viewer) {
+  if (v.kind !== "member") return [];
+  const lists = new Map(visibleLists(orgId, v).map((x) => [x.list.id, x.list.name]));
+  const planned = new Set(db.work.taskTimes.where(orgId, "userId", v.userId).filter((t) => t.status === "planned").map((t) => t.taskId));
+  return db.work.tasks
+    .all(orgId)
+    .filter((t) => !t.closedAt && lists.has(t.listId) && !planned.has(t.id))
+    .filter((t) => {
+      try {
+        return (JSON.parse(t.assignees || "[]") as { type: string; id: number }[]).some((a) => a.type === "user" && a.id === v.userId);
+      } catch {
+        return false;
+      }
+    })
+    .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.id - b.id)
+    .slice(0, 30)
+    .map((t) => ({ id: t.id, name: t.name, listId: t.listId, list: lists.get(t.listId) ?? "", dueDate: t.dueDate ?? null }));
+}

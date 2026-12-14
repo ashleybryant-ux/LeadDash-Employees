@@ -201,15 +201,6 @@ export default function Calendar() {
         <WhoView />
       ) : (
         <>
-          <div className="ld-cal-legend">
-            {(r?.sources ?? []).map((s) => (
-              <label key={s.key}>
-                <input type="checkbox" checked={!hidden.includes(s.key)} onChange={() => toggle(s.key)} />
-                <span className="ld-cal-sq" style={{ background: s.color }} />
-                {s.name}
-              </label>
-            ))}
-          </div>
           <ErrorLine error={q.error} />
           {r && !r.connected && (
             <div className="ld-card ld-small" style={{ padding: "12px 16px" }}>
@@ -222,7 +213,32 @@ export default function Calendar() {
             </p>
           )}
           <div className="ld-cal-wrap">
+            {!mobile && (
+              <aside className="ld-cal-left" aria-label="Calendars and tasks">
+                <MiniMonth anchor={anchor} today={today} onDay={(d) => { setAnchor(d); setSel(null); }} />
+                <div className="ld-cal-lh">My Calendars</div>
+                {(r?.sources ?? []).map((src) => (
+                  <label key={src.key} className="ld-cal-src">
+                    <input type="checkbox" checked={!hidden.includes(src.key)} onChange={() => toggle(src.key)} />
+                    <span className="ld-cal-sq" style={{ background: src.color }} />
+                    <span>{src.name}</span>
+                  </label>
+                ))}
+                <Unscheduled orgId={currentOrgId} onDone={() => q.refetch()} />
+              </aside>
+            )}
             <div style={{ flex: 1, minWidth: 0 }}>
+              {mobile && (
+                <div className="ld-cal-legend" style={{ marginBottom: 10 }}>
+                  {(r?.sources ?? []).map((src) => (
+                    <label key={src.key}>
+                      <input type="checkbox" checked={!hidden.includes(src.key)} onChange={() => toggle(src.key)} />
+                      <span className="ld-cal-sq" style={{ background: src.color }} />
+                      {src.name}
+                    </label>
+                  ))}
+                </div>
+              )}
               {view === "month" ? (
                 <MonthGrid from={sp.from} days={sp.days} anchor={anchor} today={today} tz={tz} items={items} sel={sel} onPick={setSel} onDay={openDay} />
               ) : (
@@ -238,6 +254,83 @@ export default function Calendar() {
         </>
       )}
     </Page>
+  );
+}
+
+// ==========================================
+// The left panel: a small month, and my tasks with no time planned
+// ==========================================
+
+
+function MiniMonth({ anchor, today, onDay }: { anchor: string; today: string; onDay: (ymd: string) => void }) {
+  const a = partsOf(anchor);
+  const [ym, setYm] = React.useState({ y: a.y, m: a.m });
+  // Follow the big calendar when it moves to another month.
+  React.useEffect(() => { setYm({ y: a.y, m: a.m }); }, [a.y, a.m]);
+  const first = new Date(Date.UTC(ym.y, ym.m - 1, 1, 12));
+  const start = new Date(first.getTime() - first.getUTCDay() * 86_400_000);
+  const days = Array.from({ length: 42 }, (_, i) => new Date(start.getTime() + i * 86_400_000).toISOString().slice(0, 10));
+  const move = (n: number) => {
+    const t = new Date(Date.UTC(ym.y, ym.m - 1 + n, 1, 12));
+    setYm({ y: t.getUTCFullYear(), m: t.getUTCMonth() + 1 });
+  };
+  return (
+    <div className="ld-cal-mini">
+      <div className="ld-between">
+        <b>{`${MONTHS[ym.m - 1]} ${ym.y}`}</b>
+        <span className="ld-row" style={{ gap: 4 }}>
+          <button type="button" className="ld-cal-mini-nav" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
+          <button type="button" className="ld-cal-mini-nav" aria-label="Next month" onClick={() => move(1)}>›</button>
+        </span>
+      </div>
+      <div className="ld-cal-mini-grid">
+        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={i} className="h">{d}</span>)}
+        {days.map((d) => (
+          <button key={d} type="button" aria-label={longDay(d)} className={`${d === today ? "today" : ""} ${d === anchor ? "on" : ""} ${Number(d.slice(5, 7)) !== ym.m ? "out" : ""}`} onClick={() => onDay(d)}>{Number(d.slice(8))}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Unscheduled({ orgId, onDone }: { orgId: number; onDone: () => void }) {
+  const utils = trpc.useUtils();
+  const q = trpc.pj.unscheduled.useQuery({ organizationId: orgId }, { enabled: orgId > 0 });
+  const [found, setFound] = React.useState<{ taskId: number; start: Date; minutes: number; text: string } | null>(null);
+  const [note, setNote] = React.useState<{ taskId: number; text: string } | null>(null);
+  const find = trpc.pj.findTime.useMutation({
+    onSuccess: (r, input) => {
+      if (r.found) { setNote(null); setFound({ taskId: input.taskId, start: new Date(r.start), minutes: r.minutes, text: r.text }); }
+      else { setFound(null); setNote({ taskId: input.taskId, text: r.text }); }
+    },
+  });
+  const save = trpc.pj.saveTime.useMutation({ onSuccess: async () => { setFound(null); await utils.pj.unscheduled.invalidate(); onDone(); } });
+  const rows = q.data ?? [];
+  const dueText = (ymd: string) => `Due ${dateText(new Date(`${ymd}T12:00:00`), Intl.DateTimeFormat().resolvedOptions().timeZone)}`;
+  return (
+    <>
+      <div className="ld-cal-lh">Unscheduled Tasks</div>
+      <ErrorLine error={q.error || find.error || save.error} />
+      {q.data && !rows.length && <span className="ld-small">Every task of yours has a time.</span>}
+      {rows.map((t) => (
+        <div key={t.id} className="ld-cal-un">
+          <b>{t.name}</b>
+          <span className="ld-small">{t.dueDate ? dueText(t.dueDate) : t.list}</span>
+          {found?.taskId === t.id ? (
+            <>
+              <span className="ld-small">{found.text}</span>
+              <span className="ld-row">
+                <button type="button" className="ld-btn sm" onClick={() => setFound(null)}>Cancel</button>
+                <button type="button" className="ld-btn p sm" disabled={save.isPending} onClick={() => save.mutate({ organizationId: orgId, taskId: t.id, start: found.start, minutes: found.minutes })}>Save</button>
+              </span>
+            </>
+          ) : (
+            <button type="button" className="ld-btn sm" disabled={find.isPending} onClick={() => find.mutate({ organizationId: orgId, taskId: t.id, minutes: 60, when: "first" })}>Find Time</button>
+          )}
+          {note?.taskId === t.id && <span className="ld-small" role="alert">{note.text}</span>}
+        </div>
+      ))}
+    </>
   );
 }
 

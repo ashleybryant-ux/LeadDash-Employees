@@ -2559,6 +2559,10 @@ export const appRouter = router({
       const v = await pjViewer(ctx, input.organizationId);
       return (await import("./work/pjExtra")).setEmbed(input.organizationId, v, input.listId, input.url);
     }),
+    unscheduled: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjExtra")).unscheduled(input.organizationId, v);
+    }),
     search: protectedProcedure.input(orgInput.extend({ q: z.string().max(120) })).query(async ({ ctx, input }) => {
       const v = await pjViewer(ctx, input.organizationId);
       return (await import("./work/pjExtra")).search(input.organizationId, v, input.q);
