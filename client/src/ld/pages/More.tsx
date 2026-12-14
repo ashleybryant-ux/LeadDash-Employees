@@ -1,3 +1,4 @@
+import { InstallApp } from "../InstallApp";
 import React from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -52,6 +53,7 @@ export default function More() {
           <span>Help</span>
         </a>
       </div>
+      <InstallApp />
       <button type="button" className="ld-btn" style={{ width: "100%" }} onClick={() => logout()}>Sign Out</button>
     </Page>
   );

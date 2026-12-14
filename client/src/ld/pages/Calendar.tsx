@@ -15,7 +15,7 @@ const PLATFORM_SHORT: Record<string, string> = { zoom: "Zoom", meet: "Meet", tea
  * Who's on what lists every person and employee and what they're working on.
  */
 
-type View = "day" | "week" | "month" | "who";
+type View = "day" | "week" | "month" | "team" | "who";
 type RangeOut = Outputs["calendar"]["range"];
 type Item = RangeOut["items"][number];
 type WhoOut = Outputs["calendar"]["who"];
@@ -73,7 +73,7 @@ function dateText(at: Date | string, tz: string) {
 
 /** The first day and number of days a view covers. */
 function span(view: View, anchor: string) {
-  if (view === "day") return { from: anchor, days: 1 };
+  if (view === "day" || view === "team") return { from: anchor, days: 1 };
   if (view === "week" || view === "who") return { from: addDays(anchor, -weekday(anchor)), days: 7 };
   const { y, m } = partsOf(anchor);
   const first = `${y}-${String(m).padStart(2, "0")}-01`;
@@ -83,7 +83,7 @@ function span(view: View, anchor: string) {
 }
 
 function title(view: View, anchor: string) {
-  if (view === "day") return longDay(anchor);
+  if (view === "day" || view === "team") return longDay(anchor);
   if (view === "month") {
     const { y, m } = partsOf(anchor);
     return `${MONTHS[m - 1]} ${y}`;
@@ -123,17 +123,19 @@ const readHidden = (): string[] => {
 // ==========================================
 
 export default function Calendar() {
-  const { currentOrgId } = useTenant();
+  const { currentOrgId, currentOrg } = useTenant();
   const mobile = useIsMobile();
   const initial = (): View => {
     const v = new URLSearchParams(window.location.search).get("view");
-    if (v === "day" || v === "week" || v === "month" || v === "who") return v;
+    if (v === "day" || v === "week" || v === "month" || v === "team" || v === "who") return v;
     return window.matchMedia("(max-width: 760px)").matches ? "day" : "week";
   };
   const [view, setView] = React.useState<View>(initial);
   const [anchor, setAnchor] = React.useState(ymdLocal());
   const [hidden, setHidden] = React.useState<string[]>(readHidden);
   const [sel, setSel] = React.useState<string | null>(null);
+  const [hiddenPeople, setHiddenPeople] = React.useState<string[]>([]);
+  const [adding, setAdding] = React.useState(false);
   const sp = span(view, anchor);
   const q = trpc.calendar.range.useQuery({ organizationId: currentOrgId, from: sp.from, days: sp.days }, { enabled: currentOrgId > 0 && view !== "who", refetchInterval: 5 * 60_000, placeholderData: (prev) => prev });
   const r = q.data;
@@ -149,7 +151,7 @@ export default function Calendar() {
   };
   const step = (dir: number) => {
     setSel(null);
-    if (view === "day") setAnchor(addDays(anchor, dir));
+    if (view === "day" || view === "team") setAnchor(addDays(anchor, dir));
     else if (view === "week") setAnchor(addDays(anchor, 7 * dir));
     else {
       const { y, m } = partsOf(anchor);
@@ -166,7 +168,9 @@ export default function Calendar() {
       /* the choice just isn't remembered */
     }
   };
-  const items = (r?.items ?? []).filter((i) => !hidden.includes(i.source));
+  const people = Array.from(new Set((r?.items ?? []).map((i) => i.who).filter((w): w is string => !!w))).sort();
+  const items = (r?.items ?? []).filter((i) => !hidden.includes(i.source) && !(i.who && hiddenPeople.includes(i.who)));
+  const admin = currentOrg?.role === "owner" || currentOrg?.role === "admin";
   const selected = items.find((i) => i.key === sel) ?? null;
   const openDay = (ymd: string) => {
     setAnchor(ymd);
@@ -183,6 +187,7 @@ export default function Calendar() {
             <button type="button" className="ld-btn sm" style={{ width: 36, padding: 0 }} aria-label="Previous" onClick={() => step(-1)}>‹</button>
             <button type="button" className="ld-btn sm" style={{ width: 36, padding: 0 }} aria-label="Next" onClick={() => step(1)}>›</button>
             <b style={{ fontSize: 15, marginLeft: 6 }}>{title(view, anchor)}</b>
+            {admin && r?.connected && <button type="button" className="ld-btn p sm" style={{ marginLeft: 10 }} onClick={() => setAdding(true)}>New Event</button>}
           </div>
         )}
       </div>
@@ -192,6 +197,7 @@ export default function Calendar() {
           { key: "day", label: "Day" },
           { key: "week", label: "Week" },
           { key: "month", label: "Month" },
+          { key: "team", label: "Team Day" },
           { key: "who", label: "Who's on What" },
         ]}
         value={view}
@@ -224,6 +230,13 @@ export default function Calendar() {
                     <span>{src.name}</span>
                   </label>
                 ))}
+                {people.length > 0 && <div className="ld-cal-lh">People</div>}
+                {people.map((name) => (
+                  <label key={name} className="ld-cal-src">
+                    <input type="checkbox" checked={!hiddenPeople.includes(name)} onChange={() => setHiddenPeople(hiddenPeople.includes(name) ? hiddenPeople.filter((x) => x !== name) : [...hiddenPeople, name])} />
+                    <span>{name}</span>
+                  </label>
+                ))}
                 <Unscheduled orgId={currentOrgId} onDone={() => q.refetch()} />
               </aside>
             )}
@@ -239,7 +252,10 @@ export default function Calendar() {
                   ))}
                 </div>
               )}
-              {view === "month" ? (
+              {adding && <NewEvent orgId={currentOrgId} day={anchor} onClose={() => setAdding(false)} onDone={() => { setAdding(false); void q.refetch(); }} />}
+              {view === "team" ? (
+                <TeamDay ymd={anchor} tz={tz} items={items} onPick={setSel} />
+              ) : view === "month" ? (
                 <MonthGrid from={sp.from} days={sp.days} anchor={anchor} today={today} tz={tz} items={items} sel={sel} onPick={setSel} onDay={openDay} />
               ) : (
                 <TimeGrid days={view === "day" ? [anchor] : Array.from({ length: 7 }, (_, i) => addDays(sp.from, i))} today={today} tz={tz} items={items} sel={sel} onPick={setSel} onDay={openDay} />
@@ -254,6 +270,61 @@ export default function Calendar() {
         </>
       )}
     </Page>
+  );
+}
+
+// ==========================================
+// Team Day: one column per person for the day; New Event
+// ==========================================
+
+function TeamDay({ ymd, tz, items, onPick }: { ymd: string; tz: string; items: Item[]; onPick: (k: string) => void }) {
+  const today = items.filter((i) => onDay(i, ymd, tz));
+  const names = Array.from(new Set(today.map((i) => i.who ?? "Everyone"))).sort((a, b) => (a === "Everyone" ? -1 : b === "Everyone" ? 1 : a.localeCompare(b)));
+  if (!names.length) return <div className="ld-empty">Nothing is on anyone's calendar this day.</div>;
+  return (
+    <div className="ld-cal-team">
+      {names.map((n) => {
+        const rows = today.filter((i) => (i.who ?? "Everyone") === n).sort((a, b) => Number(b.allDay) - Number(a.allDay) || new Date(a.start).getTime() - new Date(b.start).getTime());
+        return (
+          <section key={n} className="ld-cal-team-c">
+            <h3 className="ld-hl">{n}</h3>
+            {rows.map((i) => (
+              <button key={i.key} type="button" className="ld-cal-team-i" style={{ borderLeftColor: i.color }} onClick={() => onPick(i.key)}>
+                <b>{i.title}</b>
+                <span>{i.allDay ? "All day" : rangeText(i.start, i.end, tz)}</span>
+              </button>
+            ))}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function NewEvent({ orgId, day, onClose, onDone }: { orgId: number; day: string; onClose: () => void; onDone: () => void }) {
+  const p = partsOf(day);
+  const [f, setF] = React.useState({ title: "", date: `${String(p.m).padStart(2, "0")}/${String(p.d).padStart(2, "0")}/${p.y}`, time: "9:00 AM", minutes: 60, notes: "" });
+  const save = trpc.calendar.newEvent.useMutation({ onSuccess: onDone });
+  return (
+    <div className="ld-card ld-cal-new">
+      <h3 className="ld-hl" style={{ margin: 0 }}>New Event</h3>
+      <div className="ld-cal-new-g">
+        <label>Title<input className="ld-in xs" autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+        <label>Date<input className="ld-in xs" placeholder="MM/DD/YYYY" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+        <label>Start<input className="ld-in xs" placeholder="2:00 PM" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></label>
+        <label>Length
+          <select className="ld-in xs" value={f.minutes} onChange={(e) => setF({ ...f, minutes: Number(e.target.value) })}>
+            {[15, 30, 45, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`}</option>)}
+          </select>
+        </label>
+        <label className="wide">Notes<input className="ld-in xs" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
+      </div>
+      <ErrorLine error={save.error} />
+      <span className="ld-row">
+        <button type="button" className="ld-btn sm" onClick={onClose}>Cancel</button>
+        <button type="button" className="ld-btn p sm" disabled={!f.title.trim() || save.isPending} onClick={() => save.mutate({ organizationId: orgId, ...f })}>Save</button>
+      </span>
+    </div>
   );
 }
 

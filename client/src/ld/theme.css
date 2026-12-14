@@ -3479,3 +3479,26 @@ html.ld-next .ld-nextbar .ld-names { display: flex; }
   html.ld-next .ld-names { display: flex; }
   html.ld-next .ld-nextbar .ld-names { display: none; }
 }
+
+/* Goals: a goal's targets shown under its row, and the scorecard under the list. */
+.gp-gtg { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; padding-bottom: 14px; padding-right: 18px; border-bottom: 1px solid var(--ld-line); background: var(--ld-page); }
+.gp-gtg-r { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 160px; gap: 14px; align-items: center; }
+.gp-gsc { margin-top: 24px; }
+.gp-gsc h2 { margin: 0 0 12px; font-size: 24px; }
+
+/* Calendar: Team Day columns and the New Event form. */
+.ld-cal-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; align-items: start; }
+.ld-cal-team-c { background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.ld-cal-team-c h3 { margin: 0 0 4px; font-size: 21px; }
+.ld-cal-team-i { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: var(--ld-ink); background: var(--ld-page); border: 1px solid var(--ld-line); border-left: 4px solid var(--ld-accent); border-radius: 8px; padding: 8px 10px; cursor: pointer; overflow-wrap: anywhere; }
+.ld-cal-team-i span { font-size: 13px; }
+.ld-cal-new { padding: 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px; }
+.ld-cal-new-g { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; }
+.ld-cal-new-g label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 13px; }
+.ld-cal-new-g label.wide { grid-column: 1 / -1; }
+@media (max-width: 900px) { .ld-cal-new-g { grid-template-columns: 1fr 1fr; } }
+
+/* Install the App card on My Account and More. */
+.ld-install { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; }
+.ld-install h2 { margin: 0 0 4px; font-size: 24px; }
+.ld-install p { margin: 0; }

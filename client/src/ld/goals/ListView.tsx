@@ -65,25 +65,49 @@ export function ListView({ c, openId }: { c: GoalsCtx; openId: number | null }) 
   );
 }
 
+function targetText(t: GoalRow["targets"][number]) {
+  if (t.kind === "tasks") return `${t.tasksDone ?? 0} of ${t.tasksTotal ?? 0} tasks`;
+  if (t.kind === "boolean") return t.done ? "Done" : "Not yet";
+  const n = (v: number) => (t.kind === "currency" ? `$${Math.round(v).toLocaleString("en-US")}` : v.toLocaleString("en-US"));
+  return `${n(t.currentValue)} of ${n(t.targetValue)}`;
+}
+
+/** A goal's row. Clicking it shows its targets below, in place; Open Goal brings up the full goal. */
 function Row({ c, g, depth, sel, kids }: { c: GoalsCtx; g: GoalRow; depth: number; sel: boolean; kids: number }) {
+  const [open, setOpen] = React.useState(false);
   const waiting = g.goal.state === "suggested";
   const last = g.lastUpdate ? `${g.lastUpdate.author} · ${fmtAt(g.lastUpdate.at).split(",").slice(0, 2).join(",")}` : waiting ? `Suggested by ${g.goal.setBy}` : kids ? `${kids} sub-goal${kids === 1 ? "" : "s"}` : "";
   return (
-    <button type="button" className={`gp-glr ${sel ? "sel" : ""} ${depth === 0 ? "top" : ""}`} onClick={() => c.open(g.goal.id)} aria-label={`Open ${g.goal.title}`}>
-      <span className="gp-gnm" style={{ paddingLeft: depth * 26 }}>
-        {depth === 0 && kids > 0 ? <span className="tw">▼</span> : <span className="tw" />}
-        <span className="ic" style={{ background: g.goal.color }}>◎</span>
-        <span className={depth === 0 ? "t b" : "t"}>{g.goal.title}</span>
-        {waiting && <span className="gp-chip warn">Needs your OK</span>}
-      </span>
-      <Bar p={g.progress} color={g.goal.color} red={g.status === "off"} />
-      <span>{waiting ? <span className="gp-sd s-none">Suggested</span> : <StatusPill s={g.status} />}</span>
-      <span>
-        <OwnerAvatar o={g.owner} />
-      </span>
-      <span>{g.goal.period}</span>
-      <span className="ld-small ld-muted gp-ell">{last}</span>
-    </button>
+    <>
+      <button type="button" className={`gp-glr ${sel ? "sel" : ""} ${depth === 0 ? "top" : ""}`} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} the targets of ${g.goal.title}`}>
+        <span className="gp-gnm" style={{ paddingLeft: depth * 26 }}>
+          <span className="tw">{open ? "▼" : "▶"}</span>
+          <span className="ic" style={{ background: g.goal.color }}>◎</span>
+          <span className={depth === 0 ? "t b" : "t"}>{g.goal.title}</span>
+          {waiting && <span className="gp-chip warn">Needs your OK</span>}
+        </span>
+        <Bar p={g.progress} color={g.goal.color} red={g.status === "off"} />
+        <span>{waiting ? <span className="gp-sd s-none">Suggested</span> : <StatusPill s={g.status} />}</span>
+        <span>
+          <OwnerAvatar o={g.owner} />
+        </span>
+        <span>{g.goal.period}</span>
+        <span className="ld-small ld-muted gp-ell">{last}</span>
+      </button>
+      {open && (
+        <div className="gp-gtg" style={{ paddingLeft: 44 + depth * 26 }}>
+          {g.targets.length === 0 && <span>No targets yet.</span>}
+          {g.targets.map((t) => (
+            <div key={t.id} className="gp-gtg-r">
+              <b className="gp-ell">{t.name}</b>
+              <span>{targetText(t)}</span>
+              <Bar p={t.progress} color={g.goal.color} />
+            </div>
+          ))}
+          <button type="button" className="ld-btn sm" style={{ width: 110, alignSelf: "flex-start" }} onClick={() => c.open(g.goal.id)}>Open Goal</button>
+        </div>
+      )}
+    </>
   );
 }
 

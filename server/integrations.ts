@@ -1255,6 +1255,31 @@ export async function calendarBusy(orgId: number, from: Date, to: Date) {
   return out;
 }
 
+/**
+ * New Event on the Calendar page: one event on the workspace's connected Google
+ * calendar (the one holds go on), with no guests and no invites sent.
+ */
+export async function createPlainEvent(orgId: number, ev: { title: string; date: string; time: string; minutes: number; notes: string }) {
+  const title = ev.title.trim().slice(0, 200);
+  if (!title) throw new Error("Name the event.");
+  const start = toLocalDateTime(ev.date, ev.time);
+  if (!start) throw new Error("Use a date like 10/05/2026 and a time like 2:00 PM.");
+  const { holdTarget } = await import("./employees/calendars");
+  const target = await holdTarget(orgId, null);
+  const token = target ? target.token : (await accessToken(orgId, "google_workspace")).token;
+  const calendarId = target ? target.calendarId : "primary";
+  const org = await db.getOrganizationById(orgId);
+  const tz = org?.timezone || "America/Chicago";
+  const end = new Date(new Date(`${start}Z`).getTime() + ev.minutes * 60_000).toISOString().slice(0, 19);
+  const { data } = await api(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?sendUpdates=none`, {
+    method: "POST",
+    token,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ summary: title, description: ev.notes.slice(0, 4000), start: { dateTime: start, timeZone: tz }, end: { dateTime: end, timeZone: tz } }),
+  });
+  return { ok: true, link: (data.htmlLink as string | undefined) ?? null };
+}
+
 /** Puts a booked meeting on the connected Google Calendar and sends the invite to the guest. */
 export async function bookCalendarEvent(orgId: number, ev: { summary: string; description: string; start: Date; end: Date; attendeeEmail: string; tz: string }) {
   const { token } = await accessToken(orgId, "google_workspace");

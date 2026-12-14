@@ -1,3 +1,4 @@
+import { InstallApp } from "../InstallApp";
 import React from "react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -22,6 +23,7 @@ export default function Account() {
   return (
     <Page rail="account" maxWidth={900}>
       <h1 className="ld-h1">My Account</h1>
+      <InstallApp />
       {!a ? (
         <div className="ld-empty">{account.isLoading ? "Loading..." : "Could not load your account."}</div>
       ) : (

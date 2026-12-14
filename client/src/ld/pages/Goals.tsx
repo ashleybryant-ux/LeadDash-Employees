@@ -186,6 +186,12 @@ export default function Goals() {
                   </div>
                 )}
                 {view === "list" && <ListView c={ctx} openId={openId} />}
+                {view === "list" && (
+                  <section className="gp-gsc">
+                    <h2 className="ld-hl">Weekly Scorecard</h2>
+                    <ScorecardView c={ctx} />
+                  </section>
+                )}
                 {view === "cards" && <CardsView c={ctx} />}
                 {view === "dashboard" && <DashboardView c={ctx} />}
                 {view === "map" && <MapView c={ctx} />}

@@ -844,7 +844,7 @@ const MoreIcon = I(<><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r=
 export function BottomNav({ active }: { active: RailKey }) {
   const count = useApprovalCount();
   const { chatOnly } = useTenant();
-  const on = (k: RailKey) => (k === "more" ? ["training", "bench", "calendar", "goals", "tasks", "huddle", "activity", "brain", "workspace", "integrations", "team", "account", "more"].includes(active) : active === k);
+  const on = (k: RailKey) => (k === "more" ? ["training", "calendar", "goals", "tasks", "huddle", "activity", "brain", "workspace", "integrations", "team", "account", "more"].includes(active) : active === k);
   const item = (key: RailKey, label: string, href: string, icon: React.ReactNode, badge?: number) => (
     <Link key={key} href={href} className={`ld-bn-item ${on(key) ? "on" : ""}`} aria-current={on(key) ? "page" : undefined}>
       <span style={{ position: "relative", display: "flex" }}>
@@ -864,7 +864,8 @@ export function BottomNav({ active }: { active: RailKey }) {
     );
   return (
     <nav className="ld-bottomnav" aria-label="Main">
-      {item("chats", "Chats", "/chats?list=1", Icons.chats)}
+      {item("chats", "Chat", "/chats?list=1", Icons.chats)}
+      {item("bench", "AI Team", "/bench", Icons.team)}
       {item("approvals", "Approvals", "/approvals", Icons.approvals, count)}
       {item("projects", "Projects", "/projects", Icons.projects)}
       {item("more", "More", "/more", MoreIcon)}

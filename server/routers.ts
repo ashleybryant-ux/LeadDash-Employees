@@ -3130,6 +3130,18 @@ export const appRouter = router({
       return (await import("./employees/calendarPage")).nextMeeting(input.organizationId);
     }),
     /** The Next up bar at the top of every page. */
+    // New Event: owners and admins put an event on the workspace's connected calendar.
+    newEvent: protectedProcedure
+      .input(orgInput.extend({ title: z.string().trim().min(1).max(200), date: z.string().max(20), time: z.string().max(12), minutes: z.number().int().min(15).max(480), notes: z.string().max(4000).default("") }))
+      .mutation(async ({ ctx, input }) => {
+        await requireMember(ctx, input.organizationId, "admin");
+        const { organizationId, ...ev } = input;
+        try {
+          return await (await import("./integrations")).createPlainEvent(organizationId, ev);
+        } catch (e) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: (e as Error).message || "Couldn't add the event. Check the calendar on Integrations." });
+        }
+      }),
     nextUp: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);
       return (await import("./employees/calendarPage")).nextUp(input.organizationId);
