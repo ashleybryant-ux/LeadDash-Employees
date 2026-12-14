@@ -250,7 +250,7 @@ function TeamPane({ channel }: { channel: string }) {
     <div className={`tc-wrap ${side ? "with-side" : ""}`}>
       <div className={`tc-pane ${side && mobile ? "ld-hide-sm" : ""}`}>
         <header className="ld-emphead tc-head2">
-          <Link href="/chats?list=1" className="ld-mobile-only" aria-label="Back to chats" style={{ color: "var(--ld-ink)", display: "flex" }}>
+          <Link href="/chats?list=1" className="ld-mobile-only" aria-label="Back to Chats" style={{ color: "var(--ld-ink)", display: "flex" }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
           </Link>
           {isDm ? <OnlineAvatar name={d?.title ?? ""} src={d?.people.find((p) => p.name === d.title)?.avatarUrl ?? null} size={40} online={!!d?.online} /> : <span className="tc-hash" aria-hidden="true">{d?.private ? "🔒" : "#"}</span>}
@@ -272,10 +272,10 @@ function TeamPane({ channel }: { channel: string }) {
               )}
               <button type="button" className={`tc-ic ${d.pinnedCount ? "on" : ""}`} title={`${d.pinnedCount} pinned`} aria-label={`${d.pinnedCount} pinned messages`} onClick={() => setUrl({ info: "1", thread: null })}>📌{d.pinnedCount ? <i>{d.pinnedCount}</i> : null}</button>
               {!isDm && d.id && (
-                <Menu label="Notifications for this channel" buttonClass={`tc-ic ${d.muted ? "muted" : ""}`} button={d.muted ? "🔕" : "🔔"}>
+                <Menu label="Notifications for This Channel" buttonClass={`tc-ic ${d.muted ? "muted" : ""}`} button={d.muted ? "🔕" : "🔔"}>
                   {(close) => (
                     <>
-                      {([["all", "All messages"], ["mentions", "Mentions only"], ["none", "Nothing"]] as const).map(([k, label]) => (
+                      {([["all", "All Messages"], ["mentions", "Mentions Only"], ["none", "Nothing"]] as const).map(([k, label]) => (
                         <button key={k} type="button" role="menuitemradio" aria-checked={d.notify === k && !d.muted} onClick={() => { setNotify.mutate({ organizationId: currentOrgId, channelId: d.id!, notify: k, muted: false }); close(); }}>
                           {d.notify === k && !d.muted ? "✓ " : ""}{label}
                         </button>
@@ -285,7 +285,7 @@ function TeamPane({ channel }: { channel: string }) {
                   )}
                 </Menu>
               )}
-              <Link href={`/chats/search?in=${encodeURIComponent(channel)}`} className="tc-ic" aria-label="Search in this conversation" title="Search here">🔍</Link>
+              <Link href={`/chats/search?in=${encodeURIComponent(channel)}`} className="tc-ic" aria-label="Search in This Conversation" title="Search here">🔍</Link>
               <button type="button" className={`tc-ic ${info ? "on" : ""}`} aria-label="Details" title="Details" onClick={() => setUrl({ info: info ? null : "1", thread: null })}>ⓘ</button>
             </span>
           )}

@@ -36,9 +36,9 @@ type Ep = {
 };
 
 const PILL: Record<Ep["status"], [string, string]> = {
-  script: ["gray", "Script ready"],
+  script: ["gray", "Script Ready"],
   making: ["amber", "Making"],
-  keyframes: ["amber", "Keyframes ready"],
+  keyframes: ["amber", "Keyframes Ready"],
   ready: ["green", "Ready"],
   failed: ["red", "Stopped"],
 };
@@ -335,7 +335,7 @@ export function DramaEpisodeCard({ id }: { id: number }) {
 // Episodes and Campaigns tabs
 // ==========================================
 
-const SHOT_STATUS: Record<string, [string, string]> = { done: ["green", "Done"], making: ["amber", "Making"], failed: ["red", "Stopped"], todo: ["gray", "Not made"] };
+const SHOT_STATUS: Record<string, [string, string]> = { done: ["green", "Done"], making: ["amber", "Making"], failed: ["red", "Stopped"], todo: ["gray", "Not Made"] };
 
 function ShotList({ e }: { e: Ep }) {
   const a = useActions();

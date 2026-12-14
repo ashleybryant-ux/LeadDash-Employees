@@ -77,8 +77,8 @@ export default function Prospects({ emp }: { emp: EmployeeRow }) {
               {isOpen && (
                 <div className="ld-expand" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) 128px", gap: 24 }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                    <KV label="Why it fits">{p.fitReason || "No reason given."}</KV>
-                    <KV label="Found on">
+                    <KV label="Why it Fits">{p.fitReason || "No reason given."}</KV>
+                    <KV label="Found On">
                       {p.foundOn ? `${p.foundOn} · ` : ""}
                       {p.sourceUrl ? <a href={p.sourceUrl} target="_blank" rel="noreferrer noopener">{p.sourceUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a> : null}
                     </KV>

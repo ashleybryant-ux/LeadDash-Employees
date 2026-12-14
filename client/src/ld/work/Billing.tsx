@@ -50,10 +50,10 @@ export default function Billing() {
         <>
           {tab === "today" && (
             <div className="ld-stats4">
-              <Stat label="Denied or rejected" value={String(s.claims.length)} />
-              <Stat label="Unpaid past 30 days" value={money(s.totals.unpaid30Cents)} />
-              <Stat label="Client balances" value={money(s.totals.balancesCents)} />
-              <Stat label="Collected this month" value={money(s.totals.collectedMonthCents)} />
+              <Stat label="Denied or Rejected" value={String(s.claims.length)} />
+              <Stat label="Unpaid Past 30 Days" value={money(s.totals.unpaid30Cents)} />
+              <Stat label="Client Balances" value={money(s.totals.balancesCents)} />
+              <Stat label="Collected This Month" value={money(s.totals.collectedMonthCents)} />
             </div>
           )}
           <section className="ld-card">

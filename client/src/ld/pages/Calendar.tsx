@@ -220,7 +220,7 @@ export default function Calendar() {
           )}
           <div className="ld-cal-wrap">
             {!mobile && (
-              <aside className="ld-cal-left" aria-label="Calendars and tasks">
+              <aside className="ld-cal-left" aria-label="Calendars and Tasks">
                 <MiniMonth anchor={anchor} today={today} onDay={(d) => { setAnchor(d); setSel(null); }} />
                 <div className="ld-cal-lh">My Calendars</div>
                 {(r?.sources ?? []).map((src) => (
@@ -350,8 +350,8 @@ function MiniMonth({ anchor, today, onDay }: { anchor: string; today: string; on
       <div className="ld-between">
         <b>{`${MONTHS[ym.m - 1]} ${ym.y}`}</b>
         <span className="ld-row" style={{ gap: 4 }}>
-          <button type="button" className="ld-cal-mini-nav" aria-label="Previous month" onClick={() => move(-1)}>‹</button>
-          <button type="button" className="ld-cal-mini-nav" aria-label="Next month" onClick={() => move(1)}>›</button>
+          <button type="button" className="ld-cal-mini-nav" aria-label="Previous Month" onClick={() => move(-1)}>‹</button>
+          <button type="button" className="ld-cal-mini-nav" aria-label="Next Month" onClick={() => move(1)}>›</button>
         </span>
       </div>
       <div className="ld-cal-mini-grid">
@@ -784,7 +784,7 @@ function DaySide({ ymd, today, tz, items, onWho, onPick }: { ymd: string; today:
     </button>
   );
   return (
-    <aside className="ld-cal-side" aria-label="This day">
+    <aside className="ld-cal-side" aria-label="This Day">
       <span className="ld-lbl">Due {ymd === today ? "today" : shortDay(ymd)}</span>
       {due.length ? due.map((i) => line(i, i.who)) : <span className="ld-small ld-muted">Nothing due.</span>}
       <span className="ld-lbl" style={{ marginTop: 6 }}>Team</span>

@@ -32,7 +32,7 @@ export function useHoursAsk() {
   /** The question, shown where the caller puts it, for the button with this key. */
   const question = (key: string) =>
     ask && ask.key === key ? (
-      <div className="ld-hours-ask" role="group" aria-label="Before this starts">
+      <div className="ld-hours-ask" role="group" aria-label="Before This Starts">
         <span>
           {ask.what}. You have {left(q.data?.leftMinutes)} left.
         </span>

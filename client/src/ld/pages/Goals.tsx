@@ -4,7 +4,7 @@ import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { BottomNav, ErrorLine, Rail } from "../ui";
-import { fmtYmd, ViewTabs } from "../goals/shared";
+import { fmtYmd, valueText, ViewTabs } from "../goals/shared";
 import type { Outputs } from "../types";
 import { ListView } from "../goals/ListView";
 import { CardsView } from "../goals/CardsView";
@@ -83,13 +83,18 @@ export default function Goals() {
     );
   }, [data, filters]);
   const live = shown.filter((g) => g.goal.state === "active" || g.goal.state === "done");
-  const sums: [string, string][] = [
-    ["Goals", String(live.length)],
-    ["Average Progress", `${live.length ? Math.round(live.reduce((n, g) => n + Math.min(100, Math.max(0, g.progress)), 0) / live.length) : 0}%`],
-    ["On Track", String(live.filter((g) => g.status === "on").length)],
-    ["At Risk", String(live.filter((g) => g.status === "risk").length)],
-    ["Off Track", String(live.filter((g) => g.status === "off").length)],
-  ];
+  const progress = `${live.length ? Math.round(live.reduce((n, g) => n + Math.min(100, Math.max(0, g.progress)), 0) / live.length) : 0}%`;
+  // With a weekly scorecard: this week's first four measures, then goals progress. Without one: the goal counts.
+  const measures = (data?.scorecard.rows ?? []).slice(0, 4);
+  const sums: [string, string][] = measures.length
+    ? [...measures.map((r): [string, string] => [r.measure.name, valueText(r.value, r.measure.unit) || "None Yet"]), ["Goals Progress", progress]]
+    : [
+        ["Goals", String(live.length)],
+        ["Average Progress", progress],
+        ["On Track", String(live.filter((g) => g.status === "on").length)],
+        ["At Risk", String(live.filter((g) => g.status === "risk").length)],
+        ["Off Track", String(live.filter((g) => g.status === "off").length)],
+      ];
   const orgName = currentOrg?.name ?? "";
   const ctx: GoalsCtx | null = data
     ? { orgId: currentOrgId, data, open: setOpenId, edit: (g, defaults) => setEditing(g ? { row: g, defaults } : null), refresh, filters, setFilters, shown }
@@ -103,7 +108,7 @@ export default function Goals() {
     <div className="ld">
       <Rail active="goals" />
       {data && (
-        <aside className="gp-gside" aria-label="Goals lists">
+        <aside className="gp-gside" aria-label="Goals Lists">
           <h2 className="ld-hl">Goals</h2>
           <button type="button" className="ld-btn p" onClick={() => setEditing({ row: "new" })}>+ New Goal</button>
           <button type="button" className={`gp-gside-i ${view !== "scorecard" && !filters.owner && !filters.folder ? "on" : ""}`} onClick={() => { setFilters({ ...filters, owner: "", folder: null }); if (view === "scorecard") pick("list"); }}>All Goals</button>
@@ -133,7 +138,7 @@ export default function Goals() {
         {ctx && view !== "dashboard" && view !== "people" && view !== "today" && view !== "scorecard" && (
           <div className="gp-tool">
             <span className="gp-tool-l">
-              <select className="gp-fb sel" aria-label="Time period" value={filters.period} onChange={(e) => setFilters({ ...filters, period: e.target.value })}>
+              <select className="gp-fb sel" aria-label="Time Period" value={filters.period} onChange={(e) => setFilters({ ...filters, period: e.target.value })}>
                 <option value="">All periods</option>
                 {periods.map((p) => (
                   <option key={p} value={p}>{p}</option>
@@ -162,7 +167,7 @@ export default function Goals() {
               )}
             </span>
             <span className="gp-tool-r">
-              <input className="gp-srch" placeholder="Search goals" aria-label="Search goals" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
+              <input className="gp-srch" placeholder="Search goals" aria-label="Search Goals" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
               <Link href={coo ? "/chats/coo" : "/chats"} className="ld-btn gp-auto">Ask Simone</Link>
               <button type="button" className="ld-btn p gp-auto" onClick={() => setEditing({ row: "new" })}>+ New Goal</button>
             </span>
@@ -176,7 +181,7 @@ export default function Goals() {
             <>
               <div className="gp-view">
                 {(view === "list" || view === "cards") && (
-                  <div className="gp-gsum">
+                  <div className={`gp-gsum n${sums.length}`}>
                     {sums.map(([label, n]) => (
                       <div key={label} className="gp-gsum-c">
                         <b>{label}</b>

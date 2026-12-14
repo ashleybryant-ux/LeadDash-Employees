@@ -33,7 +33,7 @@ const LEVEL_TEXT: Record<number, string> = {
   4: "Level 4: pitches scoring 90 or more on safe topics send themselves",
   5: "Level 5: any pitch that passes the check on a safe topic sends itself",
 };
-const REPLY_KIND: Record<string, [string, string]> = { interview: ["green", "Wants interview"], not_now: ["amber", "Not now"], questions: ["green", "Questions"], dnc: ["red", "Do not contact"], referral: ["gray", "Referral"], moved: ["gray", "Moved outlets"], ooo: ["gray", "Out of office"], crisis: ["red", "Crisis"], other: ["gray", "Other"] };
+const REPLY_KIND: Record<string, [string, string]> = { interview: ["green", "Wants Interview"], not_now: ["amber", "Not Now"], questions: ["green", "Questions"], dnc: ["red", "Do Not Contact"], referral: ["gray", "Referral"], moved: ["gray", "Moved Outlets"], ooo: ["gray", "Out of Office"], crisis: ["red", "Crisis"], other: ["gray", "Other"] };
 const fmt = (d: Date | string | null | undefined) => (d ? fmtDate(d) : "");
 const fmtWhen = (d: Date | string | null | undefined) => (d ? `${fmtDate(d)}, ${new Date(d).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "Time not set");
 const typedToIso = (s: string) => {
@@ -387,14 +387,14 @@ function PressSettings({ v }: { v: View }) {
                   return <button key={w.id} type="button" aria-pressed={on} disabled={w.id === orgId} className="ld-sug" style={{ borderRadius: 8, height: 32, fontWeight: 700, background: on ? "var(--ld-accent-bg)" : "var(--ld-surface)", borderColor: on ? "var(--ld-accent)" : undefined, color: on ? "var(--ld-accent-dark)" : "var(--ld-ink)" }} onClick={() => setEdit({ ...edit, shared: on ? edit.shared.filter((x) => x !== w.id) : [...edit.shared, w.id] })}>{w.name}</button>;
                 })}
               </div>
-              <Field id="pr-cool" label="Cooling period"><div style={{ display: "flex", gap: 8, alignItems: "center" }}><input id="pr-cool" className="ld-in" style={{ width: 80 }} inputMode="numeric" value={edit.coolingDays} onChange={(e) => setEdit({ ...edit, coolingDays: e.target.value.replace(/\D/g, "") })} /><span>days between desks pitching the same reporter</span></div></Field>
+              <Field id="pr-cool" label="Cooling Period"><div style={{ display: "flex", gap: 8, alignItems: "center" }}><input id="pr-cool" className="ld-in" style={{ width: 80 }} inputMode="numeric" value={edit.coolingDays} onChange={(e) => setEdit({ ...edit, coolingDays: e.target.value.replace(/\D/g, "") })} /><span>days between desks pitching the same reporter</span></div></Field>
               <b style={{ alignSelf: "start", paddingTop: 6 }}>How much Taylor sends</b>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <Seg label="Sending level" value={edit.level} onChange={(n) => setEdit({ ...edit, level: n })} options={[1, 2, 3, 4, 5].map((n) => ({ key: n, label: `Level ${n}` }))} />
+                <Seg label="Sending Level" value={edit.level} onChange={(n) => setEdit({ ...edit, level: n })} options={[1, 2, 3, 4, 5].map((n) => ({ key: n, label: `Level ${n}` }))} />
                 <span className="ld-small">{LEVEL_TEXT[edit.level]}</span>
               </div>
-              <Field id="pr-always" label="Always needs you"><input id="pr-always" className="ld-in" value={edit.alwaysNeedsYou} onChange={(e) => setEdit({ ...edit, alwaysNeedsYou: e.target.value })} /></Field>
-              <Field id="pr-stop" label="Stops everything"><input id="pr-stop" className="ld-in" value={edit.stopWords} onChange={(e) => setEdit({ ...edit, stopWords: e.target.value })} /></Field>
+              <Field id="pr-always" label="Always Needs You"><input id="pr-always" className="ld-in" value={edit.alwaysNeedsYou} onChange={(e) => setEdit({ ...edit, alwaysNeedsYou: e.target.value })} /></Field>
+              <Field id="pr-stop" label="Stops Everything"><input id="pr-stop" className="ld-in" value={edit.stopWords} onChange={(e) => setEdit({ ...edit, stopWords: e.target.value })} /></Field>
             </Form>
           ) : (
             <KV
@@ -426,7 +426,7 @@ function PressSettings({ v }: { v: View }) {
           {own ? (
             <Form>
               <Field id="pr-owns" label={`${v.desk.name} owns`}><input id="pr-owns" className="ld-in" value={own.owns} onChange={(e) => setOwn({ ...own, owns: e.target.value })} /></Field>
-              <Field id="pr-beats" label="Beats it watches"><input id="pr-beats" className="ld-in" value={own.beats} placeholder="AI in healthcare, behavioral health technology" onChange={(e) => setOwn({ ...own, beats: e.target.value })} /></Field>
+              <Field id="pr-beats" label="Beats it Watches"><input id="pr-beats" className="ld-in" value={own.beats} placeholder="AI in healthcare, behavioral health technology" onChange={(e) => setOwn({ ...own, beats: e.target.value })} /></Field>
               <Field id="pr-goal" label="Media list goal (reporters)"><input id="pr-goal" className="ld-in" style={{ maxWidth: 120 }} inputMode="numeric" value={own.goal} onChange={(e) => setOwn({ ...own, goal: e.target.value })} /></Field>
             </Form>
           ) : (
@@ -503,7 +503,7 @@ function ContactRow({ c, v, cols, open, onToggle }: { c: Contact; v: View; cols:
   const pitch = trpc.newsroom.pitchContact.useMutation({ onSuccess: refresh });
   const recheck = trpc.newsroom.recheck.useMutation({ onSuccess: refresh });
   const save = trpc.newsroom.saveContact.useMutation({ onSuccess: refresh });
-  const [rc, rl] = c.doNotContact ? ["red", "Do not contact"] : c.movedFrom ? ["red", "Moved outlets"] : REL[c.relationship] ?? ["gray", c.relationship];
+  const [rc, rl] = c.doNotContact ? ["red", "Do Not Contact"] : c.movedFrom ? ["red", "Moved Outlets"] : REL[c.relationship] ?? ["gray", c.relationship];
   const deskName = (id: number | null) => v.desks.find((d) => d.id === id)?.name ?? "another desk";
   const toggleDnc = () => save.mutate({ organizationId: orgId, id: c.id, name: c.name, outlet: c.outlet, title: c.title, email: c.email ?? "", beats: c.beats, relationship: c.relationship, notes: c.notes ?? "", doNotContact: !c.doNotContact });
   return (
@@ -519,8 +519,8 @@ function ContactRow({ c, v, cols, open, onToggle }: { c: Contact; v: View; cols:
       {open && !editing && (
         <div className="ld-av-exp" style={{ gridTemplateColumns: "minmax(0,1fr) 128px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-            <Box label="Why this person"><span style={{ fontSize: 14, lineHeight: 1.6 }}>{c.why || "Not written yet."}</span></Box>
-            <Box label="Proof from their articles">
+            <Box label="Why This Person"><span style={{ fontSize: 14, lineHeight: 1.6 }}>{c.why || "Not written yet."}</span></Box>
+            <Box label="Proof from Their Articles">
               {c.articles.length ? c.articles.map((a) => (
                 <div key={a.url} className="ld-press-ev" style={{ display: "grid", gridTemplateColumns: "110px minmax(0,1fr) 160px", gap: 10, fontSize: 13, alignItems: "start" }}>
                   <b>{a.date}</b>
@@ -530,9 +530,9 @@ function ContactRow({ c, v, cols, open, onToggle }: { c: Contact; v: View; cols:
               )) : <span className="ld-small">No articles yet. Press Recheck and Taylor looks for their recent work before any pitch.</span>}
             </Box>
             {(c.profile.storyType || c.profile.sources || c.profile.strongest) && (
-              <Box label="How they work"><KV rows={[["Story type", c.profile.storyType ?? ""], ["Sources they quote", c.profile.sources ?? ""], ["Product launches", c.profile.launches ?? ""], ["Strongest angle", c.profile.strongest ?? ""], ["Likes", c.profile.likes ?? ""]]} /></Box>
+              <Box label="How They Work"><KV rows={[["Story type", c.profile.storyType ?? ""], ["Sources they quote", c.profile.sources ?? ""], ["Product launches", c.profile.launches ?? ""], ["Strongest angle", c.profile.strongest ?? ""], ["Likes", c.profile.likes ?? ""]]} /></Box>
             )}
-            <Box label="Contact and history">
+            <Box label="Contact and History">
               <KV
                 rows={[
                   ["Email", c.email ? `${c.email}${c.emailSource ? ` (${/^https?:/.test(c.emailSource) ? `from ${c.emailSource.replace(/^https?:\/\/(www\.)?/, "").slice(0, 50)}` : c.emailSource}` : ""}${c.verifiedAt ? `, verified ${fmt(c.verifiedAt)}` : ""})` : "No public email found yet"],
@@ -583,7 +583,7 @@ function ContactForm({ v, initial, onDone, inRow }: { v: View; initial: ContactE
           <Seg label="Relationship" value={e.relationship} onChange={(r) => setE({ ...e, relationship: r })} options={Object.entries(REL).map(([k, [, l]]) => ({ key: k, label: l }))} />
           <Field id={`c-x-${id}`} label="Notes" top><textarea id={`c-x-${id}`} className="ld-in" rows={2} style={TA} value={e.notes} onChange={(x) => setE({ ...e, notes: x.target.value })} /></Field>
           <b>Do not contact</b>
-          <Seg label="Do not contact" value={e.doNotContact ? "yes" : "no"} onChange={(x) => setE({ ...e, doNotContact: x === "yes" })} options={[{ key: "no", label: "No" }, { key: "yes", label: "Yes" }]} />
+          <Seg label="Do Not Contact" value={e.doNotContact ? "yes" : "no"} onChange={(x) => setE({ ...e, doNotContact: x === "yes" })} options={[{ key: "no", label: "No" }, { key: "yes", label: "Yes" }]} />
         </Form>
         {!e.id && <span className="ld-small">Taylor checks their recent articles before any pitch.</span>}
         <ErrorLine error={save.error || remove.error} />
@@ -609,7 +609,7 @@ function Campaigns({ v, list }: { v: View; list: Campaign[] }) {
   const [brief, setBrief] = React.useState("");
   const plan = trpc.newsroom.planCampaign.useMutation({ onSuccess: async (c) => { setBrief(""); setOpen(c.id); await refresh(); } });
   const COLS = "minmax(0,2fr) 170px 100px 170px 128px";
-  const STATUS: Record<string, [string, string]> = { planning: ["gray", "Planning"], pitching: ["amber", "Pitching"], scheduled: ["gray", "Starts later"], done: ["green", "Done"] };
+  const STATUS: Record<string, [string, string]> = { planning: ["gray", "Planning"], pitching: ["amber", "Pitching"], scheduled: ["gray", "Starts Later"], done: ["green", "Done"] };
   return (
     <>
       <div className="ld-card ld-resultcard" style={{ padding: "14px 16px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 128px", gap: 16, alignItems: "center" }}>
@@ -657,7 +657,7 @@ function CampaignDetail({ c, paused }: { c: Campaign; paused: boolean }) {
   const ready = c.pitches.filter((p) => p.status === "ready" && p.email).length;
   const P = c.plan;
   const pitch = c.pitches.find((p) => p.id === pick) ?? null;
-  const STAT: Record<string, [string, string]> = { ready: ["green", "Ready"], weak: ["amber", "Needs you"], pending: ["amber", "Sending"], sent: ["green", "Sent"], cooling: ["gray", "Cooling"], skipped: ["red", "Do not contact"], replied: ["green", "Replied"], draft: ["gray", "Writing"] };
+  const STAT: Record<string, [string, string]> = { ready: ["green", "Ready"], weak: ["amber", "Needs You"], pending: ["amber", "Sending"], sent: ["green", "Sent"], cooling: ["gray", "Cooling"], skipped: ["red", "Do Not Contact"], replied: ["green", "Replied"], draft: ["gray", "Writing"] };
   const pressKit = async () => {
     const k = await kit.mutateAsync({ organizationId: orgId, id: c.id });
     openDownload(await kitDoc.mutateAsync({ organizationId: orgId, id: k.id }));
@@ -665,11 +665,11 @@ function CampaignDetail({ c, paused }: { c: Campaign; paused: boolean }) {
   return (
     <div className="ld-av-exp" style={{ gridTemplateColumns: "minmax(0,1fr) 128px" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-        <Box label="The plan">
+        <Box label="The Plan">
           {edit ? (
             <Form>
               <Field id="cp-t" label="Title"><input id="cp-t" className="ld-in" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></Field>
-              {([["goal", "Goal"], ["audience", "Audience"], ["story", "Main story"], ["founderAngle", "Founder angle"], ["proof", "Proof"], ["neverSay", "Never say"], ["order", "Order"]] as const).map(([k, l]) => (
+              {([["goal", "Goal"], ["audience", "Audience"], ["story", "Main Story"], ["founderAngle", "Founder angle"], ["proof", "Proof"], ["neverSay", "Never say"], ["order", "Order"]] as const).map(([k, l]) => (
                 <Field key={k} id={`cp-${k}`} label={l}><input id={`cp-${k}`} className="ld-in" value={edit.plan[k]} onChange={(e) => setEdit({ ...edit, plan: { ...edit.plan, [k]: e.target.value } })} /></Field>
               ))}
               <Field id="cp-beats" label="Beats"><input id="cp-beats" className="ld-in" value={edit.plan.beats.join(", ")} onChange={(e) => setEdit({ ...edit, plan: { ...edit.plan, beats: e.target.value.split(",").map((b) => b.trimStart()) } })} /></Field>
@@ -688,7 +688,7 @@ function CampaignDetail({ c, paused }: { c: Campaign; paused: boolean }) {
           )}
         </Box>
         {!edit && (
-          <Box label="Story angles">
+          <Box label="Story Angles">
             <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 14, lineHeight: 1.5 }}>
               {c.angles.map((a, i) => (
                 <div key={i} style={{ display: "grid", gridTemplateColumns: "70px minmax(0,1fr)", gap: 10, alignItems: "start" }}>
@@ -700,7 +700,7 @@ function CampaignDetail({ c, paused }: { c: Campaign; paused: boolean }) {
           </Box>
         )}
         {c.pitches.length > 0 && (
-          <Box label="Reporters and pitches">
+          <Box label="Reporters and Pitches">
             <div className="ld-press-pt" style={{ display: "grid", gridTemplateColumns: "minmax(0,1.4fr) 60px 100px 170px 128px", gap: 10, fontSize: 13, alignItems: "center" }}>
               <b className="ld-lbl">Reporter</b><b className="ld-lbl">Fit</b><b className="ld-lbl">Pitch</b><b className="ld-lbl">Status</b><span />
               {c.pitches.map((p) => {
@@ -787,9 +787,9 @@ function ReplyRow({ r, cols, open, onToggle }: { r: Reply; cols: string; open: b
             ) : r.kind === "dnc" ? (
               <span className="ld-small">Saved as Do not contact for every desk.</span>
             ) : draft !== null ? (
-              <Box label="Reply draft"><textarea className="ld-in" aria-label="Reply draft" rows={6} style={TA} value={draft} onChange={(e) => setDraft(e.target.value)} /></Box>
+              <Box label="Reply Draft"><textarea className="ld-in" aria-label="Reply Draft" rows={6} style={TA} value={draft} onChange={(e) => setDraft(e.target.value)} /></Box>
             ) : r.draft ? (
-              <Box label="Reply draft"><span style={{ fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-line" }}>{r.draft}</span>{r.kind === "interview" && <span className="ld-small">Times come from Avery's view of your calendars. When they pick one, it lands on Interviews with a briefing.</span>}</Box>
+              <Box label="Reply Draft"><span style={{ fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-line" }}>{r.draft}</span>{r.kind === "interview" && <span className="ld-small">Times come from Avery's view of your calendars. When they pick one, it lands on Interviews with a briefing.</span>}</Box>
             ) : null}
             <ErrorLine error={save.error || approve.error || done.error} />
           </div>
@@ -897,19 +897,19 @@ function InterviewDetail({ i }: { i: Interview }) {
               {e.b.hard.map((h, n) => (
                 <Field key={n} id={`ie-h${n}`} label={h.q} top><textarea id={`ie-h${n}`} className="ld-in" rows={2} style={TA} placeholder="Your approved answer" value={h.answer} onChange={(x) => setE({ ...e, b: { ...e.b, hard: e.b.hard.map((y, j) => (j === n ? { ...y, answer: x.target.value, approved: false } : y)) } })} /></Field>
               ))}
-              <Field id="ie-dc" label="Don't claim"><input id="ie-dc" className="ld-in" value={e.b.dontClaim} onChange={(x) => setE({ ...e, b: { ...e.b, dontClaim: x.target.value } })} /></Field>
-              <Field id="ie-bio" label="Bio to send"><input id="ie-bio" className="ld-in" value={e.b.bio} onChange={(x) => setE({ ...e, b: { ...e.b, bio: x.target.value } })} /></Field>
+              <Field id="ie-dc" label="Don't Claim"><input id="ie-dc" className="ld-in" value={e.b.dontClaim} onChange={(x) => setE({ ...e, b: { ...e.b, dontClaim: x.target.value } })} /></Field>
+              <Field id="ie-bio" label="Bio to Send"><input id="ie-bio" className="ld-in" value={e.b.bio} onChange={(x) => setE({ ...e, b: { ...e.b, bio: x.target.value } })} /></Field>
               <Field id="ie-af" label="After"><input id="ie-af" className="ld-in" value={e.b.after} onChange={(x) => setE({ ...e, b: { ...e.b, after: x.target.value } })} /></Field>
             </Form>
             <span className="ld-small">Answers you write here are saved to your library as approved answers for the next interview.</span>
           </Box>
         ) : (
           <>
-            <Box label="Who you're talking to"><span style={{ fontSize: 14, lineHeight: 1.6 }}>{b.reporter || "Writing the briefing..."}</span></Box>
-            {b.points.length > 0 && <Box label="Three points to land"><ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.7, listStyle: "decimal" }}>{b.points.map((p, n) => <li key={n}>{p}</li>)}</ol></Box>}
-            {b.likely.length > 0 && <Box label="Likely questions"><div style={{ fontSize: 14, lineHeight: 1.7 }}>{b.likely.join(" · ")}</div></Box>}
+            <Box label="Who You're Talking To"><span style={{ fontSize: 14, lineHeight: 1.6 }}>{b.reporter || "Writing the briefing..."}</span></Box>
+            {b.points.length > 0 && <Box label="Three Points to Land"><ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.7, listStyle: "decimal" }}>{b.points.map((p, n) => <li key={n}>{p}</li>)}</ol></Box>}
+            {b.likely.length > 0 && <Box label="Likely Questions"><div style={{ fontSize: 14, lineHeight: 1.7 }}>{b.likely.join(" · ")}</div></Box>}
             {b.hard.length > 0 && <Box label="Hard questions and your approved answers"><KV rows={b.hard.map((h) => [h.q, h.answer || "[Your approved answer]"] as [string, string])} /></Box>}
-            {b.dontClaim && <Box label="Don't claim"><span style={{ fontSize: 14, lineHeight: 1.6 }}>{b.dontClaim}</span></Box>}
+            {b.dontClaim && <Box label="Don't Claim"><span style={{ fontSize: 14, lineHeight: 1.6 }}>{b.dontClaim}</span></Box>}
             <Box label="Logistics"><KV rows={[["Where", i.place || b.where], ["Bio to send", b.bio], ["After", b.after]]} /></Box>
           </>
         )}
@@ -996,11 +996,11 @@ function CoverageDetail({ c }: { c: N["coverage"]["list"][number] }) {
             <Field id="ce-h" label="Headline"><input id="ce-h" className="ld-in" value={e.headline} onChange={(x) => setE({ ...e, headline: x.target.value })} /></Field>
             <Field id="ce-o" label="Outlet"><input id="ce-o" className="ld-in" style={{ maxWidth: 360 }} value={e.outlet} onChange={(x) => setE({ ...e, outlet: x.target.value })} /></Field>
             <Field id="ce-r" label="Ran"><input id="ce-r" className="ld-in" style={{ maxWidth: 220 }} placeholder="Oct 12, 2026" value={e.ranOn} onChange={(x) => setE({ ...e, ranOn: x.target.value })} /></Field>
-            <Field id="ce-q" label="Your quotes used"><input id="ce-q" className="ld-in" style={{ maxWidth: 220 }} value={e.quotesUsed} onChange={(x) => setE({ ...e, quotesUsed: x.target.value })} /></Field>
+            <Field id="ce-q" label="Your Quotes Used"><input id="ce-q" className="ld-in" style={{ maxWidth: 220 }} value={e.quotesUsed} onChange={(x) => setE({ ...e, quotesUsed: x.target.value })} /></Field>
             <b>Link back</b>
-            <Seg label="Link back" value={e.backlink ? "yes" : "no"} onChange={(x) => setE({ ...e, backlink: x === "yes" })} options={[{ key: "yes", label: "Yes" }, { key: "no", label: "No" }]} />
+            <Seg label="Link Back" value={e.backlink ? "yes" : "no"} onChange={(x) => setE({ ...e, backlink: x === "yes" })} options={[{ key: "yes", label: "Yes" }, { key: "no", label: "No" }]} />
             <Field id="ce-v" label="Visits"><input id="ce-v" className="ld-in" style={{ width: 120 }} inputMode="numeric" value={e.visits} onChange={(x) => setE({ ...e, visits: x.target.value.replace(/\D/g, "") })} /></Field>
-            <Field id="ce-d" label="Demo requests"><input id="ce-d" className="ld-in" style={{ width: 120 }} inputMode="numeric" value={e.demos} onChange={(x) => setE({ ...e, demos: x.target.value.replace(/\D/g, "") })} /></Field>
+            <Field id="ce-d" label="Demo Requests"><input id="ce-d" className="ld-in" style={{ width: 120 }} inputMode="numeric" value={e.demos} onChange={(x) => setE({ ...e, demos: x.target.value.replace(/\D/g, "") })} /></Field>
           </Form>
         ) : (
           <KV
@@ -1082,7 +1082,7 @@ function Library() {
           )}
           {e.kind === "moment" && (
             <>
-              <Field id="lb-pb" label="Pitch by"><input id="lb-pb" className="ld-in" style={{ maxWidth: 220 }} placeholder="Jan 5, 2027" value={String(e.meta.pitchBy ?? "")} onChange={(x) => setE(e, { meta: { ...e.meta, pitchBy: x.target.value, alerted: false } })} /></Field>
+              <Field id="lb-pb" label="Pitch By"><input id="lb-pb" className="ld-in" style={{ maxWidth: 220 }} placeholder="Jan 5, 2027" value={String(e.meta.pitchBy ?? "")} onChange={(x) => setE(e, { meta: { ...e.meta, pitchBy: x.target.value, alerted: false } })} /></Field>
               <b>Lead</b>
               <Seg label="Lead" value={String(e.meta.lead ?? "short")} onChange={(x) => setE(e, { meta: { ...e.meta, lead: x } })} options={[{ key: "short", label: "Short" }, { key: "long", label: "Long" }]} />
             </>

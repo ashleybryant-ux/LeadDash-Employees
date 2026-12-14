@@ -44,13 +44,13 @@ export function ProjectsCard({ emp }: { emp: EmployeeRow }) {
       <div style={grid} className="ld-keep-check">
         <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
           <span className="ld-lbl">Projects</span>
-          <Row label="Where launches go" note={`${emp.name} makes a list in the Launches folder for each launch, with a task for every owner.`}>
+          <Row label="Where Launches Go" note={`${emp.name} makes a list in the Launches folder for each launch, with a task for every owner.`}>
             <span className="ld-body"><Link href="/projects">Projects</Link>, Launches folder</span>
           </Row>
-          <Row label="Morning check" note="Overdue and at-risk tasks. People get a reminder on the task; employees get one in their chat.">
+          <Row label="Morning Check" note="Overdue and at-risk tasks. People get a reminder on the task; employees get one in their chat.">
             {editing ? <Choice options={CHECK.map((c) => ({ key: c.key, label: c.label }))} value={d.checkTime} onChange={(v) => setD({ ...d, checkTime: v })} /> : <span className="ld-body">{CHECK.find((c) => c.key === s.checkTime)?.label}</span>}
           </Row>
-          <Row label="Status report">
+          <Row label="Status Report">
             {editing ? <Choice options={[{ key: "5", label: "Friday" }, { key: "1", label: "Monday" }]} value={String(d.reportDay) as "1" | "5"} onChange={(v) => setD({ ...d, reportDay: Number(v) as 1 | 5 })} /> : <span className="ld-body">{s.reportDay === 1 ? "Monday" : "Friday"}</span>}
           </Row>
           <ErrorLine error={save.error} />
@@ -92,15 +92,15 @@ export function MeetingsCard({ emp }: { emp: EmployeeRow }) {
       <div style={grid} className="ld-keep-check">
         <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
           <span className="ld-lbl">Meetings</span>
-          <Row label="Meeting link" note={editing ? `Google Meet comes with your Google connection. Zoom needs Zoom connected on Integrations${s.zoom ? "" : " (not connected yet)"}.` : undefined}>
+          <Row label="Meeting Link" note={editing ? `Google Meet comes with your Google connection. Zoom needs Zoom connected on Integrations${s.zoom ? "" : " (not connected yet)"}.` : undefined}>
             {editing ? <Choice options={[{ key: "meet", label: "Google Meet" }, { key: "zoom", label: "Zoom" }]} value={d.meetingLink} onChange={(v) => setD({ ...d, meetingLink: v })} /> : <span className="ld-body">{s.meetingLink === "zoom" ? "Zoom" : "Google Meet"}{!s.google && " · Connect Google on Integrations to send invites"}</span>}
           </Row>
-          <Row label="Repeating meetings">
+          <Row label="Repeating Meetings">
             {editing ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {d.recurring.map((r, i) => (
                   <div key={r.id || i} style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 10, borderBottom: "1px dashed #e3e9e6" }}>
-                    <input className="ld-in" aria-label="Meeting name" value={r.name} onChange={(e) => setRow(i, { name: e.target.value })} />
+                    <input className="ld-in" aria-label="Meeting Name" value={r.name} onChange={(e) => setRow(i, { name: e.target.value })} />
                     <div className="ld-keep" style={RQ}>
                       <select className="ld-in" aria-label="Day" value={r.day} onChange={(e) => setRow(i, { day: Number(e.target.value) })}>{DAYS.map((dn, k) => <option key={dn} value={k}>{dn}</option>)}</select>
                       <select className="ld-in" aria-label="Time" value={r.time} onChange={(e) => setRow(i, { time: e.target.value })}>{TIMES.map((t) => <option key={t.v} value={t.v}>{t.label}</option>)}</select>
@@ -140,10 +140,10 @@ export function MeetingsCard({ emp }: { emp: EmployeeRow }) {
               <span className="ld-body">None yet. Press Edit and Add meeting.</span>
             )}
           </Row>
-          <Row label="Agenda goes out">
+          <Row label="Agenda Goes Out">
             {editing ? <Choice options={[{ key: "day_before", label: "The day before at 4:00 PM" }, { key: "morning_of", label: "The Morning Of" }]} value={d.agendaWhen} onChange={(v) => setD({ ...d, agendaWhen: v })} /> : <span className="ld-body">{s.agendaWhen === "morning_of" ? "The morning of, at 7:00 AM" : "The day before at 4:00 PM"}</span>}
           </Row>
-          <Row label="After the meeting" note={editing ? "A transcript needs Zoom with cloud recording." : undefined}>
+          <Row label="After the Meeting" note={editing ? "A transcript needs Zoom with cloud recording." : undefined}>
             {editing ? <Choice options={[{ key: "notes", label: "Ask me for notes" }, { key: "zoom", label: "Use the Zoom transcript" }]} value={d.afterMeeting} onChange={(v) => setD({ ...d, afterMeeting: v })} /> : <span className="ld-body">{s.afterMeeting === "zoom" ? "Use the Zoom transcript" : `Ask me for notes. Paste them on the Past tab or in ${emp.name}'s chat.`}</span>}
           </Row>
           <ErrorLine error={save.error} />
@@ -183,19 +183,19 @@ export function NotetakerCard({ emp }: { emp: EmployeeRow }) {
           <Row label="Joins" note="From every calendar on Integrations: Zoom, Google Meet and Teams links. Busy-only calendars hide their links.">
             {editing ? <Choice options={[{ key: "mine", label: "Meetings I set up" }, { key: "any", label: "Every meeting with a video link" }, { key: "picked", label: "Only meetings I turn on" }]} value={d.joins} onChange={(v) => setD({ ...d, joins: v })} /> : <span className="ld-body">{JOINS_LABEL[s.joins]}</span>}
           </Row>
-          <Row label="Never joins" note={editing ? "Separate words with commas. Anything with a leaddash.io link is never joined either." : undefined}>
+          <Row label="Never Joins" note={editing ? "Separate words with commas. Anything with a leaddash.io link is never joined either." : undefined}>
             <span className="ld-body">
               <b>Client sessions, always.</b> Any event whose title, description or place has one of these words:
             </span>
-            {editing ? <input className="ld-in" aria-label="Never-join words" value={d.skipWords} maxLength={500} onChange={(e) => setD({ ...d, skipWords: e.target.value })} /> : <span className="ld-body">{s.skipWords || <span className="ld-muted">No words set</span>}</span>}
+            {editing ? <input className="ld-in" aria-label="Never-Join Words" value={d.skipWords} maxLength={500} onChange={(e) => setD({ ...d, skipWords: e.target.value })} /> : <span className="ld-body">{s.skipWords || <span className="ld-muted">No words set</span>}</span>}
           </Row>
-          <Row label="Name in the meeting" note="His portrait shows as his camera.">
-            {editing ? <input className="ld-in" style={{ maxWidth: 420 }} aria-label="Name in the meeting" placeholder={s.botNameShown} value={d.botName} maxLength={60} onChange={(e) => setD({ ...d, botName: e.target.value })} /> : <span className="ld-body">{s.botNameShown}</span>}
+          <Row label="Name in the Meeting" note="His portrait shows as his camera.">
+            {editing ? <input className="ld-in" style={{ maxWidth: 420 }} aria-label="Name in the Meeting" placeholder={s.botNameShown} value={d.botName} maxLength={60} onChange={(e) => setD({ ...d, botName: e.target.value })} /> : <span className="ld-body">{s.botNameShown}</span>}
           </Row>
-          <Row label="When he joins" note="Some states require everyone's consent to record.">
+          <Row label="When He Joins" note="Some states require everyone's consent to record.">
             <span className="ld-body">{`Posts in the meeting chat: "${s.joinMessage}"`}</span>
           </Row>
-          <Row label="Notes go to" note="Simone always gets them, and action items go to Nora.">
+          <Row label="Notes Go To" note="Simone always gets them, and action items go to Nora.">
             {editing ? <Choice options={[{ key: "me", label: "Only Me" }, { key: "everyone", label: "Everyone Invited" }]} value={d.notesTo} onChange={(v) => setD({ ...d, notesTo: v })} /> : <span className="ld-body">{s.notesTo === "everyone" ? "Everyone invited" : "Only you"}</span>}
           </Row>
           <Row label="Recording" note={editing ? "The transcript and notes are kept either way." : undefined}>

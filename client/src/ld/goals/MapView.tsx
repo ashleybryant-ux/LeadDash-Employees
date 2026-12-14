@@ -78,9 +78,9 @@ export function MapView({ c }: { c: GoalsCtx }) {
         </svg>
       </div>
       <div className="gp-zoom">
-        <button type="button" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.6, z + 0.1))}>+</button>
-        <button type="button" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.3, z - 0.1))}>−</button>
-        <button type="button" aria-label="Fit the map" onClick={fit} style={{ fontSize: 11 }}>Fit</button>
+        <button type="button" aria-label="Zoom In" onClick={() => setZoom((z) => Math.min(1.6, z + 0.1))}>+</button>
+        <button type="button" aria-label="Zoom Out" onClick={() => setZoom((z) => Math.max(0.3, z - 0.1))}>−</button>
+        <button type="button" aria-label="Fit the Map" onClick={fit} style={{ fontSize: 11 }}>Fit</button>
       </div>
     </div>
   );

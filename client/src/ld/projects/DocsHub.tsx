@@ -15,7 +15,7 @@ import { DocShare } from "./DocShare";
  */
 
 type Tab = "all" | "mine" | "shared" | "private" | "boards" | "forms" | "archived";
-const TABS: [Tab, string][] = [["all", "All"], ["mine", "Mine"], ["shared", "Shared with me"], ["private", "Private"], ["boards", "Whiteboards"], ["forms", "Forms"], ["archived", "Archived"]];
+const TABS: [Tab, string][] = [["all", "All"], ["mine", "Mine"], ["shared", "Shared with Me"], ["private", "Private"], ["boards", "Whiteboards"], ["forms", "Forms"], ["archived", "Archived"]];
 const ICON = { doc: "D", board: "W", form: "F" } as const;
 const fmtAt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 
@@ -102,7 +102,7 @@ export function DocsHub({ orgId, onPick, refresh, start }: { orgId: number; onPi
           </select>
         </span>
         <span className="gp-tool-r">
-          <input className="gp-srch" style={{ width: 280 }} placeholder="Search docs and what is in them" aria-label="Search docs" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="gp-srch" style={{ width: 280 }} placeholder="Search docs and what is in them" aria-label="Search Docs" value={q} onChange={(e) => setQ(e.target.value)} />
         </span>
       </div>
       <div className="gp-canvas" style={{ flexDirection: "column" }}>

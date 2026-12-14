@@ -49,7 +49,7 @@ function SceneProgress({ v }: { v: SceneV }) {
         <span>{label}</span>
         <span className="ld-vprog-pct">{`${pct}%`}</span>
       </div>
-      <div className="ld-vprog-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Making the scene">
+      <div className="ld-vprog-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Making the Scene">
         <div className="ld-vprog-fill" style={{ width: `${pct}%` }} />
       </div>
       <div className="ld-vprog-steps">
@@ -171,7 +171,7 @@ function ShotRow({ v, s, i, busy }: { v: SceneV; s: Shot; i: number; busy: boole
       {edit && (
         <div className="ld-sc-form ld-sc-shotedit">
           <span className="ld-lbl">Who speaks</span>
-          <select className="ld-in xs" aria-label="Who speaks" value={who} onChange={(e) => setWho(e.target.value)}>
+          <select className="ld-in xs" aria-label="Who Speaks" value={who} onChange={(e) => setWho(e.target.value)}>
             {cast.map((c) => (
               <option key={c.index} value={c.name}>{c.name}</option>
             ))}
@@ -180,7 +180,7 @@ function ShotRow({ v, s, i, busy }: { v: SceneV; s: Shot; i: number; busy: boole
           <span className="ld-lbl">Line</span>
           <input className="ld-in xs" aria-label="Line" value={line} disabled={!who} maxLength={200} onChange={(e) => setLine(e.target.value)} />
           <span className="ld-lbl">What we see</span>
-          <input className="ld-in xs" aria-label="What we see" value={see} maxLength={600} onChange={(e) => setSee(e.target.value)} />
+          <input className="ld-in xs" aria-label="What We See" value={see} maxLength={600} onChange={(e) => setSee(e.target.value)} />
           <span />
           <div className="ld-row" style={{ justifyContent: "flex-end", gap: 8 }}>
             <button type="button" className="ld-btn" style={{ width: 100 }} onClick={() => setEdit(false)}>Cancel</button>
@@ -272,7 +272,7 @@ export function SceneCard({ id, bare = false }: { id: number; bare?: boolean }) 
       {rewriting && (
         <div className="ld-sc-form">
           <span className="ld-lbl">Change</span>
-          <input className="ld-in xs" aria-label="What to change" value={change} placeholder="Make it funnier, add her boss, end on a twist" onChange={(e) => setChange(e.target.value)} />
+          <input className="ld-in xs" aria-label="What to Change" value={change} placeholder="Make it funnier, add her boss, end on a twist" onChange={(e) => setChange(e.target.value)} />
           <span />
           <div className="ld-row" style={{ justifyContent: "flex-end", gap: 8 }}>
             <button type="button" className="ld-btn" style={{ width: 100 }} onClick={() => setRewriting(false)}>Cancel</button>

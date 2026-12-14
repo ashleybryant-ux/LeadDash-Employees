@@ -35,7 +35,7 @@ function FindTime({ orgId, taskId, hasTime, defaultMinutes, onDone }: { orgId: n
     <div className="gp-ft" onClick={(e) => e.stopPropagation()}>
       <div className="gp-ft-f">
         <span className="ld-lbl">How long</span>
-        <span className="gp-ft-c" role="radiogroup" aria-label="How long">
+        <span className="gp-ft-c" role="radiogroup" aria-label="How Long">
           {LENGTHS.map((x) => (
             <button key={x.m} type="button" role="radio" aria-checked={minutes === x.m} className={`ld-chip ${minutes === x.m ? "on" : ""}`} onClick={() => { setMinutes(x.m); look(x.m, when); }}>{x.label}</button>
           ))}
@@ -127,7 +127,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
     <div className="gp-home">
       <div className="gp-home-l">
         {need.length > 0 && (
-          <section className="gp-hcard attn" aria-label="Needs attention">
+          <section className="gp-hcard attn" aria-label="Needs Attention">
             <div className="gp-hch">
               <b>Needs attention <span className="ld-muted">{d.attentionTotal}</span></b>
               <span className="ld-small ld-muted">Your tasks with no date, past due, or moved 3 times</span>
@@ -158,7 +158,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
           <div className="gp-hch"><b>Today <span className="ld-muted">{d.todayTasks.length}</span></b></div>
           {d.todayTasks.length ? d.todayTasks.map((t) => row(t)) : <div className="gp-hempty">Nothing due today.</div>}
         </section>
-        <section className="gp-hcard" aria-label="Next 7 days">
+        <section className="gp-hcard" aria-label="Next 7 Days">
           <div className="gp-hch"><b>Next 7 days <span className="ld-muted">{d.week.length}</span></b></div>
           {d.week.length ? week.map((t) => row(t)) : <div className="gp-hempty">Nothing else due in the next 7 days.</div>}
           {d.week.length > 5 && <button type="button" className="gp-addrow" onClick={() => setWeekAll((v) => !v)}>{weekAll ? "Show fewer" : `${d.week.length - 5} more`}</button>}
@@ -177,7 +177,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
         )}
       </div>
       <div className="gp-home-r">
-        <section className="gp-hcard" aria-label="AI team today">
+        <section className="gp-hcard" aria-label="AI Team Today">
           <div className="gp-hch"><b>AI team today</b></div>
           {d.team.filter((e) => e.active).map((e) => (
             <div key={e.id} className="gp-hteam">

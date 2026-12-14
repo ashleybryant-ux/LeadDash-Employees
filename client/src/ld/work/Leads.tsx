@@ -92,10 +92,10 @@ export default function Leads({ emp }: { emp: EmployeeRow }) {
               {isOpen && (
                 <div className="ld-expand" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) 128px", gap: 24 }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                    <KV label="They wrote">{l.message || "No message."}</KV>
-                    {l.company && <KV label="Practice or company">{l.company}</KV>}
+                    <KV label="They Wrote">{l.message || "No message."}</KV>
+                    {l.company && <KV label="Practice or Company">{l.company}</KV>}
                     <KV label="Contact">{[l.email, l.phone].filter(Boolean).join(" · ") || "None given"}</KV>
-                    <KV label="Came in">{`${l.source}, ${long(l.createdAt, tz)}`}</KV>
+                    <KV label="Came In">{`${l.source}, ${long(l.createdAt, tz)}`}</KV>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
                     {l.reply ? (

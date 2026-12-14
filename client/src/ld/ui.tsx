@@ -183,8 +183,8 @@ export function Rail({ active }: { active: RailKey }) {
     <>
     <NextUpBar />
     <nav aria-label="Main" className="ld-rail">
-      <button type="button" className="ld-rail-ws" aria-label="Switch workspace" aria-haspopup="menu" aria-expanded={switcher} onClick={() => setSwitcher((v) => !v)}>
-        <img src="/brand/icon.png" alt="" width={36} height={36} style={{ display: "block", width: 36, height: 36, borderRadius: 9, flexShrink: 0 }} />
+      <button type="button" className="ld-rail-ws" aria-label="Switch Workspace" aria-haspopup="menu" aria-expanded={switcher} onClick={() => setSwitcher((v) => !v)}>
+        {currentOrg ? <OrgLogo name={currentOrg.name} src={currentOrg.logoUrl} size={36} /> : <img src="/brand/icon.png" alt="" width={36} height={36} style={{ display: "block", width: 36, height: 36, borderRadius: 9, flexShrink: 0 }} />}
         <span style={{ minWidth: 0, flex: 1 }}>
           <span className="ld-rail-wsn gp-ell">{currentOrg?.name ?? "Choose a workspace"}</span>
           <span className="ld-rail-wsp">LeadDash Employees</span>
@@ -211,7 +211,7 @@ export function Rail({ active }: { active: RailKey }) {
       </div>
       <div className="ld-rail-foot">
         <a href="mailto:info@leaddash.io" className="ld-nav">Help</a>
-        <button type="button" className="ld-rail-me" aria-label="My account" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+        <button type="button" className="ld-rail-me" aria-label="My Account" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
           <PersonAvatar name={user?.name || user?.email || "?"} src={user?.avatarUrl} size={32} />
           <span className="gp-ell" style={{ fontWeight: 700 }}>{user?.name || user?.email || "My account"}</span>
         </button>
@@ -387,7 +387,7 @@ export function Switcher({ onClose, style, className }: { onClose: () => void; s
               <label className="ld-lbl" htmlFor="ws-owner">Owner email (optional)</label>
               <input id="ws-owner" className="ld-in" type="email" value={owner} onChange={(e) => setOwner(e.target.value)} />
               <span className="ld-lbl">Organization type</span>
-              <div className="ld-orgtypes" role="radiogroup" aria-label="Organization type">
+              <div className="ld-orgtypes" role="radiogroup" aria-label="Organization Type">
                 {ORG_TYPE_CHOICES.map((t) => (
                   <label key={t.key} className="ld-orgtype">
                     <input type="radio" name="ws-orgtype" checked={orgType === t.key} onChange={() => setOrgType(t.key)} />
@@ -497,7 +497,7 @@ export function ChatList({ activeKind, mode = "chat" }: { activeKind: string | n
           {elsewhere.elsewhere > 0 && <span style={badge} aria-label={`${elsewhere.elsewhere} unread in other workspaces`}>{elsewhere.elsewhere}</span>}
           {Icons.chevron}
         </button>
-        <Link href="/account" className="ld-mobile-only" aria-label="My account" style={{ textDecoration: "none" }}>
+        <Link href="/account" className="ld-mobile-only" aria-label="My Account" style={{ textDecoration: "none" }}>
           <PersonAvatar name={user?.name || user?.email || "?"} src={user?.avatarUrl} size={32} />
         </Link>
         {switcher && <Switcher onClose={() => setSwitcher(false)} className="ld-switcher-pop" style={{ position: "fixed", left: "calc(var(--ld-railw) + 12px)", top: 52 }} />}
@@ -603,7 +603,7 @@ function TeamGroup({ activeKind }: { activeKind: string | null }) {
           go(`/chats/search${q2.trim() ? `?q=${encodeURIComponent(q2.trim())}` : ""}`);
         }}
       >
-        <input className="ld-in" value={q2} placeholder="Search messages, people, files" aria-label="Search team chat" onChange={(e) => setQ2(e.target.value)} />
+        <input className="ld-in" value={q2} placeholder="Search messages, people, files" aria-label="Search Team Chat" onChange={(e) => setQ2(e.target.value)} />
       </form>
       <div className="ld-tpills">
         {pill("unreads", "Unreads", d.counts.unread)}
@@ -632,7 +632,7 @@ function TeamGroup({ activeKind }: { activeKind: string | null }) {
       )}
       <div className="ld-tgroup">
         <span>Channels</span>
-        <Menu label="Add a channel" button="+" buttonClass="ld-tadd">
+        <Menu label="Add a Channel" button="+" buttonClass="ld-tadd">
           {(close) => (
             <>
               <button type="button" role="menuitem" onClick={() => { setNewChannel(true); close(); }}>New Channel</button>
@@ -712,8 +712,8 @@ export function ClientNamesSwitch({ style }: { style?: React.CSSProperties }) {
   });
   const mode = setNameMode.variables?.mode ?? nameMode.data?.mode ?? "show";
   return (
-    <div className="ld-pg-toggle ld-names" role="radiogroup" aria-label="Client names" title="How client names show on your screen: in full, as first initial and last name, or hidden" style={style}>
-      <span className="ld-names-lbl" aria-hidden="true">{NAME_ICONS.lock}<span>Client names</span></span>
+    <div className="ld-pg-toggle ld-names" role="radiogroup" aria-label="Client Names" title="How client names show on your screen: in full, as first initial and last name, or hidden" style={style}>
+      <span className="ld-names-lbl" aria-hidden="true">{NAME_ICONS.lock}<span>Client Names</span></span>
       {(["show", "initial", "hide"] as const).map((m) => (
         <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""} disabled={setNameMode.isPending} onClick={() => mode !== m && setNameMode.mutate({ mode: m })}>
           {NAME_ICONS[m]}
@@ -749,7 +749,7 @@ export function EmpHeader({ emp, active, base }: { emp: Emp; active: "chat" | "w
     <>
     <header className="ld-emphead" style={{ boxSizing: "border-box", minHeight: 72, padding: "8px 24px", background: "var(--ld-surface)", borderBottom: "1px solid var(--ld-line)", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "8px 16px", position: "sticky", top: 0, zIndex: 10 }}>
       <div className="ld-row ld-emphead-who" style={{ gap: 12 }}>
-        <Link href="/chats?list=1" className="ld-mobile-only" aria-label="Back to chats" style={{ color: "var(--ld-ink)", display: "flex" }}>
+        <Link href="/chats?list=1" className="ld-mobile-only" aria-label="Back to Chats" style={{ color: "var(--ld-ink)", display: "flex" }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
         </Link>
         <Avatar name={emp.name} kind={emp.kind} src={emp.avatar} size={44} />
@@ -759,7 +759,7 @@ export function EmpHeader({ emp, active, base }: { emp: Emp; active: "chat" | "w
         </span>
         {clientInfo && <span className="ld-pill blue ld-emphead-ci" title="Works with client information, on providers under a signed BAA. The Show, Initial and Hide switch sets how client names show on your screen; notices carry initials.">Client info</span>}
       </div>
-      <nav aria-label="Employee views" className="ld-emptabs" style={{ display: "flex", gap: 6, background: "var(--ld-faint2)", padding: 4, borderRadius: 12 }}>
+      <nav aria-label="Employee Views" className="ld-emptabs" style={{ display: "flex", gap: 6, background: "var(--ld-faint2)", padding: 4, borderRadius: 12 }}>
         <Link href={base} style={tab(active === "chat")} className="ld-tablink">Chat</Link>
         {work && <Link href={`${base}/work`} style={tab(active === "work")}>{work}</Link>}
         {emp.kind === "video" && <Link href={`${base}/broll`} style={tab(active === "broll")}>B-roll</Link>}

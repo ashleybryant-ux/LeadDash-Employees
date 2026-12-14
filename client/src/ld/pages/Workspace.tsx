@@ -102,7 +102,7 @@ function OnTheirOwn() {
             type="button"
             role="switch"
             aria-checked={on}
-            aria-label="Work on their own"
+            aria-label="Work on Their Own"
             className={`gp-switch ${on ? "on" : ""}`}
             disabled={!canChange || set.isPending}
             onClick={() => set.mutate({ id: currentOrg.id, quiet: on })}
@@ -277,7 +277,7 @@ export default function Workspace() {
         {editing === "about" && f ? (
           <div className="ld-kv">
             <span className="ld-k" style={kStart}>Organization type</span>
-            <div className="ld-orgtypes" role="radiogroup" aria-label="Organization type">
+            <div className="ld-orgtypes" role="radiogroup" aria-label="Organization Type">
               {ORG_TYPES.map((t) => (
                 <label key={t.key} className="ld-orgtype">
                   <input type="radio" name="w-orgtype" checked={f.orgType === t.key} onChange={() => setF((p) => (p ? { ...p, orgType: t.key } : p))} />

@@ -49,7 +49,7 @@ export function TemplatesPage({ orgId, onPick, onOpenTask, refresh }: { orgId: n
           {shown.map((t) =>
             editing?.id === t.id ? (
               <div key={t.id} className="gp-tpl">
-                <input className="ld-in xs" aria-label="Template name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                <input className="ld-in xs" aria-label="Template Name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
                 <textarea className="ld-ta" rows={2} aria-label="Description" placeholder="What it's for" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
                 <span className="ld-row">
                   <button type="button" className="ld-btn sm" onClick={() => setEditing(null)}>Cancel</button>
@@ -180,7 +180,7 @@ export function SaveTemplate({ orgId, kind, sourceId, name, onClose }: { orgId: 
   const [desc, setDesc] = React.useState("");
   const [done, setDone] = React.useState(false);
   return (
-    <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Save as a template">
+    <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Save as a Template">
       <div className="gp-mbox" style={{ width: 560 }}>
         <div className="ld-between gp-mhead">
           <b style={{ fontSize: 17 }}>{done ? "Saved" : `Save this ${kind} as a template`}</b>

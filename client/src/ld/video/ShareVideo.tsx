@@ -93,11 +93,11 @@ export function useVideoShare({ source, id, title, fileUrl, small }: { source: S
   );
 
   const panel = open ? (
-    <div className="ld-vshare" role="region" aria-label="Share this video">
+    <div className="ld-vshare" role="region" aria-label="Share This Video">
       {link ? (
         <>
           <div className="ld-vshare-link">
-            <input className="ld-in" readOnly value={link} aria-label="Watch link" onFocus={(e) => e.currentTarget.select()} />
+            <input className="ld-in" readOnly value={link} aria-label="Watch Link" onFocus={(e) => e.currentTarget.select()} />
           </div>
           <div className="ld-vshare-btns">
             <button type="button" className="ld-btn p" onClick={() => copy(link)}>{copied ? "Link copied" : "Copy link"}</button>

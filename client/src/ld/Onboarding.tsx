@@ -256,7 +256,7 @@ function AssignmentEditor({ emp, templates, task, onDone }: { emp: EmployeeRow; 
               <>
                 <label className="ld-lbl" htmlFor="as-md">Day of month and time</label>
                 <div className="ld-row">
-                  <input id="as-md" className="ld-in" style={{ width: 60 }} value={monthDay} inputMode="numeric" onChange={(e) => setMonthDay(e.target.value)} aria-label="Day of month" />
+                  <input id="as-md" className="ld-in" style={{ width: 60 }} value={monthDay} inputMode="numeric" onChange={(e) => setMonthDay(e.target.value)} aria-label="Day of Month" />
                   <input className="ld-in" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" />
                 </div>
               </>

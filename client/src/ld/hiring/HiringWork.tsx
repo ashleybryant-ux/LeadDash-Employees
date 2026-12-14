@@ -689,7 +689,7 @@ function OfferBox({ p }: { p: Person }) {
         </>
       ) : editing ? (
         <>
-          <textarea className="ld-ta" rows={12} value={letter} onChange={(e) => setLetter(e.target.value)} aria-label="Offer letter" />
+          <textarea className="ld-ta" rows={12} value={letter} onChange={(e) => setLetter(e.target.value)} aria-label="Offer Letter" />
           <div className="ld-row">
             <button type="button" className="ld-btn" onClick={() => { setEditing(false); setLetter(hire.offerLetter ?? ""); }}>Cancel</button>
             <button type="button" className="ld-btn p" disabled={save.isPending} onClick={() => save.mutate({ organizationId: currentOrgId, id: p.id, letter })}>Save</button>
@@ -829,9 +829,9 @@ function ProspectDetail({ p }: { p: Person }) {
   return (
     <div className="ld-expand" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1.3fr) 128px", gap: 28 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-        <KV label="For role">{p.roleTitle ?? "Any open role"}</KV>
-        {p.fitReason && <KV label="Why they fit">{p.fitReason}</KV>}
-        {p.email && <KV label="Work email">{p.email}</KV>}
+        <KV label="For Role">{p.roleTitle ?? "Any open role"}</KV>
+        {p.fitReason && <KV label="Why They Fit">{p.fitReason}</KV>}
+        {p.email && <KV label="Work Email">{p.email}</KV>}
         {p.sourceUrl && (
           <KV label="Source">
             <a href={p.sourceUrl} target="_blank" rel="noreferrer noopener" style={{ fontWeight: 600 }}>

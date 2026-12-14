@@ -76,7 +76,7 @@ export function UsageCard() {
                     </button>
                   )}
                 </div>
-                <div className="ld-hours-bar" role="progressbar" aria-label="Work hours left" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((b.planLeftMinutes ?? 0) / Math.max(1, b.planMinutes ?? 0)) * 100)}>
+                <div className="ld-hours-bar" role="progressbar" aria-label="Work Hours Left" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((b.planLeftMinutes ?? 0) / Math.max(1, b.planMinutes ?? 0)) * 100)}>
                   <i style={{ width: `${Math.min(100, Math.round(((b.planLeftMinutes ?? 0) / Math.max(1, b.planMinutes ?? 0)) * 100))}%` }} />
                 </div>
                 {b.packMinutes > 0 && <span className="ld-small ld-muted">Plus {num1(b.packMinutes / 60)} bought hours, good through {b.packsGoodThrough}</span>}

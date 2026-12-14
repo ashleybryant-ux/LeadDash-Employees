@@ -130,7 +130,7 @@ function AddStyle({ onSaved, onCancel }: { onSaved: (key: string) => void; onCan
         {refs.map((u) => (
           <span key={u} className="ld-sty-ref">
             <img src={u} alt="" />
-            <button type="button" aria-label="Remove picture" onClick={() => setRefs(refs.filter((x) => x !== u))}>✕</button>
+            <button type="button" aria-label="Remove Picture" onClick={() => setRefs(refs.filter((x) => x !== u))}>✕</button>
           </span>
         ))}
         {refs.length < 3 && (

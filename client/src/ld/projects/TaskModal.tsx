@@ -159,7 +159,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
           )}
           {canEdit && <button type="button" className="ld-btn sm" onClick={onEdit}>Edit</button>}
           {onSaveTemplate && (
-            <Menu label="Task options">
+            <Menu label="Task Options">
               {(close) => (
                 <>
                   <button type="button" role="menuitem" onClick={() => { onSaveTemplate(t.id); close(); }}>Save as a Template</button>
@@ -247,7 +247,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
           ))}
           {canEdit && (
             <div className="ld-row" style={{ marginTop: 6 }}>
-              <input className="ld-in xs" aria-label="New subtask" placeholder="Add a subtask, then Enter" value={sub} onChange={(e) => setSub(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && sub.trim()) { create.mutate({ organizationId: orgId, listId: d.list.id, parentId: t.id, name: sub }); setSub(""); } }} />
+              <input className="ld-in xs" aria-label="New Subtask" placeholder="Add a subtask, then Enter" value={sub} onChange={(e) => setSub(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && sub.trim()) { create.mutate({ organizationId: orgId, listId: d.list.id, parentId: t.id, name: sub }); setSub(""); } }} />
             </div>
           )}
         </div>
@@ -260,7 +260,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
             <span style={x.done ? { textDecoration: "line-through", color: "var(--ld-muted)" } : undefined}>{x.text}</span>
           </label>
         ))}
-        {canEdit && <input className="ld-in xs" aria-label="New checklist item" placeholder="Add an item, then Enter" value={item} onChange={(e) => setItem(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && item.trim()) { up.mutate({ organizationId: orgId, id: t.id, patch: { checklist: [...d.task.checklistItems, { text: item.trim(), done: false }] } }); setItem(""); } }} />}
+        {canEdit && <input className="ld-in xs" aria-label="New Checklist Item" placeholder="Add an item, then Enter" value={item} onChange={(e) => setItem(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && item.trim()) { up.mutate({ organizationId: orgId, id: t.id, patch: { checklist: [...d.task.checklistItems, { text: item.trim(), done: false }] } }); setItem(""); } }} />}
       </div>
       <div>
         <b className="gp-sub-h ld-between">
@@ -340,7 +340,7 @@ function Linked({ orgId, d, canEdit, onOpen, refresh }: { orgId: number; d: Deta
       </div>
       {adding && (
         <div className="ld-row">
-          <select className="ld-in xs" style={{ flex: 1 }} aria-label="Task to link" value={other} onChange={(e) => setOther(e.target.value ? Number(e.target.value) : "")}>
+          <select className="ld-in xs" style={{ flex: 1 }} aria-label="Task to Link" value={other} onChange={(e) => setOther(e.target.value ? Number(e.target.value) : "")}>
             <option value="">Pick a task</option>
             {d.pickable.map((x) => (
               <option key={x.id} value={x.id}>{x.name}{x.listName ? ` (${x.listName})` : ""}</option>
@@ -393,9 +393,9 @@ function TimeBox({ orgId, d, canEdit, me, person, refresh }: { orgId: number; d:
       </b>
       <div className="gp-timer">
         {mine ? (
-          <button type="button" className="gp-stop" aria-label="Stop my timer" disabled={stop.isPending} onClick={() => stop.mutate({ organizationId: orgId })} />
+          <button type="button" className="gp-stop" aria-label="Stop My Timer" disabled={stop.isPending} onClick={() => stop.mutate({ organizationId: orgId })} />
         ) : (
-          <button type="button" className="gp-play" aria-label="Start my timer" disabled={!canEdit || start.isPending} onClick={() => start.mutate({ organizationId: orgId, taskId: t.id })} />
+          <button type="button" className="gp-play" aria-label="Start My Timer" disabled={!canEdit || start.isPending} onClick={() => start.mutate({ organizationId: orgId, taskId: t.id })} />
         )}
         <span className="big">{mine ? elapsed(mine.startedAt) : other ? elapsed(other.startedAt) : fmtMin(total)}</span>
         <span>{mine ? "Your timer is running" : other ? `${other.whoName.split(" ")[0]}'s timer is running` : canEdit ? "Start the timer" : "Tracked"}</span>
@@ -424,20 +424,20 @@ function TimeBox({ orgId, d, canEdit, me, person, refresh }: { orgId: number; d:
             </span>
             <span className="ld-small ld-muted">{fmtYmd(e.day)}</span>
             <span>{fmtMin(e.minutes ?? 0)}</span>
-            {canEdit ? <button type="button" className="gp-x" aria-label="Remove this time" onClick={() => removeTime.mutate({ organizationId: orgId, id: e.id })}>×</button> : <span />}
+            {canEdit ? <button type="button" className="gp-x" aria-label="Remove This Time" onClick={() => removeTime.mutate({ organizationId: orgId, id: e.id })}>×</button> : <span />}
           </div>
         ))}
       {form && (
         <div className="gp-addtime">
-          <select className="ld-in xs" aria-label="Whose time" value={form.who} onChange={(e) => setForm({ ...form, who: e.target.value })}>
+          <select className="ld-in xs" aria-label="Whose Time" value={form.who} onChange={(e) => setForm({ ...form, who: e.target.value })}>
             {d.people.length === 0 && me && <option value={`user:${me.id}`}>{me.name}</option>}
             {d.people.map((p) => (
               <option key={`${p.type}:${p.id}`} value={`${p.type}:${p.id}`}>{p.name}</option>
             ))}
           </select>
           <input className="ld-in xs" aria-label="Day (MM/DD/YYYY)" placeholder="MM/DD/YYYY" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} />
-          <input className="ld-in xs" aria-label="How long" placeholder="1h 30m" value={form.dur} onChange={(e) => setForm({ ...form, dur: e.target.value })} />
-          <input className="ld-in xs" aria-label="What it was" placeholder="What it was" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+          <input className="ld-in xs" aria-label="How Long" placeholder="1h 30m" value={form.dur} onChange={(e) => setForm({ ...form, dur: e.target.value })} />
+          <input className="ld-in xs" aria-label="What it Was" placeholder="What it was" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           <label className="ld-row ld-small"><input type="checkbox" checked={form.billable} onChange={(e) => setForm({ ...form, billable: e.target.checked })} /> Billable</label>
           <span className="ld-row">
             <button type="button" className="ld-btn sm" onClick={() => { setForm(null); setErr(null); }}>Cancel</button>
@@ -640,7 +640,7 @@ function EditTask({ orgId, d, onDone, onClose }: { orgId: number; d: Detail; onD
           </select>
           {f.repeatOn && r.every > 1 && (
             <>
-              <input className="ld-in xs" style={{ width: 60 }} aria-label="How many" inputMode="numeric" value={r.every} onChange={(e) => setR({ every: Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1) })} />
+              <input className="ld-in xs" style={{ width: 60 }} aria-label="How Many" inputMode="numeric" value={r.every} onChange={(e) => setR({ every: Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1) })} />
               <select className="ld-in xs" style={{ width: 100 }} aria-label="Unit" value={r.unit} onChange={(e) => setR({ unit: e.target.value as Repeat["unit"] })}>
                 <option value="day">days</option>
                 <option value="week">weeks</option>
@@ -650,7 +650,7 @@ function EditTask({ orgId, d, onDone, onClose }: { orgId: number; d: Detail; onD
             </>
           )}
           {f.repeatOn && r.unit === "week" && (
-            <span className="gp-days" role="group" aria-label="Days of the week">
+            <span className="gp-days" role="group" aria-label="Days of the Week">
               {["S", "M", "T", "W", "T", "F", "S"].map((x, i) => {
                 const on = (r.days ?? []).includes(i);
                 return (
@@ -676,7 +676,7 @@ function EditTask({ orgId, d, onDone, onClose }: { orgId: number; d: Detail; onD
                 <option value="count">Ends after a number</option>
               </select>
               {r.ends === "date" && <input className="ld-in xs" style={{ width: 130 }} aria-label="Ends on (MM/DD/YYYY)" placeholder="MM/DD/YYYY" value={f.until} onChange={(e) => setF({ ...f, until: e.target.value })} />}
-              {r.ends === "count" && <input className="ld-in xs" style={{ width: 80 }} aria-label="How many times" inputMode="numeric" value={r.count ?? ""} onChange={(e) => setR({ count: Number(e.target.value.replace(/\D/g, "")) || undefined })} />}
+              {r.ends === "count" && <input className="ld-in xs" style={{ width: 80 }} aria-label="How Many Times" inputMode="numeric" value={r.count ?? ""} onChange={(e) => setR({ count: Number(e.target.value.replace(/\D/g, "")) || undefined })} />}
             </span>
             <span>Next one keeps</span>
             <span className="ld-row ld-small" style={{ flexWrap: "wrap", gap: 14 }}>
@@ -709,7 +709,7 @@ function EditTask({ orgId, d, onDone, onClose }: { orgId: number; d: Detail; onD
               {w.name} ✕
             </button>
           ))}
-          <select className="ld-in xs" style={{ width: 220 }} aria-label="Add a watcher" value="" onChange={(e) => {
+          <select className="ld-in xs" style={{ width: 220 }} aria-label="Add a Watcher" value="" onChange={(e) => {
             const p = d.people.find((x) => `${x.type}:${x.id}` === e.target.value);
             if (p) setF({ ...f, watchers: [...f.watchers, { type: p.type, id: p.id, name: p.name }] });
           }}>
@@ -772,14 +772,14 @@ function EditTask({ orgId, d, onDone, onClose }: { orgId: number; d: Detail; onD
       <div className="gp-xsec">
         <b className="gp-sub-h">Add time</b>
         <div className="gp-addtime">
-          <select className="ld-in xs" aria-label="Whose time" value={f.time.who || (me.data ? `user:${me.data.userId}` : "")} onChange={(e) => setF({ ...f, time: { ...f.time, who: e.target.value } })}>
+          <select className="ld-in xs" aria-label="Whose Time" value={f.time.who || (me.data ? `user:${me.data.userId}` : "")} onChange={(e) => setF({ ...f, time: { ...f.time, who: e.target.value } })}>
             {d.people.map((p) => (
               <option key={`${p.type}:${p.id}`} value={`${p.type}:${p.id}`}>{p.name}</option>
             ))}
           </select>
           <input className="ld-in xs" aria-label="Day (MM/DD/YYYY)" value={f.time.day} onChange={(e) => setF({ ...f, time: { ...f.time, day: e.target.value } })} />
-          <input className="ld-in xs" aria-label="How long" placeholder="1h 30m" value={f.time.dur} onChange={(e) => setF({ ...f, time: { ...f.time, dur: e.target.value } })} />
-          <input className="ld-in xs" aria-label="What it was" placeholder="What it was" value={f.time.note} onChange={(e) => setF({ ...f, time: { ...f.time, note: e.target.value } })} />
+          <input className="ld-in xs" aria-label="How Long" placeholder="1h 30m" value={f.time.dur} onChange={(e) => setF({ ...f, time: { ...f.time, dur: e.target.value } })} />
+          <input className="ld-in xs" aria-label="What it Was" placeholder="What it was" value={f.time.note} onChange={(e) => setF({ ...f, time: { ...f.time, note: e.target.value } })} />
           <label className="ld-row ld-small"><input type="checkbox" checked={f.time.billable} onChange={(e) => setF({ ...f, time: { ...f.time, billable: e.target.checked } })} /> Billable</label>
         </div>
       </div>

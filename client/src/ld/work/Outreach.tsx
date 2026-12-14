@@ -139,7 +139,7 @@ export default function Outreach({ emp, embedded = false }: { emp: EmployeeRow; 
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                         <KV label="Profile"><a href={r.url} target="_blank" rel="noreferrer noopener">{shortUrl(r.url)}</a></KV>
-                        <KV label="Found by">{r.foundBy}</KV>
+                        <KV label="Found By">{r.foundBy}</KV>
                         {r.email1 && <KV label="Email 1">{r.email1.publishedAt ? `Sent ${when(r.email1.publishedAt, tz, true)}` : r.email1.scheduledFor ? `Sends ${when(r.email1.scheduledFor, tz, true)}` : "Not sent"}</KV>}
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -210,7 +210,7 @@ export default function Outreach({ emp, embedded = false }: { emp: EmployeeRow; 
                           <span style={{ fontSize: 14, fontWeight: 700, overflowWrap: "anywhere" }}>{[p?.contactName && [p.contactName, p.contactTitle].filter(Boolean).join(", "), shortUrl(l.url)].filter(Boolean).join(" · ")}</span>
                           {isEditing && (l.status === "waiting" || l.status === "todo") ? (
                             <>
-                              <textarea className="ld-ta" rows={2} aria-label="LinkedIn note" value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} />
+                              <textarea className="ld-ta" rows={2} aria-label="LinkedIn Note" value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} />
                               <span className="ld-small ld-muted" style={{ fontSize: 12, color: noteDraft.length > 200 ? "var(--ld-bad)" : undefined }}>{`${noteDraft.length} of 200 characters`}</span>
                             </>
                           ) : (
@@ -243,9 +243,9 @@ export default function Outreach({ emp, embedded = false }: { emp: EmployeeRow; 
                     })}
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                    <KV label="Sends from">{gmail ? `${gmail.accountLabel} (Gmail)` : "Connect Google on Integrations"}</KV>
-                    {seq.linkedin && (seq.linkedin.status === "waiting" || seq.linkedin.status === "todo") && <KV label="LinkedIn step">{`You send it from your LinkedIn. It shows on the LinkedIn tab on ${when(seq.linkedin.due, tz)}.`}</KV>}
-                    <KV label="Stops when">They book a time, or you press Replied</KV>
+                    <KV label="Sends From">{gmail ? `${gmail.accountLabel} (Gmail)` : "Connect Google on Integrations"}</KV>
+                    {seq.linkedin && (seq.linkedin.status === "waiting" || seq.linkedin.status === "todo") && <KV label="LinkedIn Step">{`You send it from your LinkedIn. It shows on the LinkedIn tab on ${when(seq.linkedin.due, tz)}.`}</KV>}
+                    <KV label="Stops When">They book a time, or you press Replied</KV>
                     {p && <KV label="From Riley">{[`Fit ${p.fitScore}`, p.city].filter(Boolean).join(" · ")}</KV>}
                     <ErrorLine error={err} />
                   </div>

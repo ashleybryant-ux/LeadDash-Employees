@@ -44,7 +44,7 @@ export function ListSettings({ c, onClose, onRemoved }: { c: PjCtx; onClose: () 
       }),
     });
   const setup = (f: F, i: number) => {
-    if (f.type === "dropdown" || f.type === "labels") return <input className="ld-in xs" aria-label="Choices, separated by commas" placeholder="To Do, On Track, Danger, Done" value={f.options} onChange={(e) => setField(i, { options: e.target.value })} />;
+    if (f.type === "dropdown" || f.type === "labels") return <input className="ld-in xs" aria-label="Choices, Separated by Commas" placeholder="To Do, On Track, Danger, Done" value={f.options} onChange={(e) => setField(i, { options: e.target.value })} />;
     if (f.type === "rating")
       return (
         <select className="ld-in xs" aria-label="Stars" value={f.setup || "5"} onChange={(e) => setField(i, { setup: e.target.value })}>
@@ -55,7 +55,7 @@ export function ListSettings({ c, onClose, onRemoved }: { c: PjCtx; onClose: () 
       );
     if (f.type === "progress")
       return (
-        <select className="ld-in xs" aria-label="Progress comes from" value={f.setup || "manual"} onChange={(e) => setField(i, { setup: e.target.value })}>
+        <select className="ld-in xs" aria-label="Progress Comes From" value={f.setup || "manual"} onChange={(e) => setField(i, { setup: e.target.value })}>
           <option value="manual">Typed in</option>
           <option value="subtasks">From subtasks</option>
           <option value="checklist">From the checklist</option>
@@ -64,7 +64,7 @@ export function ListSettings({ c, onClose, onRemoved }: { c: PjCtx; onClose: () 
     if (f.type === "formula") return <input className="ld-in xs" aria-label="Formula" placeholder={numberFields.length ? `25 - ${numberFields[0]}` : "Use number fields by name"} value={f.setup} onChange={(e) => setField(i, { setup: e.target.value })} />;
     if (f.type === "relationship")
       return (
-        <select className="ld-in xs" aria-label="Tasks from" value={f.setup} onChange={(e) => setField(i, { setup: e.target.value })}>
+        <select className="ld-in xs" aria-label="Tasks From" value={f.setup} onChange={(e) => setField(i, { setup: e.target.value })}>
           <option value="">Tasks in any list</option>
           {[...(tree.data?.folders ?? []).flatMap((fo) => fo.lists), ...(tree.data?.loose ?? [])].map((x) => (
             <option key={x.id} value={x.id}>Tasks in {x.name}</option>
@@ -85,7 +85,7 @@ export function ListSettings({ c, onClose, onRemoved }: { c: PjCtx; onClose: () 
         </div>
         <div className="gp-form">
           <label>Name</label>
-          <input className="ld-in xs" aria-label="List name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="ld-in xs" aria-label="List Name" value={name} onChange={(e) => setName(e.target.value)} />
           <label>Folder</label>
           <select className="ld-in xs" aria-label="Folder" value={folderId ?? ""} onChange={(e) => setFolderId(e.target.value ? Number(e.target.value) : null)}>
             <option value="">No folder</option>
@@ -111,14 +111,14 @@ export function ListSettings({ c, onClose, onRemoved }: { c: PjCtx; onClose: () 
           {fields.length === 0 && <span className="ld-small ld-muted">No custom fields.</span>}
           {fields.map((f, i) => (
             <div key={f.id} className="gp-cfh">
-              <input className="ld-in xs" aria-label="Field name" placeholder="Field name" value={f.name} onChange={(e) => setField(i, { name: e.target.value })} />
-              <select className="ld-in xs" aria-label="Field type" value={f.type} onChange={(e) => setField(i, { type: e.target.value as F["type"], setup: "" })}>
+              <input className="ld-in xs" aria-label="Field Name" placeholder="Field name" value={f.name} onChange={(e) => setField(i, { name: e.target.value })} />
+              <select className="ld-in xs" aria-label="Field Type" value={f.type} onChange={(e) => setField(i, { type: e.target.value as F["type"], setup: "" })}>
                 {FIELD_TYPES.map((t) => (
                   <option key={t} value={t}>{FIELD_TYPE_LABEL[t]}</option>
                 ))}
               </select>
               {setup(f, i)}
-              <select className="ld-in xs" aria-label="Used in" value={folderId ? f.scope : "list"} disabled={!folderId} onChange={(e) => setField(i, { scope: e.target.value as F["scope"] })}>
+              <select className="ld-in xs" aria-label="Used In" value={folderId ? f.scope : "list"} disabled={!folderId} onChange={(e) => setField(i, { scope: e.target.value as F["scope"] })}>
                 <option value="list">This list</option>
                 {folderId && <option value="folder">This folder ({folderName})</option>}
               </select>
@@ -135,7 +135,7 @@ export function ListSettings({ c, onClose, onRemoved }: { c: PjCtx; onClose: () 
           {statuses.map((s, i) => (
             <div key={i} className="gp-trow" style={{ gridTemplateColumns: "40px minmax(0,1fr) 160px 96px" }}>
               <input type="color" aria-label="Color" value={s.color} onChange={(e) => setStatuses(statuses.map((x, k) => (k === i ? { ...x, color: e.target.value } : x)))} style={{ width: 36, height: 30, border: 0, background: "none" }} />
-              <input className="ld-in xs" aria-label="Status name" value={s.name} onChange={(e) => setStatuses(statuses.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
+              <input className="ld-in xs" aria-label="Status Name" value={s.name} onChange={(e) => setStatuses(statuses.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
               <select className="ld-in xs" aria-label="Kind" value={s.type} onChange={(e) => setStatuses(statuses.map((x, k) => (k === i ? { ...x, type: e.target.value as S["type"] } : x)))}>
                 <option value="open">Not started</option>
                 <option value="active">In progress</option>

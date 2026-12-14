@@ -516,7 +516,7 @@ function Preview({ v, opts, size }: { v: EV; opts: Opts | null; size: Size }) {
         <input
           type="range"
           className="ld-ed-track"
-          aria-label="Where in the video"
+          aria-label="Where in the Video"
           min={0}
           max={Math.round(total * 10)}
           value={Math.round(out * 10)}
@@ -732,7 +732,7 @@ function ToolsPanel({ v, opts, set, go }: { v: EV; opts: Opts; set: (v: EV) => v
           )}
           {hook !== null && (
             <span className="ld-ed-inline">
-              <input className="ld-in" aria-label="Hook title" maxLength={80} value={hook} onChange={(e) => setHook(e.target.value)} />
+              <input className="ld-in" aria-label="Hook Title" maxLength={80} value={hook} onChange={(e) => setHook(e.target.value)} />
               <SaveRow busy={m.isPending} disabled={!hook.trim()} onSave={() => save({ tools: { hook: { on: true, text: hook.trim() } } }, () => setHook(null))} onCancel={() => setHook(null)} />
             </span>
           )}
@@ -758,7 +758,7 @@ function ToolsPanel({ v, opts, set, go }: { v: EV; opts: Opts; set: (v: EV) => v
               </span>
               <label className="ld-row" style={{ gap: 10 }}>
                 <span className="ld-small">Volume</span>
-                <input type="range" min={5} max={40} value={music.volume} onChange={(e) => setMusic({ ...music, volume: Number(e.target.value) })} aria-label="Music volume" />
+                <input type="range" min={5} max={40} value={music.volume} onChange={(e) => setMusic({ ...music, volume: Number(e.target.value) })} aria-label="Music Volume" />
                 <span className="ld-small">{music.volume}</span>
               </label>
               {upErr && <span className="ld-small" style={{ color: "var(--ld-bad)" }}>{upErr}</span>}
@@ -965,7 +965,7 @@ function BrollPicker({ v, opts, n, size, set, onClose }: { v: EV; opts: Opts; n:
             ) : (
               <>
                 <form className="ld-row" style={{ gap: 8 }} onSubmit={(e) => (e.preventDefault(), setSearch(query.trim()))}>
-                  <input className="ld-in" aria-label="Search stock" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} />
+                  <input className="ld-in" aria-label="Search Stock" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} />
                   <button type="submit" className="ld-btn sm">Search</button>
                 </form>
                 {stock.isFetching ? (
@@ -1007,7 +1007,7 @@ function BrollPicker({ v, opts, n, size, set, onClose }: { v: EV; opts: Opts; n:
       <ErrorLine error={pick.error ?? ai.error} />
       {tab === "ai" ? (
         <SaveRow
-          label="Make clip"
+          label="Make Clip"
           busy={ai.isPending}
           disabled={!see.trim()}
           onSave={() => hours.confirm(`ai-${v.id}-${n}`, `A new AI clip uses ${opts.clipHours * (secs === 10 ? 2 : 1)} work hours`, () => ai.mutate({ organizationId: currentOrgId, id: v.id, n, see }))}
@@ -1227,7 +1227,7 @@ function LayoutPanel({ v, opts, set }: { v: EV; opts: Opts; set: (v: EV) => void
                   <>
                     <span>Color</span>
                     <div className="ld-row">
-                      <input type="color" aria-label="Background color" value={g.color} onChange={(e) => setD({ ...d, green: { ...g, color: e.target.value.toUpperCase() } })} />
+                      <input type="color" aria-label="Background Color" value={g.color} onChange={(e) => setD({ ...d, green: { ...g, color: e.target.value.toUpperCase() } })} />
                       {opts.brandColor && <Chip on={g.color.toUpperCase() === opts.brandColor.toUpperCase()} onClick={() => setD({ ...d, green: { ...g, color: opts.brandColor!.toUpperCase() } })}>Brand color</Chip>}
                     </div>
                   </>
@@ -1235,7 +1235,7 @@ function LayoutPanel({ v, opts, set }: { v: EV; opts: Opts; set: (v: EV) => void
                 {g.bg === "clip" && (
                   <>
                     <span>Clip</span>
-                    <select className="ld-in" style={{ maxWidth: 280 }} aria-label="Clip behind you" value={g.clipId ?? ""} onChange={(e) => setD({ ...d, green: { ...g, clipId: Number(e.target.value) || null } })}>
+                    <select className="ld-in" style={{ maxWidth: 280 }} aria-label="Clip Behind You" value={g.clipId ?? ""} onChange={(e) => setD({ ...d, green: { ...g, clipId: Number(e.target.value) || null } })}>
                       <option value="">Pick a clip</option>
                       {clips.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                     </select>
@@ -1259,7 +1259,7 @@ function LayoutPanel({ v, opts, set }: { v: EV; opts: Opts; set: (v: EV) => void
                       <button type="button" className="ld-btn sm" onClick={() => setPicking(true)}>Change</button>
                     </div>
                     <span>Behind you</span>
-                    <input className="ld-in" style={{ maxWidth: 320 }} aria-label="What's behind you" maxLength={200} placeholder="A bright modern office" value={g.place ?? ""} onChange={(e) => setD({ ...d, green: { ...g, place: e.target.value } })} />
+                    <input className="ld-in" style={{ maxWidth: 320 }} aria-label="What's Behind You" maxLength={200} placeholder="A bright modern office" value={g.place ?? ""} onChange={(e) => setD({ ...d, green: { ...g, place: e.target.value } })} />
                   </>
                 )}
                 {!v.cutout.ready && (
@@ -1363,7 +1363,7 @@ function ExportPanel({ v, set }: { v: EV; set: (v: EV) => void }) {
           <span className="ld-ed-kvv">{v.caption || "None yet."}</span>
         ) : (
           <>
-            <textarea className="ld-ta" rows={3} maxLength={1000} aria-label="Post caption" value={cap} onChange={(e) => setCap(e.target.value)} />
+            <textarea className="ld-ta" rows={3} maxLength={1000} aria-label="Post Caption" value={cap} onChange={(e) => setCap(e.target.value)} />
             <ErrorLine error={rename.error} />
             <SaveRow busy={rename.isPending} onSave={() => rename.mutate({ organizationId: currentOrgId, id: v.id, caption: cap })} onCancel={() => setCap(null)} />
           </>

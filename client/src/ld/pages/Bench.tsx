@@ -259,7 +259,7 @@ function AwayCard({ e, manage, onBring, onBio, busy }: { e: Emp; manage: boolean
         {vac && manage ? (
           editing ? (
             <div className="ld-bench-date">
-              <input type="date" className="ld-in" aria-label="Back on" min={earliest} value={date} onChange={(ev) => setDate(ev.target.value)} />
+              <input type="date" className="ld-in" aria-label="Back On" min={earliest} value={date} onChange={(ev) => setDate(ev.target.value)} />
               <div className="ld-row">
                 <button type="button" className="ld-btn p" disabled={change.isPending || date < earliest} onClick={() => change.mutate({ organizationId: currentOrgId, employeeId: e.id, back: date })}>Save</button>
                 <button type="button" className="ld-btn" onClick={() => { setEditing(false); setDate(a.until); }}>Cancel</button>

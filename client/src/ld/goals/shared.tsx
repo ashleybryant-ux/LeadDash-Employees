@@ -32,7 +32,7 @@ export function Bar({ p, color, red }: { p: number; color?: string; red?: boolea
 }
 
 export function OwnerAvatar({ o, size = 24 }: { o: Owner | null | undefined; size?: number }) {
-  if (!o) return <span className="gp-noone" style={{ width: size, height: size }} aria-label="No owner" />;
+  if (!o) return <span className="gp-noone" style={{ width: size, height: size }} aria-label="No Owner" />;
   if (o.type === "employee") return <Avatar name={o.name} kind={o.kind} src={o.avatarUrl} size={size} />;
   return <PersonAvatar name={o.name} src={o.avatarUrl} size={size} />;
 }

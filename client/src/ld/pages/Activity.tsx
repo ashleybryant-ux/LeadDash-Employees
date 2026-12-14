@@ -151,7 +151,7 @@ function PeopleTab({ tz }: { tz: string }) {
   return (
     <>
       <div style={{ padding: "12px 18px", borderBottom: "1px solid var(--ld-line)", display: "flex", justifyContent: "flex-end" }}>
-        <div role="radiogroup" aria-label="Whose work" style={{ display: "inline-flex", border: "1px solid var(--ld-line3)", borderRadius: 8, overflow: "hidden", flexWrap: "wrap" }}>
+        <div role="radiogroup" aria-label="Whose Work" style={{ display: "inline-flex", border: "1px solid var(--ld-line3)", borderRadius: 8, overflow: "hidden", flexWrap: "wrap" }}>
           {[{ key: null as string | null, label: "Everyone" }, ...list.map((p) => ({ key: p.name, label: p.name.split(" ")[0] }))].map((o) => (
             <button key={o.key ?? "all"} type="button" role="radio" aria-checked={person === o.key} onClick={() => { setPerson(o.key); setOpen(null); }} style={{ height: 32, padding: "0 14px", border: 0, borderRight: "1px solid var(--ld-line)", background: person === o.key ? "var(--ld-accent-bg)" : "var(--ld-surface)", font: "inherit", fontSize: 13, fontWeight: 700, color: person === o.key ? "var(--ld-accent-dark)" : "var(--ld-text2)", cursor: "pointer", whiteSpace: "nowrap" }}>
               {o.label}

@@ -56,7 +56,7 @@ export function ShareList({ orgId, listId, name, canChange, onClose }: { orgId: 
                 <button type="button" className="ld-btn p" disabled={(!pick && !who.includes("@")) || share.isPending} onClick={invite}>Invite</button>
               </div>
               {!pick && who.trim() && matches.length > 0 && (
-                <div className="gp-suggest" role="listbox" aria-label="On the team">
+                <div className="gp-suggest" role="listbox" aria-label="On the Team">
                   {matches.map((x) => (
                     <button key={`${x.kind}:${x.id}`} type="button" role="option" aria-selected={false} onClick={() => { setPick(x); setWho(""); }}>
                       {x.name}
@@ -97,7 +97,7 @@ export function ShareList({ orgId, listId, name, canChange, onClose }: { orgId: 
                   <br />
                   <span className="ld-small ld-muted">{d.link ? "On. A view-only page anyone with the link can open." : "Off. A view-only page anyone can open."}</span>
                 </span>
-                <select className="ld-in xs" aria-label="View-only link" disabled={!canChange} value={d.link ? "on" : "off"} onChange={(e) => setLink.mutate({ organizationId: orgId, listId, on: e.target.value === "on" })}>
+                <select className="ld-in xs" aria-label="View-Only Link" disabled={!canChange} value={d.link ? "on" : "off"} onChange={(e) => setLink.mutate({ organizationId: orgId, listId, on: e.target.value === "on" })}>
                   <option value="off">Off</option>
                   <option value="on">Can view</option>
                 </select>

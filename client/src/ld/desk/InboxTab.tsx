@@ -34,10 +34,10 @@ export default function InboxTab() {
       {v.problem && <p role="alert" className="ld-small" style={{ color: "var(--ld-bad)", margin: 0, fontWeight: 700 }}>{v.problem}</p>}
       {v.practice && <div className="ld-card" style={{ padding: "10px 14px", fontSize: 13, fontWeight: 700, background: "var(--ld-accent-bg)", borderColor: "var(--ld-accent-line)" }}>Client email is read only on tools under a signed BAA.</div>}
       <div className="ld-stats4">
-        <Stat n={v.counts.needs} label="Need you" warn={v.counts.needs > 0} />
-        <Stat n={v.counts.drafted} label="Replies drafted" />
-        <Stat n={v.counts.filedToday} label="Filed today" />
-        <Stat n={v.week.received} label="This week" />
+        <Stat n={v.counts.needs} label="Need You" warn={v.counts.needs > 0} />
+        <Stat n={v.counts.drafted} label="Replies Drafted" />
+        <Stat n={v.counts.filedToday} label="Filed Today" />
+        <Stat n={v.week.received} label="This Week" />
       </div>
       <FolderTabs
         value={folder}

@@ -59,7 +59,7 @@ export default function Compliance() {
           <option key={k.key} value={k.key}>{k.label}</option>
         ))}
       </select>
-      <input className="ld-in" aria-label="What it is" placeholder="LPC renewal, Colorado" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
+      <input className="ld-in" aria-label="What it Is" placeholder="LPC renewal, Colorado" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
       <input className="ld-in" aria-label="Who" placeholder="Who" value={form.who} onChange={(e) => setForm((f) => ({ ...f, who: e.target.value }))} />
       <input className="ld-in" aria-label="Due" placeholder="MM/DD/YYYY" value={form.due} onChange={(e) => setForm((f) => ({ ...f, due: e.target.value }))} />
       <input className="ld-in" aria-label="Note" placeholder="Note (16 of 20 CE hours on file)" style={{ gridColumn: "1 / 4" }} value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
@@ -75,10 +75,10 @@ export default function Compliance() {
       <UnderlineTabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === "today" && (
         <div className="ld-stats4">
-          <Stat label="Due in 30 days" value={String(d.counts.due30)} />
-          <Stat label="Unsigned notes" value={d.ehr.connected ? String(d.counts.unsigned) : "Not connected"} />
-          <Stat label="Treatment plans due" value={d.ehr.connected ? String(d.counts.plansDue) : "Not connected"} />
-          <Stat label="SOPs to review" value={String(d.counts.sopsDue)} />
+          <Stat label="Due in 30 Days" value={String(d.counts.due30)} />
+          <Stat label="Unsigned Notes" value={d.ehr.connected ? String(d.counts.unsigned) : "Not connected"} />
+          <Stat label="Treatment Plans Due" value={d.ehr.connected ? String(d.counts.plansDue) : "Not connected"} />
+          <Stat label="SOPs to Review" value={String(d.counts.sopsDue)} />
         </div>
       )}
       {(tab === "today" || tab === "dates") && (

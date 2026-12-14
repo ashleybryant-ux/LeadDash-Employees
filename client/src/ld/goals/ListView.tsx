@@ -181,7 +181,7 @@ function YearReview({ c, drafts, onDone }: { c: GoalsCtx; drafts: GoalRow[]; onD
         </div>
       ))}
       <div className="gp-rv">
-        <input className="ld-in xs" aria-label="Your own goal" placeholder="Add your own goal" value={mine.title} onChange={(e) => setMine({ ...mine, title: e.target.value })} />
+        <input className="ld-in xs" aria-label="Your Own Goal" placeholder="Add your own goal" value={mine.title} onChange={(e) => setMine({ ...mine, title: e.target.value })} />
         <input className="ld-in xs" aria-label="Target" placeholder="Target" inputMode="decimal" value={mine.target} onChange={(e) => setMine({ ...mine, target: e.target.value.replace(/[^\d.]/g, "") })} />
         <OwnerSelect label="Owner" people={c.data.people} value={mine.owner} onChange={(v) => setMine({ ...mine, owner: v })} none="Pick an owner" />
         <span />

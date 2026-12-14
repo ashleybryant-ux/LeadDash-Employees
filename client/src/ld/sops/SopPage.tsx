@@ -232,7 +232,7 @@ function SopVideo({ id, canEdit }: { id: number; canEdit: boolean }) {
         )}
         {latest?.status === "failed" && latest.error && <span className="ld-small" style={{ color: "var(--ld-bad)" }}>{latest.error}</span>}
         {!going && canEdit && !v.site && (
-          <select className="ld-in lg" style={{ maxWidth: 320, marginTop: 6 }} value={login} onChange={(e) => setLogin(e.target.value)} aria-label="Website login">
+          <select className="ld-in lg" style={{ maxWidth: 320, marginTop: 6 }} value={login} onChange={(e) => setLogin(e.target.value)} aria-label="Website Login">
             <option value="">Website login to record it in</option>
             {(logins.data ?? []).map((l) => (
               <option key={l.id} value={l.name}>{l.name}</option>

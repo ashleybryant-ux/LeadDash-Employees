@@ -476,7 +476,7 @@ function ChatPane({ emp }: { emp: EmployeeRow }) {
                     <div className="ld-quote" role="status">
                       <b>Replying to {replyTo.authorName}:</b>
                       <span>{replyTo.excerpt}</span>
-                      <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
+                      <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel Reply">
                         Cancel
                       </button>
                     </div>
@@ -650,7 +650,7 @@ function ResultCard({ card, emp }: { card: Card; emp: EmployeeRow }) {
       <div className="ld-card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
         <span className="ld-lbl">{card.title}</span>
         {card.subtitle && <span className="ld-small ld-muted">{card.subtitle}</span>}
-        <button type="button" className="ld-imgbtn" onClick={() => setViewing(true)} aria-label="View full size"><img src={card.imageUrl} alt="The page shown after Submit" style={{ width: "100%", maxWidth: 640, borderRadius: 8, border: "1px solid var(--ld-line)" }} /></button>
+        <button type="button" className="ld-imgbtn" onClick={() => setViewing(true)} aria-label="View Full Size"><img src={card.imageUrl} alt="The page shown after Submit" style={{ width: "100%", maxWidth: 640, borderRadius: 8, border: "1px solid var(--ld-line)" }} /></button>
         {viewer}
       </div>
     );
@@ -671,7 +671,7 @@ function ResultCard({ card, emp }: { card: Card; emp: EmployeeRow }) {
           <span className="ld-lbl">{card.title}</span>
           <a className="ld-btn" href={card.imageUrl} download>Download</a>
         </div>
-        <button type="button" className="ld-imgbtn" onClick={() => setViewing(true)} aria-label="View full size"><img src={card.imageUrl} alt={card.title} style={{ width: "100%", maxWidth: 760, borderRadius: 8, border: "1px solid var(--ld-line)" }} /></button>
+        <button type="button" className="ld-imgbtn" onClick={() => setViewing(true)} aria-label="View Full Size"><img src={card.imageUrl} alt={card.title} style={{ width: "100%", maxWidth: 760, borderRadius: 8, border: "1px solid var(--ld-line)" }} /></button>
         {viewer}
       </div>
     );
@@ -782,7 +782,7 @@ function ResultCard({ card, emp }: { card: Card; emp: EmployeeRow }) {
     <div className="ld-card ld-resultcard" style={{ padding: "16px 18px", display: "grid", gridTemplateColumns: card.imageUrl ? `${card.type === "post" ? 160 : 96}px minmax(0, 1fr) 128px` : "minmax(0, 1fr) 128px", gap: 16, alignItems: "start" }}>
       {viewer}
       {card.imageUrl && (
-        <button type="button" className="ld-imgbtn" onClick={() => setViewing(true)} aria-label="View full size">
+        <button type="button" className="ld-imgbtn" onClick={() => setViewing(true)} aria-label="View Full Size">
           <img src={card.imageUrl} alt="" style={{ width: card.type === "post" ? 160 : 96, height: card.type === "post" ? 200 : 120, objectFit: "cover", borderRadius: 8, display: "block" }} />
         </button>
       )}

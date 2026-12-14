@@ -191,7 +191,7 @@ export function LeadSetupCard({ emp, rule }: { emp: EmployeeRow; rule: Rule | un
             <span className="ld-lbl">Where leads come from</span>
             <div className="ld-keep" style={{ display: "grid", gridTemplateColumns: "180px minmax(0,1fr) 128px", gap: 10, alignItems: "center", fontSize: 14 }}>
               <span className="ld-strong">Website form</span>
-              <input className="ld-in" readOnly value={s.links.form} aria-label="Lead form link" onFocus={(e) => e.target.select()} />
+              <input className="ld-in" readOnly value={s.links.form} aria-label="Lead Form Link" onFocus={(e) => e.target.select()} />
               <button type="button" className="ld-btn" onClick={() => copy("form", s.links.form)}>{copied === "form" ? "Copied" : "Copy link"}</button>
               <span className="ld-strong">LeadDash platform</span>
               <input className="ld-in" readOnly value={s.links.hook} aria-label="Lead address for LeadDash platform workflows" onFocus={(e) => e.target.select()} />

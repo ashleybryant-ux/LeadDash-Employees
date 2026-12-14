@@ -340,40 +340,40 @@ function OppTable({ list, kind, loading, apps, emp, onOpenApps, initialOpen, ski
                   {o.kind === "media" ? (
                     <>
                       {o.audience && <KV label="Audience">{o.audience}</KV>}
-                      {o.angle && <KV label="Angle to pitch">{o.angle}</KV>}
+                      {o.angle && <KV label="Angle to Pitch">{o.angle}</KV>}
                       {o.fitReason && <KV label={o.fitCall === "skip" ? "Why skip" : "Why it fits"}>{o.fitReason}</KV>}
                     </>
                   ) : o.kind === "speaking" ? (
                     <>
                       {o.audience && <KV label="Audience">{o.audience}</KV>}
-                      {o.angle && <KV label="Session to pitch">{o.angle}</KV>}
+                      {o.angle && <KV label="Session to Pitch">{o.angle}</KV>}
                       {(o.location || o.eventDate) && <KV label="Event">{[o.eventDate, o.location].filter(Boolean).join(", ")}</KV>}
                     </>
                   ) : o.kind === "bid" ? (
                     <>
-                      {o.summary && <KV label="What they want">{o.summary}</KV>}
+                      {o.summary && <KV label="What They Want">{o.summary}</KV>}
                       {o.fitReason && <KV label={o.fitCall === "skip" ? "Why skip" : "Why it fits"}>{o.fitReason}</KV>}
                       {(reqs.attachments ?? []).some((a) => a.needsSignature) && (
-                        <KV label="Needs you">{(reqs.attachments ?? []).filter((a) => a.needsSignature).map((a) => a.name).join(", ")} (signature)</KV>
+                        <KV label="Needs You">{(reqs.attachments ?? []).filter((a) => a.needsSignature).map((a) => a.name).join(", ")} (signature)</KV>
                       )}
-                      {(reqs.questionsDue || reqs.questionsTo) && <KV label="Questions due">{[reqs.questionsDue, reqs.questionsTo].filter(Boolean).join(", to ")}</KV>}
+                      {(reqs.questionsDue || reqs.questionsTo) && <KV label="Questions Due">{[reqs.questionsDue, reqs.questionsTo].filter(Boolean).join(", to ")}</KV>}
                     </>
                   ) : o.kind === "grant" ? (
                     <>
-                      {(reqs.eligibility || o.eligibility) && <KV label="Who can apply">{reqs.eligibility || o.eligibility}</KV>}
-                      {o.summary && <KV label="What it funds">{o.summary}</KV>}
+                      {(reqs.eligibility || o.eligibility) && <KV label="Who Can Apply">{reqs.eligibility || o.eligibility}</KV>}
+                      {o.summary && <KV label="What it Funds">{o.summary}</KV>}
                     </>
                   ) : (
                     <>
                       <KV label={AMOUNT_LABEL[o.kind as OppKind]}>{[o.amount, o.equity].filter(Boolean).join(", ") || "Not listed"}</KV>
                       {o.stage && <KV label="Stage">{o.stage}</KV>}
-                      {(reqs.eligibility || o.eligibility) && <KV label="Who can apply">{reqs.eligibility || o.eligibility}</KV>}
+                      {(reqs.eligibility || o.eligibility) && <KV label="Who Can Apply">{reqs.eligibility || o.eligibility}</KV>}
                       {(o.eventDate || reqs.eventDate) && <KV label={o.kind === "pitch" ? "Pitch day" : "Program dates"}>{[o.eventDate || reqs.eventDate, o.location].filter(Boolean).join(", ")}</KV>}
                     </>
                   )}
                   {o.fitReason && o.kind !== "bid" && <KV label={o.fitCall === "skip" ? "Why skip" : o.fitCall === "partner" ? "Apply with a partner" : "Why apply"}>{o.fitReason}</KV>}
                   {o.funderHistory && (
-                    <KV label="Funder history">
+                    <KV label="Funder History">
                       {o.funderHistory}
                       {o.funderHistoryUrl && (
                         <>
@@ -622,7 +622,7 @@ function AppExpand({ a, qs, base }: { a: AppRow; qs: Question[]; base: string })
         ) : a.status === "approved" ? (
           <>
             <KV label="Approved">{`${fmtDate(a.certifiedAt)} by ${a.certifiedBy ?? ""}`}</KV>
-            <KV label="Goes in through">{CHANNEL_LABEL[a.channel] ?? a.channel}</KV>
+            <KV label="Goes in Through">{CHANNEL_LABEL[a.channel] ?? a.channel}</KV>
           </>
         ) : (
           <>
@@ -636,7 +636,7 @@ function AppExpand({ a, qs, base }: { a: AppRow; qs: Question[]; base: string })
         <KV label="Attachments">{atts.length ? atts.map((x) => x.name).join(", ") : "None asked for"}</KV>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <KV label="Decision expected">{a.decisionExpected || "Not listed"}</KV>
+        <KV label="Decision Expected">{a.decisionExpected || "Not listed"}</KV>
         <KV label="Amount">{a.opp?.amount || "Not listed"}</KV>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -796,8 +796,8 @@ function DecisionEditor({ a, onDone }: { a: AppRow; onDone: () => void }) {
           <>
             <div style={{ display: "grid", gridTemplateColumns: "160px minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
               <Field id="d-amt" label="Amount" value={amount} onChange={setAmount} />
-              <Field id="d-per" label="Award period" value={period} onChange={setPeriod} />
-              <Field id="d-res" label="Restricted to" value={restrictions} onChange={setRestrictions} />
+              <Field id="d-per" label="Award Period" value={period} onChange={setPeriod} />
+              <Field id="d-res" label="Restricted To" value={restrictions} onChange={setRestrictions} />
             </div>
             <span className="ld-lbl">Reports due</span>
             {reports.map((r, i) => (
@@ -893,7 +893,7 @@ function AwardTable({ list, loading, emp }: { list: AppRow[]; loading: boolean; 
                 <button type="button" className="ld-btn" onClick={() => setOpen(isOpen ? null : a.id)}>Comments</button>
               )}
             </div>
-            {isOpen && (a.status === "awarded" && award ? <AwardExpand a={a} award={award} /> : <div className="ld-expand"><KV label="Reviewer comments">{a.reviewerComments || "None recorded."}</KV></div>)}
+            {isOpen && (a.status === "awarded" && award ? <AwardExpand a={a} award={award} /> : <div className="ld-expand"><KV label="Reviewer Comments">{a.reviewerComments || "None recorded."}</KV></div>)}
           </React.Fragment>
         );
       })}
@@ -944,7 +944,7 @@ function AwardExpand({ a, award }: { a: AppRow; award: Award }) {
         {editing ? (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, alignItems: "end" }}>
             <Field id={`sp-${a.id}`} label="Spent" value={spent} onChange={setSpent} />
-            <Field id={`tt-${a.id}`} label="Award total" value={total} onChange={setTotal} />
+            <Field id={`tt-${a.id}`} label="Award Total" value={total} onChange={setTotal} />
             <button type="button" className="ld-btn p sm" disabled={save.isPending} onClick={() => save.mutate({ organizationId: currentOrgId, id: a.id, spent: Number(spent.replace(/[^0-9.]/g, "")) || 0, total: Number(total.replace(/[^0-9.]/g, "")) || 0 })}>Save</button>
             <button type="button" className="ld-btn sm" onClick={() => setEditing(false)}>Cancel</button>
           </div>

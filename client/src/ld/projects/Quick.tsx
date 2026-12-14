@@ -151,9 +151,9 @@ export function DatePick({ value, onChange, close, today }: { value: string | nu
         <button type="button" onClick={() => pick(null)}>No Date</button>
       </div>
       <div className="gp-qmon">
-        <button type="button" aria-label="Earlier month" onClick={() => setYm(m === 1 ? [y - 1, 12] : [y, m - 1])}>‹</button>
+        <button type="button" aria-label="Earlier Month" onClick={() => setYm(m === 1 ? [y - 1, 12] : [y, m - 1])}>‹</button>
         <b>{monthName}</b>
-        <button type="button" aria-label="Later month" onClick={() => setYm(m === 12 ? [y + 1, 1] : [y, m + 1])}>›</button>
+        <button type="button" aria-label="Later Month" onClick={() => setYm(m === 12 ? [y + 1, 1] : [y, m + 1])}>›</button>
       </div>
       <div className="gp-qcal">
         {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
@@ -172,7 +172,7 @@ export function DatePick({ value, onChange, close, today }: { value: string | nu
         })}
       </div>
       <div className="ld-row">
-        <input className="ld-in xs" style={{ flex: 1 }} aria-label="Type a date" placeholder="Or type 10/16/2026" value={typed} onChange={(e) => { setTyped(e.target.value); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && submitTyped()} />
+        <input className="ld-in xs" style={{ flex: 1 }} aria-label="Type a Date" placeholder="Or type 10/16/2026" value={typed} onChange={(e) => { setTyped(e.target.value); setErr(""); }} onKeyDown={(e) => e.key === "Enter" && submitTyped()} />
         <button type="button" className="ld-btn sm" onClick={submitTyped} disabled={!typed.trim()}>Set</button>
       </div>
       {err && <span className="ld-small" style={{ color: "var(--ld-bad)" }}>{err}</span>}

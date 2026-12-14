@@ -57,7 +57,7 @@ export function GroupChoices({ c, group, dir, onGroup, onDir, many }: { c: PjCtx
           <option value="asc">Ascending</option>
           <option value="desc">Descending</option>
         </select>
-        <button type="button" className="gp-fb" aria-label="Clear grouping" title="Clear grouping" onClick={() => onGroup("none")}>🗑</button>
+        <button type="button" className="gp-fb" aria-label="Clear Grouping" title="Clear grouping" onClick={() => onGroup("none")}>🗑</button>
       </div>
       {GROUP_CHOICES.filter((g) => !g.many || many).map((g) => (
         <button key={g.key} type="button" className={`gp-qi ${group === g.key ? "on" : ""}`} onClick={() => onGroup(g.key)}>
@@ -92,7 +92,7 @@ export function SortChoices({ sort, dir, onSort, onDir }: { sort: PjCtx["sort"];
       <span className="gp-qh">Sort by</span>
       <div className="ld-row gp-gdir">
         <span className="gp-fb sel gp-ell">⇅ {SORT_CHOICES.find((s) => s.key === sort)?.label}</span>
-        <select className="gp-fb" aria-label="Sort direction" value={dir} disabled={sort === "manual"} onChange={(e) => onDir(e.target.value as "asc" | "desc")}>
+        <select className="gp-fb" aria-label="Sort Direction" value={dir} disabled={sort === "manual"} onChange={(e) => onDir(e.target.value as "asc" | "desc")}>
           <option value="asc">Ascending</option>
           <option value="desc">Descending</option>
         </select>
@@ -197,7 +197,7 @@ export function Customize({
     </div>
   );
   return (
-    <aside className="gp-cpanel" aria-label="Customize view">
+    <aside className="gp-cpanel" aria-label="Customize View">
       {sub === "" && (
         <>
           {head("Customize view")}
@@ -221,17 +221,17 @@ export function Customize({
           {row("⤷", "Subtasks", SUBTASK_CHOICES.find((s) => s.key === (settings.subtasks ?? "collapsed"))?.label ?? "Collapsed", () => setSub("subtasks"))}
           {row("❏", "Templates", "", () => setSub("templates"))}
           <div className="gp-csep" />
-          {row("💾", "Autosave for me", null, undefined, <Switch on={flags.autosave} label="Autosave for me" onChange={onAutosave} />)}
+          {row("💾", "Autosave for me", null, undefined, <Switch on={flags.autosave} label="Autosave for Me" onChange={onAutosave} />)}
           {!flags.autosave && canChange && !lock && (
             <div className="gp-crow" style={{ paddingLeft: 32 }}>
               <span className="ld-small ld-muted">Save the filters, grouping and columns you have on now{saved ? ` to ${saved.name}` : " for everyone who opens this tab"}.</span>
               <button type="button" className="ld-btn sm gp-auto" disabled={busy} onClick={onSaveNow}>Save</button>
             </div>
           )}
-          {row("📌", "Pin view", null, undefined, <Switch on={flags.pinned} label="Pin view" disabled={!saved || !saved.mine} onChange={(v) => onFlag({ pinned: v })} />)}
-          {row("🔒", "Private view", null, undefined, <Switch on={flags.private} label="Private view" disabled={!saved || !saved.mine || (!canShare && flags.private)} onChange={(v) => onFlag({ private: v })} />)}
-          {row("🛡", "Protect view", null, undefined, <Switch on={flags.protected} label="Protect view" disabled={!views?.canProtect} onChange={(v) => onFlag({ protected: v })} />)}
-          {row("⌂", "Set as default view", null, undefined, <Switch on={flags.isDefault} label="Set as default view" disabled={!canChange} onChange={(v) => onFlag({ isDefault: v })} />)}
+          {row("📌", "Pin view", null, undefined, <Switch on={flags.pinned} label="Pin View" disabled={!saved || !saved.mine} onChange={(v) => onFlag({ pinned: v })} />)}
+          {row("🔒", "Private view", null, undefined, <Switch on={flags.private} label="Private View" disabled={!saved || !saved.mine || (!canShare && flags.private)} onChange={(v) => onFlag({ private: v })} />)}
+          {row("🛡", "Protect view", null, undefined, <Switch on={flags.protected} label="Protect View" disabled={!views?.canProtect} onChange={(v) => onFlag({ protected: v })} />)}
+          {row("⌂", "Set as default view", null, undefined, <Switch on={flags.isDefault} label="Set as Default View" disabled={!canChange} onChange={(v) => onFlag({ isDefault: v })} />)}
           {!saved && <span className="ld-small ld-muted" style={{ padding: "2px 0 6px 32px" }}>Pin and Private need a saved view. Save one with + View.</span>}
           <div className="gp-csep" />
           <button type="button" className="gp-crow" onClick={() => { onCopyLink(); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
@@ -313,7 +313,7 @@ export function Customize({
           </label>
           <div className="gp-crow">
             <span className="gp-cl">Show closed tasks</span>
-            <Switch on={!!settings.closed} label="Show closed tasks" onChange={(v) => patch({ closed: v })} />
+            <Switch on={!!settings.closed} label="Show Closed Tasks" onChange={(v) => patch({ closed: v })} />
           </div>
           <span className="ld-row" style={{ justifyContent: "flex-end", paddingTop: 8 }}>
             <button type="button" className="ld-btn sm gp-auto" onClick={() => patch({ who: undefined, priority: undefined, q: undefined, closed: undefined })}>Clear Filters</button>

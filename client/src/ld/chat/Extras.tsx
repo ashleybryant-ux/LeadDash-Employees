@@ -112,7 +112,7 @@ export function useAttachments(orgId: number, employeeId: number, slot: "chat" |
   const button = (
     <>
       <input ref={input} type="file" multiple accept={ACCEPT} style={{ display: "none" }} onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-      <button type="button" className="ld-attach-btn" aria-label="Attach files" onClick={() => input.current?.click()} disabled={staged.length >= MAX_FILES}>
+      <button type="button" className="ld-attach-btn" aria-label="Attach Files" onClick={() => input.current?.click()} disabled={staged.length >= MAX_FILES}>
         {CLIP}
       </button>
     </>
@@ -351,7 +351,7 @@ export function PagePreviewCard({ id, version, title, kind }: { id: number; vers
           <span className="ld-lbl">{`${kind} · version ${v}`}</span>
           <span style={{ fontWeight: 800, fontSize: 15 }}>{title}</span>
         </div>
-        <div className="ld-seg" role="group" aria-label="Preview size">
+        <div className="ld-seg" role="group" aria-label="Preview Size">
           <button type="button" className={phone ? "" : "on"} aria-pressed={!phone} onClick={() => setPhone(false)}>Desktop</button>
           <button type="button" className={phone ? "on" : ""} aria-pressed={phone} onClick={() => setPhone(true)}>Phone</button>
         </div>

@@ -37,7 +37,7 @@ export function EmojiPicker({ onPick, onClose, align = "left" }: { onPick: (e: s
     };
   }, [onClose]);
   return (
-    <div ref={ref} className="tc-emojis" role="dialog" aria-label="Pick an emoji" style={align === "right" ? { right: 0 } : { left: 0 }}>
+    <div ref={ref} className="tc-emojis" role="dialog" aria-label="Pick an Emoji" style={align === "right" ? { right: 0 } : { left: 0 }}>
       {EMOJIS.map((e) => (
         <button key={e} type="button" onClick={() => onPick(e)} aria-label={e}>{e}</button>
       ))}
@@ -269,7 +269,7 @@ export function Composer({ value, onChange, onSend, placeholder, who, disabled, 
         <span className="tc-barl">
           {attach}
           <span style={{ position: "relative", display: "inline-flex" }}>
-            <button type="button" className="tc-ib" aria-label="Add an emoji" onClick={() => setEmoji((v) => !v)}>😊</button>
+            <button type="button" className="tc-ib" aria-label="Add an Emoji" onClick={() => setEmoji((v) => !v)}>😊</button>
             {emoji && (
               <EmojiPicker
                 onPick={(e) => {
@@ -280,7 +280,7 @@ export function Composer({ value, onChange, onSend, placeholder, who, disabled, 
               />
             )}
           </span>
-          <button type="button" className="tc-ib" aria-label="Mention someone" onClick={() => insert(value && !value.endsWith(" ") ? " @" : "@")}>@</button>
+          <button type="button" className="tc-ib" aria-label="Mention Someone" onClick={() => insert(value && !value.endsWith(" ") ? " @" : "@")}>@</button>
           {extra}
         </span>
         {!compact && <span className="ld-small ld-muted tc-hint">Enter sends · Shift+Enter for a new line{onFiles ? " · Attach, paste or drop files" : ""}</span>}

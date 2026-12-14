@@ -163,11 +163,11 @@ export function CardLibrary({ onPick, onClose }: { onPick: (t: Template) => void
     refs.current[k]?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   return (
-    <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Add a card" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Add a Card" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="gp-mbox gp-lib">
         <div className="gp-libhead">
           <b style={{ fontSize: 17 }}>Add a card</b>
-          <input className="ld-in xs" style={{ width: 260, marginLeft: "auto" }} autoFocus placeholder="Search cards" aria-label="Search cards" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="ld-in xs" style={{ width: 260, marginLeft: "auto" }} autoFocus placeholder="Search cards" aria-label="Search Cards" value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="button" className="ld-btn sm gp-auto" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="gp-libbody">

@@ -32,10 +32,10 @@ type View = {
 };
 
 const PILL: Record<View["status"], [string, string]> = {
-  draft: ["gray", "Script ready"],
+  draft: ["gray", "Script Ready"],
   making: ["amber", "Making"],
   ready: ["green", "Ready"],
-  failed: ["red", "Didn't finish"],
+  failed: ["red", "Didn't Finish"],
 };
 
 function StatusPill({ status }: { status: View["status"] }) {
@@ -276,7 +276,7 @@ function SettingsCard() {
               <option value="">Pick your voice</option>
               {s.voiceId && !s.voices.some((v) => v.id === s.voiceId) && <option value={s.voiceId}>{s.voiceName ?? "Your saved voice"}</option>}
               {s.voices.some((v) => !v.standard) && (
-                <optgroup label="Your ElevenLabs voices">
+                <optgroup label="Your ElevenLabs Voices">
                   {s.voices.filter((v) => !v.standard).map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.name}{v.own ? " (your voice)" : ""}
@@ -284,7 +284,7 @@ function SettingsCard() {
                   ))}
                 </optgroup>
               )}
-              <optgroup label="Standard voices">
+              <optgroup label="Standard Voices">
                 {s.voices.filter((v) => v.standard).map((v) => (
                   <option key={v.id} value={v.id}>{v.name}</option>
                 ))}

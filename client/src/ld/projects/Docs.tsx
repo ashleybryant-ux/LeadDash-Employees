@@ -109,7 +109,7 @@ export function DocPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: num
               {d.doc.private && <span className="gp-chip" title="Only the people it is shared with see it">🔒 Private</span>}
               <button type="button" className="ld-btn" onClick={() => setSharing(true)}>Share</button>
               {canEdit && !d.doc.archived && <button type="button" className="ld-btn" onClick={() => setEditing(true)}>Edit</button>}
-              <Menu label="Doc options">
+              <Menu label="Doc Options">
                 {(close) => (
                   <>
                     <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?page=doc&id=${d.doc.id}`); close(); }}>Copy Link</button>
@@ -208,7 +208,7 @@ function DocRead({ orgId, d, pageRef, onOpenTask }: { orgId: number; d: D; pageR
             </>
           ) : mode === "task" ? (
             <span className="gp-pop-form">
-              <select className="ld-in xs" aria-label="List for the task" value={listId} onChange={(e) => setListId(Number(e.target.value))}>
+              <select className="ld-in xs" aria-label="List for the Task" value={listId} onChange={(e) => setListId(Number(e.target.value))}>
                 {lists.map((l) => (
                   <option key={l.id} value={l.id}>{l.name}</option>
                 ))}
@@ -265,7 +265,7 @@ function DocSide({ orgId, d, onPick, onOpenTask, heads, onJump, addPage }: { org
       {!d.linked.length && !linking && <span className="ld-small ld-muted">None yet. Select words in the doc to make one, or type @ while editing.</span>}
       {linking && (
         <span className="ld-row">
-          <select className="ld-in xs" aria-label="Task to link" defaultValue="" onChange={(e) => e.target.value && link.mutate({ organizationId: orgId, id: d.doc.id, taskId: Number(e.target.value), on: true })}>
+          <select className="ld-in xs" aria-label="Task to Link" defaultValue="" onChange={(e) => e.target.value && link.mutate({ organizationId: orgId, id: d.doc.id, taskId: Number(e.target.value), on: true })}>
             <option value="">Pick a task</option>
             {v.data?.tasks.map((t) => (
               <option key={t.id} value={t.id}>{t.name}</option>
@@ -290,7 +290,7 @@ function DocSide({ orgId, d, onPick, onOpenTask, heads, onJump, addPage }: { org
               <span>{c.body}</span>
               <span className="ld-small ld-muted ld-between">
                 {c.authorName} · {fmtAt(c.at)}
-                <button type="button" className="gp-x" aria-label="Remove comment" onClick={() => rmComment.mutate({ organizationId: orgId, id: c.id })}>×</button>
+                <button type="button" className="gp-x" aria-label="Remove Comment" onClick={() => rmComment.mutate({ organizationId: orgId, id: c.id })}>×</button>
               </span>
             </div>
           ))}
@@ -494,7 +494,7 @@ function DocEdit({ orgId, d, handle, pageRef, onChange, onDone, refresh }: { org
         <B label="Undo" onClick={() => editor.chain().focus().undo().run()}>↶</B>
         <B label="Redo" onClick={() => editor.chain().focus().redo().run()}>↷</B>
         <span className="sep" />
-        <select className="gp-tb sel" aria-label="Text style" value={block} onChange={(e) => setBlock(e.target.value)}>
+        <select className="gp-tb sel" aria-label="Text Style" value={block} onChange={(e) => setBlock(e.target.value)}>
           <option value="p">Normal text</option>
           <option value="h1">Heading 1</option>
           <option value="h2">Heading 2</option>
@@ -502,7 +502,7 @@ function DocEdit({ orgId, d, handle, pageRef, onChange, onDone, refresh }: { org
           <option value="quote">Quote</option>
           <option value="code">Code</option>
         </select>
-        <select className="gp-tb sel sm" aria-label="Text size" value={SIZES.includes(size) ? size : "15px"} onChange={(e) => (e.target.value === "15px" ? editor.chain().focus().setMark("textStyle", { fontSize: null }).removeEmptyTextStyle().run() : editor.chain().focus().setMark("textStyle", { fontSize: e.target.value }).run())}>
+        <select className="gp-tb sel sm" aria-label="Text Size" value={SIZES.includes(size) ? size : "15px"} onChange={(e) => (e.target.value === "15px" ? editor.chain().focus().setMark("textStyle", { fontSize: null }).removeEmptyTextStyle().run() : editor.chain().focus().setMark("textStyle", { fontSize: e.target.value }).run())}>
           {SIZES.map((s) => (
             <option key={s} value={s}>{s.replace("px", "")}</option>
           ))}
@@ -513,7 +513,7 @@ function DocEdit({ orgId, d, handle, pageRef, onChange, onDone, refresh }: { org
         <B label="Underline" on={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}><u>U</u></B>
         <B label="Strikethrough" on={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}><s>S</s></B>
         <span className="gp-tbwrap">
-          <B label="Text color" on={tool === "color"} onClick={() => setTool(tool === "color" ? "" : "color")}><span className="ink" style={{ borderBottomColor: (editor.getAttributes("textStyle").color as string) || "var(--ld-ink)" }}>A</span></B>
+          <B label="Text Color" on={tool === "color"} onClick={() => setTool(tool === "color" ? "" : "color")}><span className="ink" style={{ borderBottomColor: (editor.getAttributes("textStyle").color as string) || "var(--ld-ink)" }}>A</span></B>
           {tool === "color" && (
             <span className="gp-swatches" onMouseDown={(e) => e.preventDefault()}>
               {COLORS.map((c) => (
@@ -539,7 +539,7 @@ function DocEdit({ orgId, d, handle, pageRef, onChange, onDone, refresh }: { org
           <B label="Link" on={editor.isActive("link")} onClick={() => { setHref((editor.getAttributes("link").href as string) ?? ""); setTool(tool === "link" ? "" : "link"); }}>🔗</B>
           {tool === "link" && (
             <form className="gp-tbform" onSubmit={(e) => { e.preventDefault(); if (href.trim()) editor.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run(); else editor.chain().focus().extendMarkRange("link").unsetLink().run(); setTool(""); }}>
-              <input className="ld-in xs" autoFocus aria-label="Link address" placeholder="https://" value={href} onChange={(e) => setHref(e.target.value)} />
+              <input className="ld-in xs" autoFocus aria-label="Link Address" placeholder="https://" value={href} onChange={(e) => setHref(e.target.value)} />
               <button type="submit" className="ld-btn p sm">Apply</button>
               {editor.isActive("link") && <button type="button" className="ld-btn sm" onClick={() => { editor.chain().focus().extendMarkRange("link").unsetLink().run(); setTool(""); }}>Remove</button>}
             </form>
@@ -553,14 +553,14 @@ function DocEdit({ orgId, d, handle, pageRef, onChange, onDone, refresh }: { org
           {uploading && pct ? `${pct}%` : "🎬"}
           <input type="file" accept={VIDEO_ACCEPT} style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadVideo(f); }} />
         </label>
-        <B label="Mention a task" onClick={() => editor.chain().focus().insertContent("@").run()}>@</B>
+        <B label="Mention a Task" onClick={() => editor.chain().focus().insertContent("@").run()}>@</B>
         <span className="sep" />
-        <B label="Align left" on={editor.isActive({ textAlign: "left" })} onClick={() => editor.chain().focus().setTextAlign("left").run()}>≡</B>
-        <B label="Align center" on={editor.isActive({ textAlign: "center" })} onClick={() => editor.chain().focus().setTextAlign("center").run()}>☰</B>
-        <B label="Align right" on={editor.isActive({ textAlign: "right" })} onClick={() => editor.chain().focus().setTextAlign("right").run()}>⇔</B>
+        <B label="Align Left" on={editor.isActive({ textAlign: "left" })} onClick={() => editor.chain().focus().setTextAlign("left").run()}>≡</B>
+        <B label="Align Center" on={editor.isActive({ textAlign: "center" })} onClick={() => editor.chain().focus().setTextAlign("center").run()}>☰</B>
+        <B label="Align Right" on={editor.isActive({ textAlign: "right" })} onClick={() => editor.chain().focus().setTextAlign("right").run()}>⇔</B>
         <span className="sep" />
-        <B label="Bulleted list" on={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>• List</B>
-        <B label="Numbered list" on={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1. List</B>
+        <B label="Bulleted List" on={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>• List</B>
+        <B label="Numbered List" on={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1. List</B>
         <B label="Checklist" on={editor.isActive("taskList")} onClick={() => editor.chain().focus().toggleTaskList().run()}>☑ List</B>
         <B label="Outdent" onClick={() => (editor.can().liftListItem("taskItem") ? editor.chain().focus().liftListItem("taskItem").run() : editor.chain().focus().liftListItem("listItem").run())}>⇤</B>
         <B label="Indent" onClick={() => (editor.can().sinkListItem("taskItem") ? editor.chain().focus().sinkListItem("taskItem").run() : editor.chain().focus().sinkListItem("listItem").run())}>⇥</B>
@@ -574,7 +574,7 @@ function DocEdit({ orgId, d, handle, pageRef, onChange, onDone, refresh }: { org
           <B label="Ask Nora" on={tool === "nora"} onClick={() => setTool(tool === "nora" ? "" : "nora")}>✎ Ask Nora</B>
           {tool === "nora" && (
             <form className="gp-tbform col" onSubmit={(e) => { e.preventDefault(); if (!want.trim()) return; const selection = editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, " "); ask.mutate({ organizationId: orgId, id: d.doc.id, prompt: want, selection: selection || undefined }, { onSuccess: (r) => { insertNora(r.text); setWant(""); setTool(""); } }); }}>
-              <textarea className="ld-in" autoFocus aria-label="What should Nora write" placeholder="What should Nora write here? Select words first to have her work from them." value={want} onChange={(e) => setWant(e.target.value)} rows={3} />
+              <textarea className="ld-in" autoFocus aria-label="What Should Nora Write" placeholder="What should Nora write here? Select words first to have her work from them." value={want} onChange={(e) => setWant(e.target.value)} rows={3} />
               <span className="ld-row">
                 <button type="button" className="ld-btn sm" onClick={() => setTool("")}>Cancel</button>
                 <button type="submit" className="ld-btn p sm" disabled={ask.isPending || !want.trim()}>{ask.isPending ? "Writing" : "Write it"}</button>
@@ -586,12 +586,12 @@ function DocEdit({ orgId, d, handle, pageRef, onChange, onDone, refresh }: { org
       </div>
       {inTable && (
         <div className="gp-dtb sub" role="toolbar" aria-label="Table">
-          <B label="Add a row below" onClick={() => editor.chain().focus().addRowAfter().run()}>+ Row</B>
-          <B label="Add a column after" onClick={() => editor.chain().focus().addColumnAfter().run()}>+ Column</B>
-          <B label="Remove this row" onClick={() => editor.chain().focus().deleteRow().run()}>Remove row</B>
-          <B label="Remove this column" onClick={() => editor.chain().focus().deleteColumn().run()}>Remove column</B>
-          <B label="Header row" on={editor.isActive("tableHeader")} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Header row</B>
-          <B label="Remove the table" onClick={() => editor.chain().focus().deleteTable().run()}>Remove table</B>
+          <B label="Add a Row Below" onClick={() => editor.chain().focus().addRowAfter().run()}>+ Row</B>
+          <B label="Add a Column After" onClick={() => editor.chain().focus().addColumnAfter().run()}>+ Column</B>
+          <B label="Remove This Row" onClick={() => editor.chain().focus().deleteRow().run()}>Remove row</B>
+          <B label="Remove This Column" onClick={() => editor.chain().focus().deleteColumn().run()}>Remove column</B>
+          <B label="Header Row" on={editor.isActive("tableHeader")} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Header row</B>
+          <B label="Remove the Table" onClick={() => editor.chain().focus().deleteTable().run()}>Remove table</B>
         </div>
       )}
       <div className="gp-doc editing" onClick={() => setTool("")}>

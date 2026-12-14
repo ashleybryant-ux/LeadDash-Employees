@@ -151,7 +151,7 @@ function PagePanel({ id, status, progress }: { id: number; status: string; progr
         {hasPage && d && (
           <>
             <div className="ld-between">
-              <div className="ld-pg-toggle" role="group" aria-label="Preview size">
+              <div className="ld-pg-toggle" role="group" aria-label="Preview Size">
                 <button type="button" className={view === "desktop" ? "on" : ""} aria-pressed={view === "desktop"} onClick={() => setView("desktop")}>Desktop</button>
                 <button type="button" className={view === "phone" ? "on" : ""} aria-pressed={view === "phone"} onClick={() => setView("phone")}>Phone</button>
               </div>

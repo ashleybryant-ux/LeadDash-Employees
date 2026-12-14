@@ -186,7 +186,7 @@ function AddPanel({ emp, folders, start, onDone }: { emp: EmployeeRow; folders: 
     <div style={{ background: "var(--ld-hover)", padding: "16px 18px", borderBottom: "1px solid var(--ld-line)", display: "grid", gridTemplateColumns: "minmax(0,1fr) 128px", gap: 24, alignItems: "start" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
         <span className="ld-st">Add to {emp.name}'s knowledge</span>
-        <div role="group" aria-label="What you are adding" style={{ display: "flex", border: "1px solid var(--ld-line3)", borderRadius: 8, overflow: "hidden", width: "max-content" }}>
+        <div role="group" aria-label="What You Are Adding" style={{ display: "flex", border: "1px solid var(--ld-line3)", borderRadius: 8, overflow: "hidden", width: "max-content" }}>
           <button type="button" style={seg(mode === "file")} onClick={() => setMode("file")}>File</button>
           <button type="button" style={seg(mode === "link")} onClick={() => setMode("link")}>Link</button>
           <button type="button" style={seg(mode === "text", true)} onClick={() => setMode("text")}>Text</button>

@@ -97,7 +97,7 @@ export function ColumnsMenu({ c, columns, onColumns, fields, many, onClose }: { 
           </>
         ) : (
           <>
-            <input className="ld-in xs" aria-label="Field name" placeholder="Field name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && makeIt()} />
+            <input className="ld-in xs" aria-label="Field Name" placeholder="Field name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && makeIt()} />
             <span className="gp-qh">Popular</span>
             {TYPE_POPULAR.filter((t) => hit(FIELD_TYPE_LABEL[t])).map((t) => (
               <button key={t} type="button" className={`gp-qi ${type === t ? "on" : ""}`} onClick={() => setType(t)}>{FIELD_TYPE_LABEL[t]}</button>
@@ -131,7 +131,7 @@ export function ColumnsPlus(props: Omit<React.ComponentProps<typeof ColumnsMenu>
   const [open, setOpen] = React.useState(false);
   return (
     <span className="gp-qcell" style={{ justifySelf: "end" }} onClick={(e) => e.stopPropagation()}>
-      <button type="button" className={`gp-colplus ${open ? "on" : ""}`} aria-label="Add or hide columns" title="Add or hide columns" onClick={() => setOpen((v) => !v)}>+</button>
+      <button type="button" className={`gp-colplus ${open ? "on" : ""}`} aria-label="Add or Hide Columns" title="Add or hide columns" onClick={() => setOpen((v) => !v)}>+</button>
       {open && <ColumnsMenu {...props} onClose={() => setOpen(false)} />}
     </span>
   );

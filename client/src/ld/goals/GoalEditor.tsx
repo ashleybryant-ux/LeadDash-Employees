@@ -128,7 +128,7 @@ export function GoalEditor({ c, row, defaults, onClose }: { c: GoalsCtx; row: Go
           <label>Dates</label>
           <span className="ld-small ld-muted">{`${toLong(p.startDate)} to ${toLong(p.dueDate)}`}</span>
           <label>Rolls up to</label>
-          <select className="ld-in xs" aria-label="Rolls up to" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : null })}>
+          <select className="ld-in xs" aria-label="Rolls Up To" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : null })}>
             <option value="">Nothing</option>
             {parents.map((x) => (
               <option key={x.goal.id} value={x.goal.id}>{x.goal.title} ({x.goal.period})</option>
@@ -174,14 +174,14 @@ export function GoalEditor({ c, row, defaults, onClose }: { c: GoalsCtx; row: Go
           {targets.length === 0 && <span className="ld-small ld-muted">No targets: progress is what you set above, or the sub-goals' average.</span>}
           {targets.map((t, i) => (
             <div key={i} className="gp-trow">
-              <select className="ld-in xs" aria-label="Target kind" value={t.kind} onChange={(e) => setT(i, { kind: e.target.value as TKind })}>
+              <select className="ld-in xs" aria-label="Target Kind" value={t.kind} onChange={(e) => setT(i, { kind: e.target.value as TKind })}>
                 <option value="number">Number</option>
                 <option value="currency">Money</option>
                 <option value="boolean">Done or not</option>
                 <option value="tasks">Tasks</option>
                 <option value="measure">Scorecard measure</option>
               </select>
-              <input className="ld-in xs" aria-label="What's counted" placeholder="What's counted" value={t.name} onChange={(e) => setT(i, { name: e.target.value })} />
+              <input className="ld-in xs" aria-label="What's Counted" placeholder="What's counted" value={t.name} onChange={(e) => setT(i, { name: e.target.value })} />
               {(t.kind === "number" || t.kind === "currency") && (
                 <>
                   <input className="ld-in xs" aria-label="Start" placeholder="Start" inputMode="decimal" value={t.startValue} onChange={(e) => setT(i, { startValue: e.target.value.replace(/[^\d.-]/g, "") })} />

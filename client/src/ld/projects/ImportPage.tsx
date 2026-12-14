@@ -17,7 +17,7 @@ export function ImportPage({ orgId, onDone }: { orgId: number; onDone: () => voi
   const counts = run ? (JSON.parse(run.counts || "{}") as Record<string, number>) : {};
   return (
     <div className="gp-imp">
-      <div className="ld-row" role="tablist" aria-label="Where to import from">
+      <div className="ld-row" role="tablist" aria-label="Where to Import From">
         <button type="button" role="tab" aria-selected={tab === "live"} className={`gp-fb ${tab === "live" ? "sel" : ""}`} onClick={() => setTab("live")}>From ClickUp</button>
         <button type="button" role="tab" aria-selected={tab === "csv"} className={`gp-fb ${tab === "csv" ? "sel" : ""}`} onClick={() => setTab("csv")}>From a CSV File</button>
       </div>
@@ -169,7 +169,7 @@ function Csv({ orgId, running, onStarted }: { orgId: number; running: boolean; o
         {csv && <span className="gp-sd s-on">{csv.name}</span>}
       </div>
       <p className="ld-small ld-muted" style={{ margin: "6px 0 10px" }}>In ClickUp, open Workspace settings, then Import/Export, and export your tasks as CSV. Upload that file here. One ClickUp Workspace can be split across your workspaces by Space.</p>
-      <input ref={inputRef} type="file" accept=".csv,text/csv" style={{ display: "none" }} aria-label="ClickUp CSV export" onChange={(e) => void load(e.target.files?.[0])} />
+      <input ref={inputRef} type="file" accept=".csv,text/csv" style={{ display: "none" }} aria-label="ClickUp CSV Export" onChange={(e) => void load(e.target.files?.[0])} />
       <span className="ld-row">
         <button type="button" className="ld-btn" onClick={() => inputRef.current?.click()} disabled={read.isPending}>{csv ? "Choose another file" : "Choose the CSV file"}</button>
         {read.isPending && <span className="ld-small ld-muted">Reading the file</span>}

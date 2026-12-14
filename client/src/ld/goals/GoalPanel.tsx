@@ -149,7 +149,7 @@ function UpdateForm({ c, goalId, onDone }: { c: GoalsCtx; goalId: number; onDone
       <textarea className="ld-ta" rows={3} aria-label="Update" value={body} onChange={(e) => setBody(e.target.value)} placeholder="What moved, what's in the way, what's next" />
       <span className="ld-between">
         <span className="ld-small ld-muted">{fileIds.length ? `${fileIds.length} file${fileIds.length === 1 ? "" : "s"} attached` : ""}</span>
-        <AddFiles orgId={c.orgId} label="Attach files" onAdded={(ids) => setFileIds([...fileIds, ...ids])} />
+        <AddFiles orgId={c.orgId} label="Attach Files" onAdded={(ids) => setFileIds([...fileIds, ...ids])} />
       </span>
       <span className="ld-row" style={{ justifyContent: "flex-end" }}>
         <button type="button" className="ld-btn sm" onClick={onDone}>Cancel</button>
@@ -245,7 +245,7 @@ function Work({ c, row }: { c: GoalsCtx; row: GoalRow }) {
       ))}
       {adding && (
         <div className="ld-row" style={{ marginTop: 6 }}>
-          <input className="ld-in xs" autoFocus aria-label="New task" placeholder="Task name" value={text} onChange={(e) => setText(e.target.value)} />
+          <input className="ld-in xs" autoFocus aria-label="New Task" placeholder="Task name" value={text} onChange={(e) => setText(e.target.value)} />
           <button type="button" className="ld-btn sm" onClick={() => setAdding(false)}>Cancel</button>
           <button type="button" className="ld-btn p sm" disabled={!text.trim() || make.isPending} onClick={() => make.mutate({ organizationId: c.orgId, text, goalId: row.goal.id })}>Add</button>
         </div>

@@ -100,7 +100,7 @@ export function EmbedView({ c }: { c: PjCtx }) {
         <b>Web Address</b>
         {editing ? (
           <>
-            <input className="ld-in xs" style={{ flex: 1, minWidth: 200 }} autoFocus aria-label="Web address" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} />
+            <input className="ld-in xs" style={{ flex: 1, minWidth: 200 }} autoFocus aria-label="Web Address" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} />
             <button type="button" className="ld-btn sm" onClick={() => setEditing(false)}>Cancel</button>
             <button type="button" className="ld-btn p sm" disabled={save.isPending} onClick={() => save.mutate({ organizationId: c.orgId, listId: c.listId, url })}>Save</button>
           </>

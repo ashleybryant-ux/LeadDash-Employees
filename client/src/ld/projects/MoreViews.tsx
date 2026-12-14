@@ -373,14 +373,14 @@ export function MindMapView({ c }: { c: PjCtx }) {
               ))}
               {adding === p.t.id && (
                 <span className="gp-node add" style={{ left: X2, top: p.subY.length ? p.subY[p.subY.length - 1] + ROW : p.y }}>
-                  <input className="ld-in xs" autoFocus aria-label="New subtask" placeholder="New subtask, then Enter" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") setAdding(null); }} onBlur={() => !name.trim() && setAdding(null)} />
+                  <input className="ld-in xs" autoFocus aria-label="New Subtask" placeholder="New subtask, then Enter" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") setAdding(null); }} onBlur={() => !name.trim() && setAdding(null)} />
                 </span>
               )}
             </React.Fragment>
           ))}
           {adding === "root" ? (
             <span className="gp-node add" style={{ left: X1, top: addY }}>
-              <input className="ld-in xs" autoFocus aria-label="New task" placeholder="New task, then Enter" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") setAdding(null); }} onBlur={() => !name.trim() && setAdding(null)} />
+              <input className="ld-in xs" autoFocus aria-label="New Task" placeholder="New task, then Enter" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") setAdding(null); }} onBlur={() => !name.trim() && setAdding(null)} />
             </span>
           ) : (
             <button type="button" className="gp-node add" style={{ left: X1, top: addY }} onClick={() => { setAdding("root"); setName(""); }}>+ Add a Task</button>

@@ -419,7 +419,7 @@ export default function Projects() {
       {folderId && !guest && <button type="button" className="ld-btn" onClick={() => setAsk({ kind: "folder", n: Date.now(), id: folderId })}>Edit Folder</button>}
       {!guest && (where.scope !== "list" || full) && !overview && <button type="button" className="ld-btn" onClick={() => setPanel("automations")}>Automations</button>}
       {where.scope === "list" && !guest && (
-        <Menu label="List options">
+        <Menu label="List Options">
           {(close) => (
             <button type="button" role="menuitem" onClick={() => { setPanel("saveList"); close(); }}>Save as a Template</button>
           )}
@@ -453,7 +453,7 @@ export default function Projects() {
             <div className="gp-head" style={{ paddingBottom: 14 }}>
               <div className="gp-hrow">
                 <span className="gp-ttl" style={{ fontSize: 18 }}>
-                  <button type="button" className="ld-btn sm gp-auto gp-show-sm" onClick={() => setDrawer(true)} aria-label="Folders and lists">☰</button>
+                  <button type="button" className="ld-btn sm gp-auto gp-show-sm" onClick={() => setDrawer(true)} aria-label="Folders and Lists">☰</button>
                   Home
                 </span>
                 <span className="ld-row">
@@ -470,7 +470,7 @@ export default function Projects() {
             <div className="gp-head">
               <div className="gp-hrow">
                 <span className="gp-ttl" style={{ fontSize: 18 }}>
-                  <button type="button" className="ld-btn sm gp-auto gp-show-sm" onClick={() => setDrawer(true)} aria-label="Folders and lists">☰</button>
+                  <button type="button" className="ld-btn sm gp-auto gp-show-sm" onClick={() => setDrawer(true)} aria-label="Folders and Lists">☰</button>
                   {crumb && (where.scope === "list" && data?.list?.folderId ? (
                     <button type="button" className="crumb gp-crumbbtn" style={{ fontSize: 14, marginLeft: 0 }} onClick={() => pick({ scope: "folder", folderId: data.list!.folderId!, tab: "overview" })}>{crumb}</button>
                   ) : isFolder ? (
@@ -574,7 +574,7 @@ export default function Projects() {
                 </span>
                 <span className="gp-tool-r">
                   <RunningTimer orgId={currentOrgId} onOpen={setTaskId} />
-                  {view !== "workload" && <input ref={searchRef} className="gp-srch" placeholder="Search tasks  /" aria-label="Search tasks" value={q} onChange={(e) => patchSettings({ q: e.target.value || undefined })} onKeyDown={(e) => e.key === "Escape" && (e.target as HTMLInputElement).blur()} />}
+                  {view !== "workload" && <input ref={searchRef} className="gp-srch" placeholder="Search tasks  /" aria-label="Search Tasks" value={q} onChange={(e) => patchSettings({ q: e.target.value || undefined })} onKeyDown={(e) => e.key === "Escape" && (e.target as HTMLInputElement).blur()} />}
                   {!guest && <button type="button" className={`gp-fb ${panel === "customize" ? "sel" : ""}`} aria-pressed={panel === "customize"} onClick={() => setPanel(panel === "customize" ? "" : "customize")}>Customize</button>}
                   {ctx && (level === "edit" || level === "full" || where.scope !== "list") && <NewTask c={ctx} guest={guest} open={adding} setOpen={setAdding} onTemplate={() => setPanel("fromTemplate")} />}
                 </span>
@@ -771,7 +771,7 @@ function NewTask({ c, guest, open, setOpen, onTemplate }: { c: PjCtx; guest: boo
           ))}
         </select>
       )}
-      <input className="ld-in xs" style={{ width: 220 }} autoFocus aria-label="New task" placeholder="Task name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void add()} />
+      <input className="ld-in xs" style={{ width: 220 }} autoFocus aria-label="New Task" placeholder="Task name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void add()} />
       <button type="button" className="ld-btn sm" onClick={() => setOpen(false)}>Cancel</button>
       <button type="button" className="ld-btn p sm" disabled={!name.trim() || create.isPending || makeList.isPending} onClick={() => void add()}>Add</button>
       <ErrorLine error={create.error || makeList.error} />

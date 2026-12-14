@@ -38,7 +38,7 @@ function StatusEditor({ c, edit, onDone }: { c: PjCtx; edit: StatusEditState; on
         <>
           <span className="gp-sgp" style={{ background: cur?.color }}>{edit.name}</span>
           <span className="ld-small">Move its tasks to</span>
-          <select className="ld-in xs" aria-label="Move its tasks to" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+          <select className="ld-in xs" aria-label="Move Its Tasks To" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
             {others.map((s) => (
               <option key={s.name} value={s.name}>{s.name}</option>
             ))}
@@ -46,7 +46,7 @@ function StatusEditor({ c, edit, onDone }: { c: PjCtx; edit: StatusEditState; on
         </>
       ) : (
         <>
-          <input className="ld-in xs" aria-label="Status name" autoFocus placeholder={edit.mode === "add" ? "New status" : "Status name"} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") onDone(); }} />
+          <input className="ld-in xs" aria-label="Status Name" autoFocus placeholder={edit.mode === "add" ? "New status" : "Status name"} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") onDone(); }} />
           <span className="gp-swatch" role="radiogroup" aria-label="Color">
             {STATUS_COLORS.map((x) => (
               <button key={x} type="button" role="radio" aria-checked={color === x} aria-label={`Color ${x}`} className={color === x ? "on" : ""} style={{ background: x }} onClick={() => setColor(x)} />

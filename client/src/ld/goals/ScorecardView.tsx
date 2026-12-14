@@ -222,14 +222,14 @@ function ScorecardEdit({ c, onDone }: { c: GoalsCtx; onDone: () => void }) {
         <div key={r.id ?? `n${i}`} className="gp-ser">
           <input className="ld-in xs" aria-label="Measure" placeholder={i === rows.length - 1 ? "New measure" : ""} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />
           <OwnerSelect label="Owner" people={c.data.people} value={r.owner} onChange={(v) => set(i, { owner: v })} none="Pick an owner" />
-          <input className="ld-in xs" aria-label="Weekly goal" inputMode="decimal" placeholder="Goal" value={r.goal} onChange={(e) => set(i, { goal: e.target.value.replace(/[^\d.-]/g, "") })} />
+          <input className="ld-in xs" aria-label="Weekly Goal" inputMode="decimal" placeholder="Goal" value={r.goal} onChange={(e) => set(i, { goal: e.target.value.replace(/[^\d.-]/g, "") })} />
           <select className="ld-in xs" aria-label="Unit" value={r.unit} onChange={(e) => set(i, { unit: e.target.value as Unit })}>
             <option value="number">Number</option>
             <option value="currency">Money</option>
             <option value="percent">Percent</option>
             <option value="hours">Hours</option>
           </select>
-          <select className="ld-in xs" aria-label="Better when" value={r.direction} onChange={(e) => set(i, { direction: e.target.value as "up" | "down" })}>
+          <select className="ld-in xs" aria-label="Better When" value={r.direction} onChange={(e) => set(i, { direction: e.target.value as "up" | "down" })}>
             <option value="up">Higher</option>
             <option value="down">Lower</option>
           </select>
@@ -237,12 +237,12 @@ function ScorecardEdit({ c, onDone }: { c: GoalsCtx; onDone: () => void }) {
             <option value="leading">Leading</option>
             <option value="result">Result</option>
           </select>
-          <select className="ld-in xs" aria-label="Comes from" value={r.source} onChange={(e) => set(i, { source: e.target.value })}>
+          <select className="ld-in xs" aria-label="Comes From" value={r.source} onChange={(e) => set(i, { source: e.target.value })}>
             {c.data.sources.map((s) => (
               <option key={s.key} value={s.key}>{s.label}</option>
             ))}
           </select>
-          <select className="ld-in xs" aria-label="Ties to goal" value={r.goalId ?? ""} onChange={(e) => set(i, { goalId: e.target.value ? Number(e.target.value) : null })}>
+          <select className="ld-in xs" aria-label="Ties to Goal" value={r.goalId ?? ""} onChange={(e) => set(i, { goalId: e.target.value ? Number(e.target.value) : null })}>
             <option value="">No goal</option>
             {c.data.goals.filter((g) => g.goal.state === "active").map((g) => (
               <option key={g.goal.id} value={g.goal.id}>{g.goal.title}</option>

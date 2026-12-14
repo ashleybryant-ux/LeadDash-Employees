@@ -189,7 +189,7 @@ export function BoardPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: n
         <div className="gp-hrow">
           {renaming !== null ? (
             <span className="ld-row">
-              <input className="ld-in xs" style={{ width: 280 }} aria-label="Whiteboard name" value={renaming} onChange={(e) => setRenaming(e.target.value)} />
+              <input className="ld-in xs" style={{ width: 280 }} aria-label="Whiteboard Name" value={renaming} onChange={(e) => setRenaming(e.target.value)} />
               <button type="button" className="ld-btn sm" onClick={() => setRenaming(null)}>Cancel</button>
               <button type="button" className="ld-btn p sm" disabled={!renaming.trim()} onClick={() => rename.mutate({ organizationId: orgId, id, title: renaming })}>Save</button>
             </span>
@@ -212,7 +212,7 @@ export function BoardPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: n
             >
               {copied ? "Link copied" : "Share"}
             </button>
-            <Menu label="Whiteboard options">
+            <Menu label="Whiteboard Options">
               {(close) => (
                 <>
                   <button type="button" role="menuitem" onClick={() => { setRenaming(b?.title ?? ""); close(); }}>Rename</button>
@@ -226,7 +226,7 @@ export function BoardPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: n
       <div className="gp-canvas" style={{ display: "block" }}>
         <ErrorLine error={q.error || save.error || makeTasks.error || remove.error || rename.error} />
         <div className="gp-wb">
-          <div className="gp-wbtools" role="toolbar" aria-label="Whiteboard tools">
+          <div className="gp-wbtools" role="toolbar" aria-label="Whiteboard Tools">
             {TOOLS.map((t) => (
               <button key={t.t} type="button" title={t.label} aria-label={t.label} aria-pressed={tool === t.t} className={tool === t.t ? "on" : ""} onClick={() => { setTool(t.t); setArrowFrom(null); }}>
                 {t.icon}
@@ -330,7 +330,7 @@ export function BoardPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: n
                     </>
                   ) : (
                     <span className="gp-pop-form">
-                      <select className="ld-in xs" aria-label="List for the tasks" value={listId} onChange={(e) => setListId(Number(e.target.value))}>
+                      <select className="ld-in xs" aria-label="List for the Tasks" value={listId} onChange={(e) => setListId(Number(e.target.value))}>
                         {lists.map((l) => (
                           <option key={l.id} value={l.id}>{l.name}</option>
                         ))}
@@ -360,7 +360,7 @@ export function BoardPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: n
                   <span className="gp-pop-form">
                     <select
                       className="ld-in xs"
-                      aria-label="Task for the card"
+                      aria-label="Task for the Card"
                       defaultValue=""
                       onChange={(e) => {
                         const tid = Number(e.target.value);

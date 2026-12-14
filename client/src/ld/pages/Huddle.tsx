@@ -249,8 +249,8 @@ export default function Huddle() {
 
   const whoPicker = (
     <div className="ld-hud-who">
-      <div className="ld-hud-segs" role="radiogroup" aria-label="Who's in">
-        {([["team", "Whole team"], ["dept", "Departments"], ["pick", "Pick people"]] as const).map(([k, l]) => (
+      <div className="ld-hud-segs" role="radiogroup" aria-label="Who's In">
+        {([["team", "Whole Team"], ["dept", "Departments"], ["pick", "Pick People"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="radio" aria-checked={mode === k} className={mode === k ? "on" : ""} onClick={() => pickMode(k)}>{l}</button>
         ))}
       </div>

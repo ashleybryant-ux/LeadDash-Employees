@@ -183,7 +183,7 @@ function WorkspaceHours({ w }: { w: StaffRow }) {
         )}
         <span className="ld-lbl" style={{ marginTop: 8 }}>Add bought hours</span>
         <div className="ld-row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <input className="ld-in" style={{ width: 90 }} inputMode="decimal" placeholder="Hours" aria-label="Hours bought" value={hours} onChange={(e) => setHours(e.target.value)} />
+          <input className="ld-in" style={{ width: 90 }} inputMode="decimal" placeholder="Hours" aria-label="Hours Bought" value={hours} onChange={(e) => setHours(e.target.value)} />
           <input className="ld-in" style={{ flex: "1 1 180px", minWidth: 0 }} placeholder="Note (paid Oct 11, 2026)" aria-label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
           <button type="button" className="ld-btn p" style={{ width: 100 }} disabled={!hoursOk || add.isPending} onClick={() => add.mutate({ organizationId: w.id, hours: Number(hours), note })}>{add.isPending ? "Adding" : "Add"}</button>
         </div>

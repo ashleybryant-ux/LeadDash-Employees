@@ -200,9 +200,9 @@ export default function Drafts({ emp, embedded = false }: { emp: EmployeeRow; em
                 {isOpen && (
                   <div className="ld-expand" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) 128px", gap: 20 }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                      <Field label="What they want">{m.whatTheyWant || "Not noted."}</Field>
+                      <Field label="What They Want">{m.whatTheyWant || "Not noted."}</Field>
                       <Field label="Drafted">{fmtDate(i.createdAt)}</Field>
-                      {i.reviewerNotes && <Field label="Review note">{i.reviewerNotes}</Field>}
+                      {i.reviewerNotes && <Field label="Review Note">{i.reviewerNotes}</Field>}
                     </div>
                     <div className={`ld-card ${isEditing ? "editing" : ""}`} style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
                       {isEditing ? (

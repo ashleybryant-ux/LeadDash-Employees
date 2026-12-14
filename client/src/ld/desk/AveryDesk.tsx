@@ -23,7 +23,7 @@ type Q = D["decisions"]["open"][number];
 type W = D["waiting"]["owed"][number];
 type Rules = D["rules"]["rules"];
 
-const WHEN: Record<string, [string, string]> = { now: ["red", "Now"], today: ["amber", "Today"], week: ["blue", "This week"] };
+const WHEN: Record<string, [string, string]> = { now: ["red", "Now"], today: ["amber", "Today"], week: ["blue", "This Week"] };
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
@@ -665,10 +665,10 @@ function RulesTab() {
     <>
       {/* Who decides */}
       {edit === "who" && draft ? (
-        <Card label="Who decides" buttons={saveBtns(() => save.mutate({ organizationId: orgId, rules: { onlyYou: draft.onlyYou, spendLimitCents: numOrNull(typed.spend) === null ? null : Math.round(Number(typed.spend) * 100) } }), Number.isNaN(numOrNull(typed.spend)))}>
+        <Card label="Who Decides" buttons={saveBtns(() => save.mutate({ organizationId: orgId, rules: { onlyYou: draft.onlyYou, spendLimitCents: numOrNull(typed.spend) === null ? null : Math.round(Number(typed.spend) * 100) } }), Number.isNaN(numOrNull(typed.spend)))}>
           <Form>
             <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>Only you</span>
-            <Chips label="Only you decides" options={categories.map((c) => ({ key: c.key, label: c.label }))} value={draft.onlyYou} onToggle={(k) => setDraft({ ...draft, onlyYou: toggle(draft.onlyYou, k as string) })} />
+            <Chips label="Only You Decides" options={categories.map((c) => ({ key: c.key, label: c.label }))} value={draft.onlyYou} onToggle={(k) => setDraft({ ...draft, onlyYou: toggle(draft.onlyYou, k as string) })} />
             <label htmlFor="r-spend" style={{ fontWeight: 700 }}>Spending over</label>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <span>$</span>
@@ -681,7 +681,7 @@ function RulesTab() {
           <ErrorLine error={save.error} />
         </Card>
       ) : (
-        <Card label="Who decides" buttons={editBtn("who", isOwner)}>
+        <Card label="Who Decides" buttons={editBtn("who", isOwner)}>
           <Lane
             rows={[
               [isOwner ? `You or ${teamLabel}` : `You or ${owner}`, `Everything in Decisions not listed below${categories.filter((c) => !rules.onlyYou.includes(c.key)).length ? `: ${categories.filter((c) => !rules.onlyYou.includes(c.key)).map((c) => c.label.toLowerCase()).join(", ")}` : ""}`],
@@ -694,11 +694,11 @@ function RulesTab() {
 
       {/* What Avery does */}
       {edit === "duties" && draft ? (
-        <Card label="What Avery does" buttons={saveBtns(() => save.mutate({ organizationId: orgId, rules: { duties: draft.duties } }))}>
+        <Card label="What Avery Does" buttons={saveBtns(() => save.mutate({ organizationId: orgId, rules: { duties: draft.duties } }))}>
           <Form>
             <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>On his own</span>
             <Chips
-              label="On his own"
+              label="On His Own"
               options={duties.filter((d) => d.key !== "new_people" && d.key !== "money").map((d) => ({ key: d.key, label: d.label }))}
               value={duties.filter((d) => draft.duties[d.key] === "own").map((d) => d.key)}
               onToggle={(k) => setDraft({ ...draft, duties: { ...draft.duties, [k]: (draft.duties[k as string] === "own" ? "ask" : "own") as "own" | "ask" } })}
@@ -711,7 +711,7 @@ function RulesTab() {
           <ErrorLine error={save.error} />
         </Card>
       ) : (
-        <Card label="What Avery does" buttons={editBtn("duties")}>
+        <Card label="What Avery Does" buttons={editBtn("duties")}>
           <Lane rows={[["On his own", own.map((d) => d.label).join(", ") || "Nothing"], ["Asks you first", ask.map((d) => d.label).join(", ")], ["Never", never]]} />
         </Card>
       )}
@@ -719,7 +719,7 @@ function RulesTab() {
       {/* Your time */}
       {edit === "time" && draft ? (
         <Card
-          label="Your time"
+          label="Your Time"
           buttons={saveBtns(
             () =>
               save.mutate({
@@ -736,17 +736,17 @@ function RulesTab() {
           <Form>
             <span style={{ fontWeight: 700 }}>Meetings</span>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <input aria-label="Meetings start" className="ld-in" style={{ width: 110 }} value={typed.meetFrom} onChange={(e) => setTyped({ ...typed, meetFrom: e.target.value })} />
+              <input aria-label="Meetings Start" className="ld-in" style={{ width: 110 }} value={typed.meetFrom} onChange={(e) => setTyped({ ...typed, meetFrom: e.target.value })} />
               <span>to</span>
-              <input aria-label="Meetings end" className="ld-in" style={{ width: 110 }} value={typed.meetTo} onChange={(e) => setTyped({ ...typed, meetTo: e.target.value })} />
-              <Chips label="Meeting days" options={DAY_CHIPS} value={draft.time.meetDays} onToggle={(k) => setDraft({ ...draft, time: { ...draft.time, meetDays: toggle(draft.time.meetDays, k as number) } })} />
+              <input aria-label="Meetings End" className="ld-in" style={{ width: 110 }} value={typed.meetTo} onChange={(e) => setTyped({ ...typed, meetTo: e.target.value })} />
+              <Chips label="Meeting Days" options={DAY_CHIPS} value={draft.time.meetDays} onToggle={(k) => setDraft({ ...draft, time: { ...draft.time, meetDays: toggle(draft.time.meetDays, k as number) } })} />
             </div>
             <span style={{ fontWeight: 700 }}>Focus time</span>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <input aria-label="Focus start" className="ld-in" style={{ width: 110 }} placeholder="None" value={typed.focusFrom} onChange={(e) => setTyped({ ...typed, focusFrom: e.target.value })} />
+              <input aria-label="Focus Start" className="ld-in" style={{ width: 110 }} placeholder="None" value={typed.focusFrom} onChange={(e) => setTyped({ ...typed, focusFrom: e.target.value })} />
               <span>to</span>
-              <input aria-label="Focus end" className="ld-in" style={{ width: 110 }} placeholder="None" value={typed.focusTo} onChange={(e) => setTyped({ ...typed, focusTo: e.target.value })} />
-              <Chips label="Focus days" options={DAY_CHIPS} value={draft.time.focusDays} onToggle={(k) => setDraft({ ...draft, time: { ...draft.time, focusDays: toggle(draft.time.focusDays, k as number) } })} />
+              <input aria-label="Focus End" className="ld-in" style={{ width: 110 }} placeholder="None" value={typed.focusTo} onChange={(e) => setTyped({ ...typed, focusTo: e.target.value })} />
+              <Chips label="Focus Days" options={DAY_CHIPS} value={draft.time.focusDays} onToggle={(k) => setDraft({ ...draft, time: { ...draft.time, focusDays: toggle(draft.time.focusDays, k as number) } })} />
             </div>
             <label htmlFor="r-max" style={{ fontWeight: 700 }}>Most meetings a day</label>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -759,7 +759,7 @@ function RulesTab() {
               <span>minutes</span>
             </div>
             <span style={{ fontWeight: 700 }}>Demos</span>
-            <Chips label="Demo days" options={DAY_CHIPS} value={draft.time.demoDays} onToggle={(k) => setDraft({ ...draft, time: { ...draft.time, demoDays: toggle(draft.time.demoDays, k as number) } })} />
+            <Chips label="Demo Days" options={DAY_CHIPS} value={draft.time.demoDays} onToggle={(k) => setDraft({ ...draft, time: { ...draft.time, demoDays: toggle(draft.time.demoDays, k as number) } })} />
             <label htmlFor="r-talk" style={{ fontWeight: 700 }}>After a talk</label>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <input id="r-talk" className="ld-in" style={{ width: 110 }} placeholder="No rule" value={typed.afterTalk} onChange={(e) => setTyped({ ...typed, afterTalk: e.target.value })} />
@@ -767,15 +767,15 @@ function RulesTab() {
             </div>
             <span style={{ fontWeight: 700 }}>Morning brief</span>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <input aria-label="Brief time" className="ld-in" style={{ width: 110 }} value={typed.brief} onChange={(e) => setTyped({ ...typed, brief: e.target.value })} />
-              <Chips label="Brief days" options={DAY_CHIPS} value={draft.briefDays} onToggle={(k) => setDraft({ ...draft, briefDays: toggle(draft.briefDays, k as number) })} />
+              <input aria-label="Brief Time" className="ld-in" style={{ width: 110 }} value={typed.brief} onChange={(e) => setTyped({ ...typed, brief: e.target.value })} />
+              <Chips label="Brief Days" options={DAY_CHIPS} value={draft.briefDays} onToggle={(k) => setDraft({ ...draft, briefDays: toggle(draft.briefDays, k as number) })} />
             </div>
           </Form>
           {timesBad && <span className="ld-small" style={{ color: "var(--ld-bad)" }}>Type times like 9:00 AM.</span>}
           <ErrorLine error={save.error} />
         </Card>
       ) : (
-        <Card label="Your time" buttons={editBtn("time")}>
+        <Card label="Your Time" buttons={editBtn("time")}>
           <Lane
             rows={[
               ["Meetings", `${to12(t.meetFrom)} to ${to12(t.meetTo)}${t.meetDays.length ? `, ${dayList(t.meetDays)}` : ""}`],
@@ -792,7 +792,7 @@ function RulesTab() {
 
       {/* Who comes first */}
       {edit === "first" && draft ? (
-        <Card label="Who comes first" buttons={saveBtns(() => save.mutate({ organizationId: orgId, rules: { first: draft.first, normal: draft.normal, wait: draft.wait } }))}>
+        <Card label="Who Comes First" buttons={saveBtns(() => save.mutate({ organizationId: orgId, rules: { first: draft.first, normal: draft.normal, wait: draft.wait } }))}>
           <Form>
             <label htmlFor="r-first" style={{ fontWeight: 700 }}>First</label>
             <input id="r-first" className="ld-in" value={draft.first} onChange={(e) => setDraft({ ...draft, first: e.target.value })} />
@@ -804,7 +804,7 @@ function RulesTab() {
           <ErrorLine error={save.error} />
         </Card>
       ) : (
-        <Card label="Who comes first" buttons={editBtn("first")}>
+        <Card label="Who Comes First" buttons={editBtn("first")}>
           <Lane rows={[["First", rules.first], ["Normal", rules.normal], ["Can wait", rules.wait]]} />
         </Card>
       )}
@@ -815,11 +815,11 @@ function RulesTab() {
           <Card label="Inbox" buttons={saveBtns(() => save.mutate({ organizationId: orgId, rules: { inbox: draft.inbox } }))}>
             <Form>
               <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>Files by himself</span>
-              <Chips label="Files by himself" options={inboxChoices.files.map((f) => ({ key: f.key, label: f.label }))} value={draft.inbox.files} onToggle={(k) => setDraft({ ...draft, inbox: { ...draft.inbox, files: toggle(draft.inbox.files, k as string) } })} />
+              <Chips label="Files by Himself" options={inboxChoices.files.map((f) => ({ key: f.key, label: f.label }))} value={draft.inbox.files} onToggle={(k) => setDraft({ ...draft, inbox: { ...draft.inbox, files: toggle(draft.inbox.files, k as string) } })} />
               <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>Drafts replies for</span>
-              <Chips label="Drafts replies for" options={inboxChoices.drafts.map((f) => ({ key: f.key, label: f.label }))} value={draft.inbox.drafts} onToggle={(k) => setDraft({ ...draft, inbox: { ...draft.inbox, drafts: toggle(draft.inbox.drafts, k as string) } })} />
+              <Chips label="Drafts Replies For" options={inboxChoices.drafts.map((f) => ({ key: f.key, label: f.label }))} value={draft.inbox.drafts} onToggle={(k) => setDraft({ ...draft, inbox: { ...draft.inbox, drafts: toggle(draft.inbox.drafts, k as string) } })} />
               <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>Sends without asking</span>
-              <Chips label="Sends without asking" options={[{ key: "yes", label: "Meeting Confirmations" }, { key: "no", label: "Nothing" }]} value={[draft.inbox.autoSend ? "yes" : "no"]} onToggle={(k) => setDraft({ ...draft, inbox: { ...draft.inbox, autoSend: k === "yes" } })} />
+              <Chips label="Sends Without Asking" options={[{ key: "yes", label: "Meeting Confirmations" }, { key: "no", label: "Nothing" }]} value={[draft.inbox.autoSend ? "yes" : "no"]} onToggle={(k) => setDraft({ ...draft, inbox: { ...draft.inbox, autoSend: k === "yes" } })} />
               <label htmlFor="inbox-never" style={{ fontWeight: 700 }}>Never opens mail labeled</label>
               <input id="inbox-never" className="ld-in" style={{ maxWidth: 260 }} value={draft.inbox.never} onChange={(e) => setDraft({ ...draft, inbox: { ...draft.inbox, never: e.target.value } })} />
               <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>Checks for new mail every</span>

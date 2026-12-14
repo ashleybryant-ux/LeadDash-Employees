@@ -45,7 +45,7 @@ export function DashboardView({ c }: { c: GoalsCtx }) {
     <div>
       <div className="gp-dash-tool">
         <span className="ld-small ld-muted">Drag a card by its title to move it. Use ··· to resize it, point it at a goal or measures, or remove it.</span>
-        <Menu label="Add card" button="+ Add card">
+        <Menu label="Add Card" button="+ Add card">
           {(close) =>
             TYPES.map((t) => (
               <button key={t.type} type="button" role="menuitem" onClick={() => { add(t); close(); }}>

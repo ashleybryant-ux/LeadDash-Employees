@@ -11,7 +11,7 @@ export function Done({ on }: { on: boolean }) {
       </svg>
     </span>
   ) : (
-    <span className="tr-done" role="img" aria-label="Not finished" />
+    <span className="tr-done" role="img" aria-label="Not Finished" />
   );
 }
 

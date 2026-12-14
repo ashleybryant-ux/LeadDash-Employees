@@ -118,7 +118,7 @@ function Additions({ orgId, part, canEdit }: { orgId: number; part: Row; canEdit
       <div style={{ padding: "4px 16px 12px 16px" }}>
         {editing ? (
           <>
-            <RulesEditor rules={draft} onChange={setDraft} label="Your rule" />
+            <RulesEditor rules={draft} onChange={setDraft} label="Your Rule" />
             <div style={{ padding: "6px 0 0 36px" }}>
               <button type="button" className="ld-btn" onClick={() => setDraft([...draft, ""])}>Add Rule</button>
             </div>

@@ -30,12 +30,12 @@ type Change = {
 };
 
 const PILL: Record<Change["status"], [string, string]> = {
-  working: ["amber", "Claude is working"],
-  ready: ["green", "Ready for you"],
+  working: ["amber", "Claude is Working"],
+  ready: ["green", "Ready for You"],
   merged: ["gray", "Merged"],
   closed: ["gray", "Closed"],
-  failed: ["red", "Didn't finish"],
-  handed_off: ["gray", "Ready to post"],
+  failed: ["red", "Didn't Finish"],
+  handed_off: ["gray", "Ready to Post"],
 };
 
 function useChangeActions() {
@@ -179,8 +179,8 @@ function ReposCard() {
             {rows.map((r, i) => (
               <div key={i} className="ld-dev-edit">
                 <input className="ld-in" aria-label="Name" value={r.label} placeholder="LeadDash EHR" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-                <input className="ld-in" aria-label="GitHub repo" value={r.repo} placeholder="owner/name" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, repo: e.target.value } : x)))} />
-                <input className="ld-in" aria-label="Deploy command" value={r.deploy} placeholder="Deploy command" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, deploy: e.target.value } : x)))} />
+                <input className="ld-in" aria-label="GitHub Repo" value={r.repo} placeholder="owner/name" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, repo: e.target.value } : x)))} />
+                <input className="ld-in" aria-label="Deploy Command" value={r.deploy} placeholder="Deploy command" onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, deploy: e.target.value } : x)))} />
                 <button type="button" className="ld-btn sm" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button>
               </div>
             ))}

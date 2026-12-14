@@ -32,7 +32,7 @@ export function Details({ channel, onClose, onLeft, people, employees, names, wh
   const isChannel = d.kind === "channel";
   const notify = (mode: "all" | "mentions" | "none") => d.id && setNotify.mutate({ organizationId: currentOrgId, channelId: d.id, notify: mode, muted: d.muted });
   return (
-    <aside className="tc-side" aria-label="Channel details">
+    <aside className="tc-side" aria-label="Channel Details">
       {edit && d.id && <NewChannel onClose={() => setEdit(false)} onMade={() => { setEdit(false); refresh(); }} editing={{ id: d.id, name: d.name, purpose: d.purpose, private: d.private, aiAllowed: d.aiAllowed, general: d.general }} />}
       <div className="tc-sec">
         <div className="ld-between">
@@ -114,8 +114,8 @@ export function Details({ channel, onClose, onLeft, people, employees, names, wh
       {isChannel && d.id && (
         <div className="tc-sec">
           <b>Notifications</b>
-          <div className="tc-radios" role="radiogroup" aria-label="Notifications for this channel">
-            {([["all", "All messages"], ["mentions", "Mentions only"], ["none", "Nothing"]] as const).map(([k, label]) => (
+          <div className="tc-radios" role="radiogroup" aria-label="Notifications for This Channel">
+            {([["all", "All Messages"], ["mentions", "Mentions Only"], ["none", "Nothing"]] as const).map(([k, label]) => (
               <label key={k} className="ld-row ld-small" style={{ gap: 6 }}>
                 <input type="radio" name="tc-notify" checked={d.notify === k} onChange={() => notify(k)} /> {label}
               </label>

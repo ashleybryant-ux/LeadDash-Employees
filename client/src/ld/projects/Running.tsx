@@ -18,7 +18,7 @@ export function RunningTimer({ orgId, onOpen }: { orgId: number; onOpen: (id: nu
   const text = `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   return (
     <span className="gp-run">
-      <button type="button" className="gp-stop sm" aria-label="Stop my timer" disabled={stop.isPending} onClick={() => stop.mutate({ organizationId: orgId })} />
+      <button type="button" className="gp-stop sm" aria-label="Stop My Timer" disabled={stop.isPending} onClick={() => stop.mutate({ organizationId: orgId })} />
       <b>{text}</b>
       <button type="button" className="gp-link gp-ell" style={{ maxWidth: 160 }} onClick={() => onOpen(r.taskId)}>{r.taskName}</button>
     </span>

@@ -32,9 +32,9 @@ export function CalendarView({ c }: { c: PjCtx }) {
     <div className="gp-gl">
       <div className="gp-sec">
         <span className="ld-row">
-          <button type="button" className="ld-btn sm" onClick={() => shift(-1)} aria-label="Last month">Previous</button>
+          <button type="button" className="ld-btn sm" onClick={() => shift(-1)} aria-label="Last Month">Previous</button>
           <h3 style={{ minWidth: 170, textAlign: "center" }}>{MONTHS[m - 1]} {y}</h3>
-          <button type="button" className="ld-btn sm" onClick={() => shift(1)} aria-label="Next month">Next</button>
+          <button type="button" className="ld-btn sm" onClick={() => shift(1)} aria-label="Next Month">Next</button>
         </span>
         <span className="ld-row">
           {undated > 0 && <span className="ld-small ld-muted">{undated} open task{undated === 1 ? "" : "s"} without a due date</span>}

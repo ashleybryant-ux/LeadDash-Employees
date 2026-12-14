@@ -527,7 +527,7 @@ export function DeckView({ raw, fileId, url, name }: { raw: string; fileId: numb
         <ErrorLine error={picture.error} />
         <ErrorLine error={graphic.error} />
         <NotesBox fileId={fileId} index={at} notes={s.notes} />
-        <div className="ld-talk-strip" role="list" aria-label="All slides">
+        <div className="ld-talk-strip" role="list" aria-label="All Slides">
           {deck.slides.map((x, k) => (
             <button type="button" key={k} role="listitem" aria-label={`Slide ${k + 1}: ${x.title}`} className={k === at ? "on" : ""} onClick={() => go(k)}>
               <SlideFace s={x} theme={theme} event={deck.event} headshot={deck.headshot} small />

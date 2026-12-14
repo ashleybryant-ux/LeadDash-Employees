@@ -109,7 +109,7 @@ export default function CourseEdit() {
                 <Row k="Name">{d.course.title}</Row>
                 <Row k="About">{d.course.blurb || "None"}</Row>
                 <Row k="Word on the Card">{d.course.word || d.course.title}</Row>
-                <Row k="Color"><span className="tr-sw" style={{ background: d.course.color }} role="img" aria-label="Card color" /></Row>
+                <Row k="Color"><span className="tr-sw" style={{ background: d.course.color }} role="img" aria-label="Card Color" /></Row>
                 <Row k="Trainer">{trainer}</Row>
               </>
             ) : (
@@ -127,7 +127,7 @@ export default function CourseEdit() {
                 </F>
                 <div className="ld-field" style={{ flex: "1 1 240px" }}>
                   <span className="ld-strong ld-small">Color</span>
-                  <div className="ld-row" role="radiogroup" aria-label="Card color">
+                  <div className="ld-row" role="radiogroup" aria-label="Card Color">
                     {COLORS.map((c) => (
                       <button key={c} type="button" role="radio" aria-checked={form.color === c} aria-label={c} className={`tr-sw ${form.color === c ? "on" : ""}`} style={{ background: c }} onClick={() => setForm({ ...form, color: c })} />
                     ))}

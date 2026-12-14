@@ -35,14 +35,14 @@ const typedToIso = (s: string) => {
 };
 const TA: React.CSSProperties = { height: "auto", padding: "8px 10px", lineHeight: 1.5, resize: "vertical" };
 const STAGE: Record<string, [string, string]> = {
-  new: ["gray", "Not sent yet"],
+  new: ["gray", "Not Sent Yet"],
   queued: ["gray", "Queued"],
-  in_campaign: ["amber", "In a campaign"],
+  in_campaign: ["amber", "In a Campaign"],
   replied: ["green", "Replied"],
   booked: ["green", "Booked"],
   finished: ["gray", "Finished"],
-  not_fit: ["gray", "Not sending"],
-  dnc: ["red", "Do not contact"],
+  not_fit: ["gray", "Not Sending"],
+  dnc: ["red", "Do Not Contact"],
 };
 const KIND_PILL: Record<string, string> = { hot: "red", demo: "red", interested: "green", objection: "amber", question: "purple", wrong_person: "blue", referral: "blue", not_now: "gray", negative: "gray", unsubscribe: "gray", ooo: "gray", other: "gray" };
 const CONF: Record<string, [string, string]> = { verified: ["green", "Verified"], likely: ["amber", "Likely"], unknown: ["gray", "Unknown"] };
@@ -219,10 +219,10 @@ function ColdEmail({ v }: { v: Overview }) {
         }
       >
         <div className="ld-cold-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 12 }}>
-          <Stat label="New leads today" value={`${n(b.addedToday)} of ${n(b.cap)}`} sub={`Set by ${limited}`} />
-          <Stat label="Emails sent today" value={n(v.followUpsToday)} sub="New and follow-ups" />
-          <Stat label="Replies to answer" value={n(v.repliesOpen)} sub={v.hotOpen ? `${v.hotOpen} hot ${v.hotOpen === 1 ? "lead" : "leads"}` : undefined} />
-          <Stat label="Demos booked this month" value={n(v.bookedThisMonth)} sub={v.precallReady ? `Pre-call reports ready for ${v.precallReady}` : undefined} />
+          <Stat label="New Leads Today" value={`${n(b.addedToday)} of ${n(b.cap)}`} sub={`Set by ${limited}`} />
+          <Stat label="Emails Sent Today" value={n(v.followUpsToday)} sub="New and follow-ups" />
+          <Stat label="Replies to Answer" value={n(v.repliesOpen)} sub={v.hotOpen ? `${v.hotOpen} hot ${v.hotOpen === 1 ? "lead" : "leads"}` : undefined} />
+          <Stat label="Demos Booked This Month" value={n(v.bookedThisMonth)} sub={v.precallReady ? `Pre-call reports ready for ${v.precallReady}` : undefined} />
         </div>
         <ErrorLine error={pause.error} />
       </Card>
@@ -383,7 +383,7 @@ function ColdSettings({ v }: { v: Overview }) {
     <>
       {edit ? (
         <Card
-          label="Cold email settings"
+          label="Cold Email Settings"
           buttons={
             <>
               <button
@@ -435,7 +435,7 @@ function ColdSettings({ v }: { v: Overview }) {
         </Card>
       ) : (
         <Card
-          label="Cold email settings"
+          label="Cold Email Settings"
           buttons={
             <>
               <button type="button" className="ld-btn" onClick={start}>Edit</button>
@@ -465,7 +465,7 @@ function ColdSettings({ v }: { v: Overview }) {
         </Card>
       )}
       <Card
-        label="Do not contact"
+        label="Do Not Contact"
         buttons={
           adding === null ? (
             <>
@@ -553,13 +553,13 @@ function LeadList() {
               <span className="ld-small" style={{ color: "var(--ld-muted)" }}>{t.sub}</span>
             </button>
           ))}
-          {d && <Stat label="Do not contact" value={n(d.suppress)} sub="Never emailed" />}
+          {d && <Stat label="Do Not Contact" value={n(d.suppress)} sub="Never emailed" />}
         </div>
         {d && d.counts.unresearched > 0 && <span className="ld-small" style={{ color: "var(--ld-text2)" }}>{n(d.counts.unresearched)} not researched yet. Jada researches the best few hundred at a time and scores them, so money isn't spent on leads that never get emailed.</span>}
         {researching !== null && (
           <Box label="Research the next best leads">
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-              <Seg label="How many" value={researching} onChange={setResearching} options={["50", "100", "500", "1000"].map((x) => ({ key: x, label: x }))} />
+              <Seg label="How Many" value={researching} onChange={setResearching} options={["50", "100", "500", "1000"].map((x) => ({ key: x, label: x }))} />
               <button type="button" className="ld-btn p" disabled={research.isPending} onClick={() => research.mutate({ organizationId: orgId, count: Number(researching), state: state.trim() || undefined })}>Start</button>
             </div>
             <span className="ld-small" style={{ color: "var(--ld-muted)" }}>Their practice website first, a web search when there isn't one{state.trim() ? `, only in ${state.trim()}` : ""}. Public business information only.</span>
@@ -567,7 +567,7 @@ function LeadList() {
         )}
         <ErrorLine error={research.error} />
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <input className="ld-in" style={{ width: 240 }} placeholder="Search name, practice, city" aria-label="Search leads" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="ld-in" style={{ width: 240 }} placeholder="Search name, practice, city" aria-label="Search Leads" value={q} onChange={(e) => setQ(e.target.value)} />
           <Seg label="Segment" value={segment} onChange={(x) => { setSegment(x); setPage(0); }} options={QUICK} />
           <input className="ld-in" style={{ width: 90 }} placeholder="State" aria-label="State" value={state} onChange={(e) => { setState(e.target.value); setPage(0); }} />
         </div>
@@ -678,7 +678,7 @@ function AddLeads({ onDone }: { onDone: () => void }) {
   };
   return (
     <Card
-      label="Add leads"
+      label="Add Leads"
       buttons={
         <>
           {source === "instantly" ? (
@@ -742,7 +742,7 @@ function Campaigns() {
           <CampaignRow key={c.id} c={c} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} cols={COLS} segments={q.data?.segments ?? []} />
         ))}
       </div>
-      <Card label="Angles Jada can use" buttons={<button type="button" className="ld-btn p" disabled={write.isPending} onClick={() => write.mutate({ organizationId: orgId, angle: angle as never })}>{write.isPending ? "Writing..." : "New campaign"}</button>}>
+      <Card label="Angles Jada Can Use" buttons={<button type="button" className="ld-btn p" disabled={write.isPending} onClick={() => write.mutate({ organizationId: orgId, angle: angle as never })}>{write.isPending ? "Writing..." : "New campaign"}</button>}>
         <Seg label="Angle" value={angle} onChange={setAngle} options={(q.data?.angles ?? []).map((a) => ({ key: a.key, label: a.name }))} />
         <span style={{ fontSize: 14, lineHeight: 1.6 }}>{q.data?.angles.find((a) => a.key === angle)?.idea}</span>
         <span className="ld-small" style={{ color: "var(--ld-muted)" }}>Each campaign starts with a subject line test. Jada scales what books demos and stops the rest.</span>
@@ -1020,7 +1020,7 @@ function Precalls({ list }: { list: Precall[] }) {
       </div>
       {form ? (
         <Card
-          label="Run a pre-call report"
+          label="Run a Pre-Call Report"
           buttons={
             <>
               <button type="button" className="ld-btn p" disabled={run.isPending || (!form.person.trim() && !form.practice.trim())} onClick={() => run.mutate({ organizationId: orgId, person: form.person, practice: form.practice, website: form.website, meetingAt: typedToIso(form.meetingAt) || undefined })}>Run</button>
@@ -1122,22 +1122,22 @@ function PrecallRow({ r, open, onToggle, cols }: { r: Precall; open: boolean; on
                     ))}
                   </Sec>
                 )}
-                <Sec label="Demo plan">
+                <Sec label="Demo Plan">
                   <KV rows={[["Lead with", rep.demo.leadWith], ["Then", rep.demo.then], ["Don't lead with", rep.demo.dontLeadWith], ["Order", rep.demo.order.join(", ")], ["Opening", rep.demo.opening ? `"${rep.demo.opening}"` : ""]]} />
                 </Sec>
                 {rep.objections.length > 0 && (
-                  <Sec label="Likely objections">
+                  <Sec label="Likely Objections">
                     <KV rows={rep.objections.map((o) => [o.objection, `${o.reason} ${o.response}`] as [string, string])} />
                     {r.battle && <span className="ld-small" style={{ color: "var(--ld-muted)" }}>{r.battle.title} battle card attached from the playbook: {r.battle.body.differs}</span>}
                   </Sec>
                 )}
                 {rep.questions.length > 0 && (
-                  <Sec label="Discovery questions">
+                  <Sec label="Discovery Questions">
                     <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.7, listStyle: "decimal" }}>{rep.questions.map((q, i) => <li key={i}>{q}</li>)}</ol>
                   </Sec>
                 )}
                 {rep.committee.length > 0 && (
-                  <Sec label="Who decides">
+                  <Sec label="Who Decides">
                     <KV rows={rep.committee.map((c) => [c.name, `${c.role}${c.note ? `. ${c.note}` : ""}`] as [string, string])} />
                   </Sec>
                 )}
@@ -1160,8 +1160,8 @@ function PrecallRow({ r, open, onToggle, cols }: { r: Precall; open: boolean; on
               </div>
             )}
             {after !== null && (
-              <Box label="After the call">
-                <textarea className="ld-in" aria-label="What you learned" rows={6} style={TA} placeholder="What did you learn? Leave it empty to use Avery's notes when he sat in." value={after} onChange={(e) => setAfter(e.target.value)} />
+              <Box label="After the Call">
+                <textarea className="ld-in" aria-label="What You Learned" rows={6} style={TA} placeholder="What did you learn? Leave it empty to use Avery's notes when he sat in." value={after} onChange={(e) => setAfter(e.target.value)} />
                 <div style={{ display: "flex", gap: 8 }}>
                   <button type="button" className="ld-btn p" disabled={afterCall.isPending} onClick={() => afterCall.mutate({ organizationId: orgId, id: r.id, notes: after })}>{afterCall.isPending ? "Comparing..." : "Compare"}</button>
                   <button type="button" className="ld-btn" onClick={() => setAfter(null)}>Cancel</button>

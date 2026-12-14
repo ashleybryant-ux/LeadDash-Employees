@@ -56,7 +56,7 @@ export function FormPage({ orgId, id, onPick, onOpenTask, refresh }: { orgId: nu
             >
               {copied ? "Copied" : "Copy link"}
             </button>
-            <Menu label="Form options">
+            <Menu label="Form Options">
               {(close) => (
                 <button type="button" role="menuitem" className="danger" onClick={() => { if (window.confirm(`Delete "${d.form.title}" and its answers? Tasks it made stay.`)) remove.mutate({ organizationId: orgId, id }); close(); }}>Delete Form</button>
               )}
@@ -142,19 +142,19 @@ function Questions({ orgId, d, mapName, refresh }: { orgId: number; d: F; mapNam
         >
           <span className="hd" aria-hidden="true">⋮⋮</span>
           <input className="ld-in xs lbl" aria-label="Question" placeholder="Question" value={x.label} onChange={(e) => put(i, { label: e.target.value })} />
-          <select className="ld-in xs" aria-label="Kind of answer" value={x.type} onChange={(e) => put(i, { type: e.target.value as Q["type"] })}>
+          <select className="ld-in xs" aria-label="Kind of Answer" value={x.type} onChange={(e) => put(i, { type: e.target.value as Q["type"] })}>
             {TYPES.map((t) => (
               <option key={t.v} value={t.v}>{t.label}</option>
             ))}
           </select>
-          <select className="ld-in xs" aria-label="Saves to" value={x.mapTo} onChange={(e) => put(i, { mapTo: e.target.value })}>
+          <select className="ld-in xs" aria-label="Saves To" value={x.mapTo} onChange={(e) => put(i, { mapTo: e.target.value })}>
             {maps.map((m) => (
               <option key={m.v} value={m.v}>{m.label}</option>
             ))}
           </select>
           <label className="ld-row ld-small"><input type="checkbox" checked={x.required} onChange={(e) => put(i, { required: e.target.checked })} /> Required</label>
           <button type="button" className="ld-btn sm" onClick={() => setEdit(edit.filter((_, k) => k !== i))}>Remove</button>
-          {(x.type === "dropdown" || x.type === "labels") && <input className="ld-in xs opts" aria-label="Choices, separated by commas" placeholder="Choices, separated by commas" value={x.opts} onChange={(e) => put(i, { opts: e.target.value })} />}
+          {(x.type === "dropdown" || x.type === "labels") && <input className="ld-in xs opts" aria-label="Choices, Separated by Commas" placeholder="Choices, separated by commas" value={x.opts} onChange={(e) => put(i, { opts: e.target.value })} />}
         </div>
       ))}
       <button type="button" className="gp-addrow" onClick={() => setEdit([...edit, { id: `q${Date.now().toString(36)}`, label: "", type: "text", required: false, mapTo: "description", opts: "" }])}>+ Add a Question</button>

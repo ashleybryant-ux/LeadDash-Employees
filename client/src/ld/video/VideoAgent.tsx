@@ -278,7 +278,7 @@ export function VideoMaker({ initial = "", onPlanned, onCancel }: { initial?: st
               <span className="ld-lbl">What happens</span>
               <button type="button" className="ld-btn sm" style={{ width: 150 }} disabled={readingScript} onClick={() => scriptFile.current?.click()}>{readingScript ? "Reading..." : "Upload a script"}</button>
             </div>
-            <textarea className="ld-vm-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Who is in it and what happens between them, or paste your script. One or two lines is enough." aria-label="What happens" />
+            <textarea className="ld-vm-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Who is in it and what happens between them, or paste your script. One or two lines is enough." aria-label="What Happens" />
             <input ref={scriptFile} type="file" accept=".pdf,.docx,.txt,.md,text/plain,application/pdf" hidden onChange={(e) => void addScript(e.target.files?.[0] ?? null)} />
             {script && <span className="ld-small">{`Your script: ${script.length} lines, used word for word.`}</span>}
             {scriptErr && <span className="ld-small" style={{ color: "var(--ld-bad)" }}>{scriptErr}</span>}
@@ -333,7 +333,7 @@ export function VideoMaker({ initial = "", onPlanned, onCancel }: { initial?: st
 
       <div className="ld-vm-field">
         <span className="ld-lbl">Start from</span>
-        <div className="ld-vm-starts" role="radiogroup" aria-label="Start from">
+        <div className="ld-vm-starts" role="radiogroup" aria-label="Start From">
           {STARTS.filter((s) => !(talking && s.key === "audio")).map((s) => (
             <button key={s.key} type="button" role="radio" aria-checked={start === s.key} className={`ld-vm-start ${start === s.key ? "on" : ""}`} onClick={() => pickStart(s.key)}>
               <b>{s.title}</b>
@@ -533,7 +533,7 @@ function ShotEditor({ v, n, redo, onDone }: { v: V; n: number; redo: boolean; on
         </div>
       </div>
       {src === "library" ? (
-        <div className="ld-vm-pick" role="radiogroup" aria-label="Clip from your b-roll">
+        <div className="ld-vm-pick" role="radiogroup" aria-label="Clip from Your B-Roll">
           {clips.map((c) => (
             <button key={c.id} type="button" role="radio" aria-checked={clipId === c.id} className={clipId === c.id ? "on" : ""} onClick={() => setClipId(c.id)}>
               {c.thumbUrl ? <img src={c.thumbUrl} alt="" loading="lazy" /> : <span className="ld-vm-ph t1" />}
@@ -721,7 +721,7 @@ function EditPanel({ v }: { v: V }) {
             <Chip on={!logo.on} onClick={() => setLogo({ ...logo, on: false })}>Off</Chip>
           </div>
           <span>Corner</span>
-          <div className="ld-vm-corners" role="radiogroup" aria-label="Logo corner">
+          <div className="ld-vm-corners" role="radiogroup" aria-label="Logo Corner">
             {(["tl", "tr", "bl", "br"] as const).map((k) => (
               <button key={k} type="button" role="radio" aria-checked={logo.corner === k} aria-label={{ tl: "Top left", tr: "Top right", bl: "Bottom left", br: "Bottom right" }[k]} className={logo.corner === k ? "on" : ""} onClick={() => setLogo({ ...logo, corner: k })} />
             ))}
@@ -750,7 +750,7 @@ function EditPanel({ v }: { v: V }) {
           </div>
           <span>Volume</span>
           <div className="ld-row" style={{ gap: 10 }}>
-            <input type="range" min={0} max={100} value={music.volume} disabled={music.track === "none"} onChange={(e) => setMusic({ ...music, volume: Number(e.target.value) })} aria-label="Music volume" className="ld-vm-vol" />
+            <input type="range" min={0} max={100} value={music.volume} disabled={music.track === "none"} onChange={(e) => setMusic({ ...music, volume: Number(e.target.value) })} aria-label="Music Volume" className="ld-vm-vol" />
             <span className="ld-small">{music.volume}</span>
           </div>
         </div>

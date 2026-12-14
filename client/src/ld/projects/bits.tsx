@@ -132,7 +132,7 @@ export function AddInline({ c, listId, status, label = "+ Add task" }: { c: PjCt
     );
   return (
     <span className="gp-addline">
-      <input className="ld-in xs" autoFocus aria-label="Task name" placeholder="Task name, then Enter" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && name.trim()) create.mutate({ organizationId: c.orgId, listId: lid, name, status }); if (e.key === "Escape") setOpen(false); }} />
+      <input className="ld-in xs" autoFocus aria-label="Task Name" placeholder="Task name, then Enter" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && name.trim()) create.mutate({ organizationId: c.orgId, listId: lid, name, status }); if (e.key === "Escape") setOpen(false); }} />
       <button type="button" className="ld-btn sm" onClick={() => setOpen(false)}>Cancel</button>
     </span>
   );

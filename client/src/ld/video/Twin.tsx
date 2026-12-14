@@ -496,7 +496,7 @@ function NewLook({ t, data, onMade, onCancel }: { t: TV; data: TwinList; onMade:
             <>
               <span className="ld-lbl">Color</span>
               <div className="ld-row" style={{ gap: 8 }}>
-                <input type="color" aria-label="Background color" value={shownColor} onChange={(e) => setColor(e.target.value)} className="ld-tw-color" />
+                <input type="color" aria-label="Background Color" value={shownColor} onChange={(e) => setColor(e.target.value)} className="ld-tw-color" />
                 <span>{shownColor.toUpperCase()}</span>
               </div>
             </>

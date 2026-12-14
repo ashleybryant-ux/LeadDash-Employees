@@ -45,7 +45,7 @@ export function WebsiteRead({ website, onSaved, onClose }: { website: string; on
               if (url.trim()) read.mutate({ organizationId: currentOrgId, url: url.trim() });
             }}
           >
-            <input className="ld-in" aria-label="Website address" placeholder="https://" value={url} style={{ maxWidth: 420 }} onChange={(e) => setUrl(e.target.value)} />
+            <input className="ld-in" aria-label="Website Address" placeholder="https://" value={url} style={{ maxWidth: 420 }} onChange={(e) => setUrl(e.target.value)} />
             <button type="submit" className="ld-btn p" disabled={read.isPending || !url.trim()}>{read.isPending ? "Reading" : "Read it"}</button>
             <button type="button" className="ld-btn" onClick={onClose}>Cancel</button>
           </form>

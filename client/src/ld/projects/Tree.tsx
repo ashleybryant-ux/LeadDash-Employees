@@ -163,7 +163,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
   React.useEffect(() => { if (!space) loadedFor.current = null; }, [space]);
   const SpaceForm = space && (
     <div className="gp-tf-form gp-spaceform">
-      <input className="ld-in xs" autoFocus aria-label="Space name" placeholder="Space name" value={space.name} onChange={(e) => setSpace({ ...space, name: e.target.value })} />
+      <input className="ld-in xs" autoFocus aria-label="Space Name" placeholder="Space name" value={space.name} onChange={(e) => setSpace({ ...space, name: e.target.value })} />
       <span className="ld-row" style={{ flexWrap: "wrap" }} role="radiogroup" aria-label="Color">
         {SPACE_COLORS.map((c) => (
           <button key={c} type="button" role="radio" aria-checked={space.color === c} aria-label={c} className={`gp-sw sm ${space.color === c ? "on" : ""}`} style={{ background: c }} onClick={() => setSpace({ ...space, color: c })} />
@@ -305,7 +305,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
     <>
       {drawer && <div className="gp-drawer-bg" onClick={onCloseDrawer} aria-hidden="true" />}
       {searching && <SearchEverything orgId={orgId} onPick={(w) => pickAnd(w)} onClose={() => setSearching(false)} />}
-      <aside className={`gp-ptree ${drawer ? "open" : ""}`} aria-label="Folders and lists" style={{ width }}>
+      <aside className={`gp-ptree ${drawer ? "open" : ""}`} aria-label="Folders and Lists" style={{ width }}>
         {guest ? (
           <div className="ph2">
             <span>Shared with you</span>

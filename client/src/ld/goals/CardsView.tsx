@@ -27,7 +27,7 @@ export function CardsView({ c }: { c: GoalsCtx }) {
       <div className="ld-ftbody" style={{ padding: 18 }}>
         {editing ? (
           <div className="gp-folder-ed">
-            <input className="ld-in xs" autoFocus aria-label="Folder name" placeholder="Folder name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            <input className="ld-in xs" autoFocus aria-label="Folder Name" placeholder="Folder name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
             <span className="ld-row" role="radiogroup" aria-label="Color">
               {COLORS.map((col) => (
                 <button key={col} type="button" role="radio" aria-checked={editing.color === col} aria-label={col} className={`gp-sw ${editing.color === col ? "on" : ""}`} style={{ background: col }} onClick={() => setEditing({ ...editing, color: col })} />

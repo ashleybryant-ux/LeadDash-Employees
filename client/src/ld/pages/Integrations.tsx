@@ -765,7 +765,7 @@ function Calendars() {
                 </div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <input className="ld-in" aria-label="Calendar link" placeholder="Saved. Paste a new link to change it" value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })} />
+                  <input className="ld-in" aria-label="Calendar Link" placeholder="Saved. Paste a new link to change it" value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })} />
                   <span className="ld-small">Avery can read this calendar but can't add holds to it.</span>
                 </div>
               )}
@@ -787,13 +787,13 @@ function Calendars() {
               )}
               <b style={{ alignSelf: "start", paddingTop: 6 }}>What Avery sees</b>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <Seg label="What Avery sees" value={edit.detail} onChange={(v) => setEdit({ ...edit, detail: v })} options={[{ key: "full", label: "Full Details" }, { key: "busy", label: "Busy Times Only" }]} />
+                <Seg label="What Avery Sees" value={edit.detail} onChange={(v) => setEdit({ ...edit, detail: v })} options={[{ key: "full", label: "Full Details" }, { key: "busy", label: "Busy Times Only" }]} />
                 {edit.detail === "busy" && <span className="ld-small">Avery sees when you're booked, never the event names, so client names on this calendar stay out of the AI.</span>}
               </div>
               {editing.kind === "google" && (
                 <>
                   <b style={{ alignSelf: "start", paddingTop: 6 }}>New holds</b>
-                  <Seg label="New holds" value={edit.holds} onChange={(v) => setEdit({ ...edit, holds: v })} options={[{ key: "default", label: "Go Here" }, { key: "yes", label: "When I name it" }, { key: "no", label: "Never Here" }]} />
+                  <Seg label="New Holds" value={edit.holds} onChange={(v) => setEdit({ ...edit, holds: v })} options={[{ key: "default", label: "Go Here" }, { key: "yes", label: "When I name it" }, { key: "no", label: "Never Here" }]} />
                 </>
               )}
             </div>
@@ -816,12 +816,12 @@ function Calendars() {
               <input id="cal-new-name" className="ld-in" style={{ maxWidth: 360 }} placeholder="Bright Path Counseling" value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} />
               <b style={{ alignSelf: "start", paddingTop: 6 }}>Where it lives</b>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <Seg label="Where it lives" value={adding.where} onChange={(v) => setAdding({ ...adding, where: v })} options={[{ key: "google", label: "Google" }, { key: "link", label: "Outlook or iCloud" }]} />
+                <Seg label="Where it Lives" value={adding.where} onChange={(v) => setAdding({ ...adding, where: v })} options={[{ key: "google", label: "Google" }, { key: "link", label: "Outlook or iCloud" }]} />
                 {adding.where === "google" ? (
                   <span className="ld-small">Sign in with that Google account. Each one you add can be a different account.</span>
                 ) : (
                   <>
-                    <input className="ld-in" aria-label="Calendar link" placeholder="https://... or webcal://..." value={adding.url} onChange={(e) => setAdding({ ...adding, url: e.target.value })} />
+                    <input className="ld-in" aria-label="Calendar Link" placeholder="https://... or webcal://..." value={adding.url} onChange={(e) => setAdding({ ...adding, url: e.target.value })} />
                     <span className="ld-small">In Outlook or iCloud, share or publish the calendar and copy its private link. Avery can read it but can't add holds.</span>
                   </>
                 )}
@@ -881,7 +881,7 @@ function AveryInbox() {
           <>
             <span style={{ fontSize: 14, color: "var(--ld-text2)" }}>Avery reads your Gmail inbox, files what needs no one and drafts replies. Nothing is sent without you.</span>
             {s.domains.length > 1 && (
-              <div role="group" aria-label="Mailbox on" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 14 }}>
+              <div role="group" aria-label="Mailbox On" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 14 }}>
                 <b>Mailbox on</b>
                 {s.domains.map((d) => {
                   const on = (picked || s.domains[0]) === d;

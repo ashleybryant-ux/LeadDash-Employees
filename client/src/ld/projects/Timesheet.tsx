@@ -39,7 +39,7 @@ export function TimesheetPage({ orgId, onOpenTask }: { orgId: number; onOpenTask
           <button type="button" className="ld-btn sm" disabled={!d} onClick={() => d && setWeek(addDays(d.start, -7))}>Last Week</button>
           <button type="button" className="ld-btn sm" onClick={() => setWeek(undefined)}>This Week</button>
           <button type="button" className="ld-btn sm" disabled={!d} onClick={() => d && setWeek(addDays(d.start, 7))}>Next Week</button>
-          <select className="gp-fb" aria-label="Whose time" value={who} onChange={(e) => setWho(e.target.value)}>
+          <select className="gp-fb" aria-label="Whose Time" value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">Everyone</option>
             {d?.people.map((p) => (
               <option key={`${p.type}:${p.id}`} value={`${p.type}:${p.id}`}>{p.name}</option>
@@ -159,14 +159,14 @@ function AddTime({ orgId, people, onDone }: { orgId: number; people: { type: "us
             <option key={t.id} value={t.id}>{t.name} ({t.listName})</option>
           ))}
         </select>
-        <select className="ld-in xs" aria-label="Whose time" value={f.who} onChange={(e) => setF({ ...f, who: e.target.value })}>
+        <select className="ld-in xs" aria-label="Whose Time" value={f.who} onChange={(e) => setF({ ...f, who: e.target.value })}>
           {people.map((p) => (
             <option key={`${p.type}:${p.id}`} value={`${p.type}:${p.id}`}>{p.name}</option>
           ))}
         </select>
         <input className="ld-in xs" aria-label="Day (MM/DD/YYYY)" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} />
-        <input className="ld-in xs" aria-label="How long" placeholder="1h 30m" value={f.dur} onChange={(e) => setF({ ...f, dur: e.target.value })} />
-        <input className="ld-in xs" aria-label="What it was" placeholder="What it was" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+        <input className="ld-in xs" aria-label="How Long" placeholder="1h 30m" value={f.dur} onChange={(e) => setF({ ...f, dur: e.target.value })} />
+        <input className="ld-in xs" aria-label="What it Was" placeholder="What it was" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
         <label className="ld-row ld-small"><input type="checkbox" checked={f.billable} onChange={(e) => setF({ ...f, billable: e.target.checked })} /> Billable</label>
       </div>
       <ErrorLine error={err ? { message: err } : add.error} />

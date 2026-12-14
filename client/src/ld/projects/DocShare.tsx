@@ -61,7 +61,7 @@ export function DocShare({ orgId, docId, name, canChange, onClose }: { orgId: nu
                 <br />
                 <span className="ld-small ld-muted">{seen === "workspace" ? "Everyone in the workspace. Guests are never included." : seen === "private" ? "Only you, owners and admins, and the people below." : d.inherits ? `Everyone who can see ${d.inherits}, plus the people below.` : "Everyone in the workspace, plus any outside people below."}</span>
               </span>
-              <select className="ld-in xs" aria-label="Who sees it" disabled={!canChange} value={seen} onChange={(e) => setVis.mutate({ organizationId: orgId, id: docId, private: e.target.value === "private", workspaceWide: e.target.value === "workspace" })}>
+              <select className="ld-in xs" aria-label="Who Sees It" disabled={!canChange} value={seen} onChange={(e) => setVis.mutate({ organizationId: orgId, id: docId, private: e.target.value === "private", workspaceWide: e.target.value === "workspace" })}>
                 {d.inherits && <option value="project">People on {d.inherits}</option>}
                 {!d.inherits && <option value="project">Everyone in the workspace</option>}
                 {d.inherits && <option value="workspace">Everyone in the workspace</option>}
@@ -82,7 +82,7 @@ export function DocShare({ orgId, docId, name, canChange, onClose }: { orgId: nu
                 <button type="button" className="ld-btn p" disabled={(!pick && !who.includes("@")) || share.isPending} onClick={invite}>Add</button>
               </div>
               {!pick && who.trim() && matches.length > 0 && (
-                <div className="gp-suggest" role="listbox" aria-label="On the team">
+                <div className="gp-suggest" role="listbox" aria-label="On the Team">
                   {matches.map((x) => (
                     <button key={`${x.kind}:${x.id}`} type="button" role="option" aria-selected={false} onClick={() => { setPick(x); setWho(""); }}>
                       {x.name}
@@ -133,7 +133,7 @@ export function DocShare({ orgId, docId, name, canChange, onClose }: { orgId: nu
                   <br />
                   <span className="ld-small ld-muted gp-ell" style={{ display: "block" }}>{d.link ? `On. View only, no sign-in · ${d.link.replace(/^https?:\/\//, "")}` : "Off. A view-only page anyone can open, no sign-in. Turning it off breaks the link."}</span>
                 </span>
-                <select className="ld-in xs" aria-label="Public link" disabled={!canChange} value={d.link ? "on" : "off"} onChange={(e) => setLink.mutate({ organizationId: orgId, id: docId, on: e.target.value === "on" })}>
+                <select className="ld-in xs" aria-label="Public Link" disabled={!canChange} value={d.link ? "on" : "off"} onChange={(e) => setLink.mutate({ organizationId: orgId, id: docId, on: e.target.value === "on" })}>
                   <option value="off">Off</option>
                   <option value="on">On</option>
                 </select>

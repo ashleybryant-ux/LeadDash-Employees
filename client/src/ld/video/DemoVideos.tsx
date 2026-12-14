@@ -273,7 +273,7 @@ function MakeForm({ empName, onCancel, onStarted }: { empName: string; onCancel?
                 ))}
               </select>
               {sop && !sopHasSite && (
-                <select className="ld-in lg" value={sopLogin} onChange={(e) => setSopLogin(e.target.value)} aria-label="Website login">
+                <select className="ld-in lg" value={sopLogin} onChange={(e) => setSopLogin(e.target.value)} aria-label="Website Login">
                   <option value="">Website login to record it in</option>
                   {logins.map((l) => (
                     <option key={l.name} value={l.name}>{l.name}</option>
@@ -772,7 +772,7 @@ function Finished({ d }: { d: DV }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <Player url={url} size={shown} />
           {made.length > 1 && (
-            <div className="ld-dv-chips" role="radiogroup" aria-label="Size shown">
+            <div className="ld-dv-chips" role="radiogroup" aria-label="Size Shown">
               {made.map((s) => (
                 <Chip key={s} on={shown === s} onClick={() => setSize(s)}>{RATIO[s]}</Chip>
               ))}
@@ -1100,7 +1100,7 @@ export function SignInBox({ d }: { d: DV }) {
         {send.isSuccess ? (
           <span className="ld-pill green" style={{ alignSelf: "flex-start" }}>{forCode ? "Got it. Typing it in now" : "Got it. Signing in now"}</span>
         ) : forCode ? (
-          <input className="ld-in lg" inputMode="numeric" autoComplete="one-time-code" maxLength={12} aria-label="Sign-in code" style={{ maxWidth: 200, letterSpacing: 2 }} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
+          <input className="ld-in lg" inputMode="numeric" autoComplete="one-time-code" maxLength={12} aria-label="Sign-In Code" style={{ maxWidth: 200, letterSpacing: 2 }} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
         ) : (
           <input className="ld-in lg" type="email" aria-label="Email" style={{ maxWidth: 320 }} value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
         )}

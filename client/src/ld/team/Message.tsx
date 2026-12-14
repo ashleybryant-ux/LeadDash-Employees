@@ -155,7 +155,7 @@ export function Reactions({ m, onReact }: { m: Msg; onReact: (emoji: string) => 
         </button>
       ))}
       <span style={{ position: "relative", display: "inline-flex" }}>
-        <button type="button" className="add" aria-label="Add a reaction" onClick={() => setOpen((v) => !v)}>+</button>
+        <button type="button" className="add" aria-label="Add a Reaction" onClick={() => setOpen((v) => !v)}>+</button>
         {open && (
           <EmojiPicker
             onPick={(e) => {
@@ -234,12 +234,12 @@ export function Message({ m, people, employees, names, who, inThread, onOpenThre
   return (
     <div ref={row} className={`tc-m ${highlight ? "hl" : ""} ${m.pinned ? "pinned" : ""} ${open ? "open" : ""}`} id={`m${m.id}`} onClick={tap}>
       {!m.deleted && !editing && (
-        <div className="tc-acts" role="toolbar" aria-label="Message actions">
+        <div className="tc-acts" role="toolbar" aria-label="Message Actions">
           {EMOJIS.slice(0, 3).map((e) => (
             <button key={e} type="button" title={`React ${e}`} aria-label={`React ${e}`} onClick={() => quick(e)}>{e}</button>
           ))}
           <span style={{ position: "relative", display: "inline-flex" }}>
-            <button type="button" title="More reactions" aria-label="More reactions" onClick={() => setEmoji((v) => !v)}>😊</button>
+            <button type="button" title="More reactions" aria-label="More Reactions" onClick={() => setEmoji((v) => !v)}>😊</button>
             {emoji && (
               <EmojiPicker
                 align="right"
@@ -251,7 +251,7 @@ export function Message({ m, people, employees, names, who, inThread, onOpenThre
               />
             )}
           </span>
-          {!inThread && !m.threadOf && onOpenThread && <button type="button" title="Reply in thread" aria-label="Reply in thread" onClick={() => onOpenThread(m.id)}>💬</button>}
+          {!inThread && !m.threadOf && onOpenThread && <button type="button" title="Reply in thread" aria-label="Reply in Thread" onClick={() => onOpenThread(m.id)}>💬</button>}
           <button type="button" title={m.pinned ? "Unpin" : "Pin to channel"} aria-label={m.pinned ? "Unpin" : "Pin to channel"} className={m.pinned ? "on" : ""} onClick={() => pin.mutate({ organizationId: org, messageId: m.id })}>📌</button>
           <button type="button" title={m.saved ? "Remove from saved" : "Save for later"} aria-label={m.saved ? "Remove from saved" : "Save for later"} className={m.saved ? "on" : ""} onClick={() => save.mutate({ organizationId: org, messageId: m.id })}>{m.saved ? "★" : "☆"}</button>
           <Menu label="More">

@@ -47,7 +47,7 @@ export function BulkBar({ c }: { c: PjCtx }) {
     </span>
   );
   return (
-    <div className="gp-bulk" role="toolbar" aria-label="Selected tasks">
+    <div className="gp-bulk" role="toolbar" aria-label="Selected Tasks">
       <b>{ids.length} selected</b>
       {btn("assign", "Assign")}
       {btn("due", "Due date")}

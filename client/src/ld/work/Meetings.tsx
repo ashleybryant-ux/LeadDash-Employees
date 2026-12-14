@@ -151,7 +151,7 @@ function UpcomingMeeting({ m, tz }: { m: M; tz: string }) {
           <span className="ld-lbl">Agenda</span>
           {d.agenda.map((a, i) => (
             <div key={i} className="ld-keep" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 120px 84px 96px", gap: 8, alignItems: "center" }}>
-              <input className="ld-in" aria-label="Agenda item" value={a.item} onChange={(e) => setD({ ...d, agenda: d.agenda.map((x, j) => (j === i ? { ...x, item: e.target.value } : x)) })} />
+              <input className="ld-in" aria-label="Agenda Item" value={a.item} onChange={(e) => setD({ ...d, agenda: d.agenda.map((x, j) => (j === i ? { ...x, item: e.target.value } : x)) })} />
               <input className="ld-in" aria-label="Who" value={a.who} onChange={(e) => setD({ ...d, agenda: d.agenda.map((x, j) => (j === i ? { ...x, who: e.target.value } : x)) })} />
               <select className="ld-in" aria-label="Minutes" value={a.minutes} onChange={(e) => setD({ ...d, agenda: d.agenda.map((x, j) => (j === i ? { ...x, minutes: Number(e.target.value) } : x)) })}>
                 {[5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{`${n} min`}</option>)}
@@ -239,7 +239,7 @@ function PastMeeting({ m, tz, onClose }: { m: M; tz: string; onClose: () => void
       <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
         <span className="ld-lbl">Your notes</span>
         {editing ? (
-          <textarea className="ld-ta" rows={7} aria-label="Meeting notes" placeholder="Paste your notes. Simone pulls out who agreed to do what." value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea className="ld-ta" rows={7} aria-label="Meeting Notes" placeholder="Paste your notes. Simone pulls out who agreed to do what." value={notes} onChange={(e) => setNotes(e.target.value)} />
         ) : (
           <span className="ld-body" style={{ whiteSpace: "pre-line" }}>{m.notes}</span>
         )}
@@ -354,13 +354,13 @@ function SittingIn({ list, tz, loading, emp }: { list: NT[]; tz: string; loading
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
                   {r.lockReason ? (
-                    <KV label="Why Avery never joins">{`${r.lockReason}. Change the never-join words on Avery's Onboarding tab if this is wrong.`}</KV>
+                    <KV label="Why Avery Never Joins">{`${r.lockReason}. Change the never-join words on Avery's Onboarding tab if this is wrong.`}</KV>
                   ) : st.l === "Not yours" ? (
-                    <KV label="Why Avery skips">Someone else set this meeting up, and Avery joins only the meetings you set up. Press Join to send him anyway.</KV>
+                    <KV label="Why Avery Skips">Someone else set this meeting up, and Avery joins only the meetings you set up. Press Join to send him anyway.</KV>
                   ) : (
-                    <KV label="He joins as">{s?.botNameShown ?? emp.name}</KV>
+                    <KV label="He Joins As">{s?.botNameShown ?? emp.name}</KV>
                   )}
-                  {r.error && <KV label="Last problem">{r.error}</KV>}
+                  {r.error && <KV label="Last Problem">{r.error}</KV>}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <button type="button" className="ld-btn" onClick={() => setOpen(null)}>Close</button>
@@ -502,7 +502,7 @@ export function NotesDetail({ r, tz, onClose }: { r: NT; tz: string; onClose?: (
           <span className="ld-lbl">Action items</span>
           {d.items.map((i, k) => (
             <div key={k} style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 8, borderBottom: "1px dashed #e3e9e6" }}>
-              <input className="ld-in" aria-label="Action item" value={i.text} onChange={(e) => setD({ ...d, items: d.items.map((x, j) => (j === k ? { ...x, text: e.target.value } : x)) })} />
+              <input className="ld-in" aria-label="Action Item" value={i.text} onChange={(e) => setD({ ...d, items: d.items.map((x, j) => (j === k ? { ...x, text: e.target.value } : x)) })} />
               <div className="ld-keep" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 120px 96px", gap: 6, alignItems: "center" }}>
                 <input className="ld-in" aria-label="Owner" placeholder="Owner" value={i.owner} onChange={(e) => setD({ ...d, items: d.items.map((x, j) => (j === k ? { ...x, owner: e.target.value } : x)) })} />
                 <input className="ld-in" aria-label="Due MM/DD/YYYY" placeholder="MM/DD/YYYY" value={i.due} onChange={(e) => setD({ ...d, items: d.items.map((x, j) => (j === k ? { ...x, due: e.target.value } : x)) })} />

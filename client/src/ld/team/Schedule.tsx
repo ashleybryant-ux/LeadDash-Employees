@@ -126,11 +126,11 @@ export function ScheduleButton({ disabled, onPick }: { disabled?: boolean; onPic
   };
   return (
     <span ref={ref} style={{ position: "relative", display: "inline-flex" }}>
-      <button type="button" className="ld-btn p sm tc-schedbtn" disabled={disabled} onClick={toggle} aria-label="Schedule this message" title="Schedule for later" aria-expanded={open}>
+      <button type="button" className="ld-btn p sm tc-schedbtn" disabled={disabled} onClick={toggle} aria-label="Schedule This Message" title="Schedule for later" aria-expanded={open}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
       </button>
       {open && (
-        <div className="tc-sched" role="dialog" aria-label="Schedule message">
+        <div className="tc-sched" role="dialog" aria-label="Schedule Message">
           <b className="tc-sched-h">Schedule message</b>
           {!custom ? (
             <>

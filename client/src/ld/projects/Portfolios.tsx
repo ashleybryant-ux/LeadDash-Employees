@@ -140,7 +140,7 @@ export function PortfolioPage({ orgId, id, onPick, onOpenTask }: { orgId: number
             {d.canEdit && <button type="button" className="ld-btn" onClick={() => setStatus({ kind: "portfolio", itemId: p.id, name: p.name })}>{d.status ? "Update status" : "Set status"}</button>}
             {d.canEdit && <button type="button" className="ld-btn p" onClick={() => setAdding(true)}>+ Add Work</button>}
             {d.canEdit && (
-              <Menu label="Portfolio options">
+              <Menu label="Portfolio Options">
                 {(close) => (
                   <>
                     <button type="button" role="menuitem" onClick={() => { setEditing(true); close(); }}>Edit Name, Color or Owner</button>
@@ -153,7 +153,7 @@ export function PortfolioPage({ orgId, id, onPick, onOpenTask }: { orgId: number
             )}
           </span>
         </div>
-        <div className="gp-views" role="tablist" aria-label="Portfolio views">
+        <div className="gp-views" role="tablist" aria-label="Portfolio Views">
           {TABS.map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={`gp-vw ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{label}</button>
           ))}
@@ -250,7 +250,7 @@ function AddWork({ orgId, d, onClose, onDone }: { orgId: number; d: Portfolio; o
   const words = q.trim().toLowerCase();
   const lists = d.canAdd.lists.filter((l) => !words || l.name.toLowerCase().includes(words) || (l.folderName ?? "").toLowerCase().includes(words));
   return (
-    <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Add work" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Add Work" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="gp-mbox" style={{ width: 520 }}>
         <div className="ld-between gp-mhead"><b>Add work to {d.portfolio.name}</b><button type="button" className="ld-btn sm" onClick={onClose}>Close</button></div>
         <div style={{ padding: "4px 20px 18px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -261,7 +261,7 @@ function AddWork({ orgId, d, onClose, onDone }: { orgId: number; d: Portfolio; o
           </div>
           {tab === "list" && (
             <>
-              <input className="ld-in xs" autoFocus aria-label="Search projects" placeholder="Search projects" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="ld-in xs" autoFocus aria-label="Search Projects" placeholder="Search projects" value={q} onChange={(e) => setQ(e.target.value)} />
               <div className="gp-assign" style={{ maxHeight: 280 }}>
                 {lists.map((l) => (
                   <button key={l.id} type="button" className="gp-qi" onClick={() => add.mutate({ organizationId: orgId, portfolioId: d.portfolio.id, kind: "list", itemId: l.id })}>
@@ -275,7 +275,7 @@ function AddWork({ orgId, d, onClose, onDone }: { orgId: number; d: Portfolio; o
           )}
           {tab === "new" && (
             <span className="ld-row">
-              <input className="ld-in xs" autoFocus style={{ flex: 1 }} aria-label="Project name" placeholder="Project name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && makeList.mutate({ organizationId: orgId, name, folderId: null })} />
+              <input className="ld-in xs" autoFocus style={{ flex: 1 }} aria-label="Project Name" placeholder="Project name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && makeList.mutate({ organizationId: orgId, name, folderId: null })} />
               <button type="button" className="ld-btn p sm gp-auto" disabled={!name.trim() || makeList.isPending || add.isPending} onClick={() => makeList.mutate({ organizationId: orgId, name, folderId: null })}>Make and Add</button>
             </span>
           )}

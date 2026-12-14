@@ -262,8 +262,8 @@ function Tasks({ v, tz, emp, projects }: { v: View; tz: string; emp: EmployeeRow
                       <>
                         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                           <KV label="Task">{t.details || t.title}</KV>
-                          {t.doneWhen && <KV label="Done when">{t.doneWhen}</KV>}
-                          {t.waitingOn && <KV label="Waiting on">{t.waitingOn}</KV>}
+                          {t.doneWhen && <KV label="Done When">{t.doneWhen}</KV>}
+                          {t.waitingOn && <KV label="Waiting On">{t.waitingOn}</KV>}
                           {t.note && <KV label={`${emp.name}'s note`}>{t.note}</KV>}
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -345,7 +345,7 @@ function Kpis({ v, tz }: { v: View; tz: string }) {
         <div className="ld-field"><label className="ld-lbl" htmlFor="kpi-name">KPI</label><input id="kpi-name" className="ld-in" style={{ maxWidth: 320 }} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} /></div>
         <div className="ld-keep" style={{ display: "grid", gridTemplateColumns: "140px 180px", gap: 12 }}>
           <div className="ld-field"><label className="ld-lbl" htmlFor="kpi-target">Target</label><input id="kpi-target" className="ld-in" inputMode="numeric" value={d.target} onChange={(e) => setD({ ...d, target: e.target.value.replace(/[^\d.]/g, "") })} /></div>
-          <div className="ld-field"><label className="ld-lbl" htmlFor="kpi-by">By</label><input id="kpi-by" className="ld-in" placeholder="MM/DD/YYYY" aria-label="By date MM/DD/YYYY" value={d.by} onChange={(e) => setD({ ...d, by: e.target.value })} /></div>
+          <div className="ld-field"><label className="ld-lbl" htmlFor="kpi-by">By</label><input id="kpi-by" className="ld-in" placeholder="MM/DD/YYYY" aria-label="By Date MM/DD/YYYY" value={d.by} onChange={(e) => setD({ ...d, by: e.target.value })} /></div>
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -448,11 +448,11 @@ function Reports({ v, tz }: { v: View; tz: string }) {
               <div className="ld-expand" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 128px", gap: 24 }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 820 }}>
                   <KV label="Overall">{r.body.overall}</KV>
-                  <KV label="Done this week">{r.body.done}</KV>
+                  <KV label="Done This Week">{r.body.done}</KV>
                   <KV label="Behind">{r.body.behind}</KV>
-                  <KV label="Next week">{r.body.next}</KV>
+                  <KV label="Next Week">{r.body.next}</KV>
                   {r.body.risks && <KV label="Risks">{r.body.risks}</KV>}
-                  <KV label="Needs you">{r.body.needsYou}</KV>
+                  <KV label="Needs You">{r.body.needsYou}</KV>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {v.launch.pjListId && <Link className="ld-btn" href={`/projects?list=${v.launch.pjListId}`}>Open in Projects</Link>}

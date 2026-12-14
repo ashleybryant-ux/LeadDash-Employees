@@ -4,7 +4,7 @@ import { ErrorLine } from "../ui";
 import { fmtYmd, Menu, OwnerAvatar } from "../goals/shared";
 import { useLocation } from "wouter";
 
-const TABLE_TEXT: [string, string][] = [["tasks", "Task list"], ["overdue", "Overdue tasks"], ["soon", "Tasks due soon"], ["priority", "Urgent and high tasks"], ["milestones", "Milestones"], ["instatus", "Time in status"], ["completed", "Completed, by person"], ["workedon", "Worked on, by person"], ["behind", "Who is behind"], ["activity", "Activity"], ["newcontent", "New content"], ["portfolio", "Portfolio"], ["timereport", "Time reporting"], ["timesheet", "Timesheet"], ["billable", "Billable report"], ["estimates", "Time estimated"]];
+const TABLE_TEXT: [string, string][] = [["tasks", "Task List"], ["overdue", "Overdue Tasks"], ["soon", "Tasks Due Soon"], ["priority", "Urgent and High Tasks"], ["milestones", "Milestones"], ["instatus", "Time in Status"], ["completed", "Completed, by Person"], ["workedon", "Worked On, by Person"], ["behind", "Who is Behind"], ["activity", "Activity"], ["newcontent", "New Content"], ["portfolio", "Portfolio"], ["timereport", "Time Reporting"], ["timesheet", "Timesheet"], ["billable", "Billable Report"], ["estimates", "Time Estimated"]];
 const WHICH_TEXT: Record<string, string> = { open: "Open", overdue: "Overdue", done: "Done this week", all: "All", active: "In progress", closed: "Closed", unassigned: "Unassigned", assigned: "Assigned, open", urgent: "Urgent", high: "High", normal: "Normal", low: "Low", none: "No priority" };
 import type { Outputs } from "../types";
 import type { Where } from "../pages/Projects";
@@ -44,7 +44,7 @@ const TYPES: { type: Card["type"]; label: string; title: string }[] = [
 type Hub = Outputs["pj"]["dashboards"];
 type Row = Hub["dashboards"][number];
 type Tab = "all" | "mine" | "shared" | "private";
-const TABS: [Tab, string][] = [["all", "All"], ["mine", "Mine"], ["shared", "Shared with me"], ["private", "Private"]];
+const TABS: [Tab, string][] = [["all", "All"], ["mine", "Mine"], ["shared", "Shared with Me"], ["private", "Private"]];
 const TEMPLATES: { key: "simple" | "ai" | "project"; label: string; blurb: string; color: string; icon: string }[] = [
   { key: "simple", label: "Simple Dashboard", blurb: "Open tasks, by status, by person, due this week", color: "#2563eb", icon: "▥" },
   { key: "ai", label: "AI Team Center", blurb: "What each employee did, time, handoffs", color: "#7c3aed", icon: "✦" },
@@ -105,12 +105,12 @@ function DashHub({ orgId, onPick }: { orgId: number; onPick: (w: Where) => void 
           <span className="ld-row">
             {naming && !naming.id ? (
               <span className="ld-row">
-                <input className="ld-in xs" style={{ width: 260 }} autoFocus aria-label="Dashboard name" placeholder="Dashboard name" value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && naming.name.trim() && save.mutate({ organizationId: orgId, name: naming.name, template: naming.template })} />
+                <input className="ld-in xs" style={{ width: 260 }} autoFocus aria-label="Dashboard Name" placeholder="Dashboard name" value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && naming.name.trim() && save.mutate({ organizationId: orgId, name: naming.name, template: naming.template })} />
                 <button type="button" className="ld-btn sm" onClick={() => setNaming(null)}>Cancel</button>
                 <button type="button" className="ld-btn p sm" disabled={!naming.name.trim() || save.isPending} onClick={() => save.mutate({ organizationId: orgId, name: naming.name, template: naming.template })}>Make It</button>
               </span>
             ) : (
-              <Menu label="New dashboard" button="+ New dashboard ▾" buttonClass="ld-btn p gp-auto">
+              <Menu label="New Dashboard" button="+ New dashboard ▾" buttonClass="ld-btn p gp-auto">
                 {(close) => (
                   <>
                     <button type="button" role="menuitem" onClick={() => { startNaming(); close(); }}>Simple Dashboard</button>
@@ -150,7 +150,7 @@ function DashHub({ orgId, onPick }: { orgId: number; onPick: (w: Where) => void 
             <option value="updated">Sort: Updated</option>
             <option value="name">Sort: Name</option>
           </select>
-          <input className="gp-srch" style={{ width: 220 }} placeholder="Search dashboards" aria-label="Search dashboards" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="gp-srch" style={{ width: 220 }} placeholder="Search dashboards" aria-label="Search Dashboards" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <ErrorLine error={hub.error || save.error || remove.error || dup.error || star.error} />
         <div className="gp-gl">
@@ -169,7 +169,7 @@ function DashHub({ orgId, onPick }: { orgId: number; onPick: (w: Where) => void 
                 <button type="button" className={`gp-star ${x.starred ? "on" : ""}`} aria-label={x.starred ? "Remove from favorites" : "Add to favorites"} aria-pressed={x.starred} onClick={(e) => { e.stopPropagation(); star.mutate({ organizationId: orgId, id: x.id, on: !x.starred }); }}>★</button>
                 {naming?.id === x.id ? (
                   <span className="ld-row" onClick={(e) => e.stopPropagation()}>
-                    <input className="ld-in xs" style={{ width: 220 }} autoFocus aria-label="Dashboard name" value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && save.mutate({ organizationId: orgId, id: x.id, name: naming.name })} />
+                    <input className="ld-in xs" style={{ width: 220 }} autoFocus aria-label="Dashboard Name" value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && save.mutate({ organizationId: orgId, id: x.id, name: naming.name })} />
                     <button type="button" className="ld-btn sm" onClick={() => setNaming(null)}>Cancel</button>
                     <button type="button" className="ld-btn p sm" disabled={!naming.name.trim()} onClick={() => { save.mutate({ organizationId: orgId, id: x.id, name: naming.name }); setNaming(null); }}>Save</button>
                   </span>
@@ -236,14 +236,14 @@ export function DashShare({ orgId, dash, people, onClose, onChanged }: { orgId: 
               <br />
               <span className="ld-small ld-muted">{dash.private ? "Only you, owners and admins, and the people below." : "Everyone in the workspace."}</span>
             </span>
-            <select className="ld-in xs" style={{ width: 210 }} aria-label="Who sees it" value={dash.private ? "private" : "all"} onChange={(e) => set.mutate({ organizationId: orgId, id: dash.id, private: e.target.value === "private" })}>
+            <select className="ld-in xs" style={{ width: 210 }} aria-label="Who Sees It" value={dash.private ? "private" : "all"} onChange={(e) => set.mutate({ organizationId: orgId, id: dash.id, private: e.target.value === "private" })}>
               <option value="all">Everyone in the workspace</option>
               <option value="private">Only these people</option>
             </select>
             <span />
           </div>
           <div className="ld-row gp-invite" style={{ margin: "6px 0" }}>
-            <select className="ld-in xs" style={{ flex: 1 }} aria-label="Add a person" value={pick} onChange={(e) => setPick(e.target.value ? Number(e.target.value) : "")}>
+            <select className="ld-in xs" style={{ flex: 1 }} aria-label="Add a Person" value={pick} onChange={(e) => setPick(e.target.value ? Number(e.target.value) : "")}>
               <option value="">Add a person</option>
               {canAdd.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
@@ -319,7 +319,7 @@ function DashView({ orgId, id, onPick, onOpenTask }: { orgId: number; id: number
         <div className="gp-hrow">
           {naming !== null && dash ? (
             <span className="ld-row">
-              <input className="ld-in xs" style={{ width: 280 }} autoFocus aria-label="Dashboard name" value={naming} onChange={(e) => setNaming(e.target.value)} />
+              <input className="ld-in xs" style={{ width: 280 }} autoFocus aria-label="Dashboard Name" value={naming} onChange={(e) => setNaming(e.target.value)} />
               <button type="button" className="ld-btn sm" onClick={() => setNaming(null)}>Cancel</button>
               <button type="button" className="ld-btn p sm" disabled={!naming.trim() || save.isPending} onClick={() => { save.mutate({ organizationId: orgId, id: dash.id, name: naming }); setNaming(null); }}>Save</button>
             </span>
@@ -334,7 +334,7 @@ function DashView({ orgId, id, onPick, onOpenTask }: { orgId: number; id: number
             <button type="button" className={`gp-star ${starred ? "on" : ""}`} style={{ fontSize: 20 }} aria-pressed={starred} aria-label={starred ? "Remove from favorites" : "Add to favorites"} onClick={() => star.mutate({ organizationId: orgId, id, on: !starred })}>★</button>
             {canEdit && <button type="button" className="ld-btn" onClick={() => setSharing(true)}>Share</button>}
             {dash && (
-              <Menu label="Dashboard options">
+              <Menu label="Dashboard Options">
                 {(close) => (
                   <>
                     <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?page=dash&id=${id}`); close(); }}>Copy Link</button>
