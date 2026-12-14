@@ -6,8 +6,9 @@ import { ErrorLine, Page } from "../ui";
 import { uploadFile } from "../meta";
 import { COLORS } from "./shared";
 
-type Mod = { id: number; number: number; title: string; summary: string; videoUrl: string; steps: string[]; quiz: { question: string; options: string[]; answer: number; right: string; wrong: string } | null; practice: string };
-const blank: Omit<Mod, "id" | "number"> = { title: "", summary: "", videoUrl: "", steps: [], quiz: null, practice: "" };
+type Mod = { id: number; number: number; title: string; summary: string; videoUrl: string; steps: string[]; quiz: { question: string; options: string[]; answer: number; right: string; wrong: string } | null; practice: string; call: Call | null };
+type Call = { prospect: string; situation: string; goal: string; skills: string[]; minutes: 5 | 10 | 15 | 20; passing: number; voice: "woman" | "man" };
+const blank: Omit<Mod, "id" | "number"> = { title: "", summary: "", videoUrl: "", steps: [], quiz: null, practice: "", call: null };
 
 const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
   <div className="tr-kv">
@@ -50,10 +51,21 @@ function ModuleForm({ orgId, start, busy, onSave, onCancel }: { orgId: number; s
   const [right, setRight] = React.useState(start.quiz?.right ?? "");
   const [wrong, setWrong] = React.useState(start.quiz?.wrong ?? "");
   const [practice, setPractice] = React.useState(start.practice);
+  const [hasCall, setHasCall] = React.useState(!!start.call);
+  const [prospect, setProspect] = React.useState(start.call?.prospect ?? "");
+  const [situation, setSituation] = React.useState(start.call?.situation ?? "");
+  const [goal, setGoal] = React.useState(start.call?.goal ?? "");
+  const [skills, setSkills] = React.useState((start.call?.skills ?? ["Opening", "Discovery Questions", "Handling the Objection", "Asking for the Next Step"]).join("\n"));
+  const [minutes, setMinutes] = React.useState<Call["minutes"]>(start.call?.minutes ?? 10);
+  const [passing, setPassing] = React.useState(String(start.call?.passing ?? 75));
+  const [voice, setVoice] = React.useState<Call["voice"]>(start.call?.voice ?? "woman");
+  const skillList = skills.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+  const pass = Math.round(Number(passing));
+  const callOk = !hasCall || (!!prospect.trim() && !!goal.trim() && skillList.length > 0 && pass >= 1 && pass <= 100);
   const opts = options.split("\n").map((s) => s.trim()).filter(Boolean);
   const quizOk = !question.trim() || opts.length >= 2;
   return (
-    <form className="tr-form" onSubmit={(e) => { e.preventDefault(); if (!title.trim() || !quizOk) return; onSave({ title: title.trim(), summary: summary.trim(), videoUrl: videoUrl.trim(), steps: steps.split("\n").map((s) => s.trim()).filter(Boolean), quiz: question.trim() ? { question: question.trim(), options: opts, answer: Math.min(answer, opts.length - 1), right: right.trim(), wrong: wrong.trim() } : null, practice: practice.trim() }); }}>
+    <form className="tr-form" onSubmit={(e) => { e.preventDefault(); if (!title.trim() || !quizOk || !callOk) return; onSave({ call: hasCall ? { prospect: prospect.trim(), situation: situation.trim(), goal: goal.trim(), skills: skillList, minutes, passing: pass, voice } : null, title: title.trim(), summary: summary.trim(), videoUrl: videoUrl.trim(), steps: steps.split("\n").map((s) => s.trim()).filter(Boolean), quiz: question.trim() ? { question: question.trim(), options: opts, answer: Math.min(answer, opts.length - 1), right: right.trim(), wrong: wrong.trim() } : null, practice: practice.trim() }); }}>
       <F label="Title"><input className="ld-in lg" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} autoFocus /></F>
       <F label="Line on the Video Card"><input className="ld-in lg" value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={200} /></F>
       <div className="ld-field" style={{ flex: "1 1 100%" }}>
@@ -84,8 +96,34 @@ function ModuleForm({ orgId, start, busy, onSave, onCancel }: { orgId: number; s
         </>
       )}
       <F label="Practice Task" wide><textarea className="ld-in" style={{ height: 64, padding: 9 }} value={practice} onChange={(e) => setPractice(e.target.value)} maxLength={1000} /></F>
+      <label className="ld-row" style={{ flex: "1 1 100%", gap: 10, cursor: "pointer" }}>
+        <input type="checkbox" style={{ width: 18, height: 18 }} checked={hasCall} onChange={(e) => setHasCall(e.target.checked)} />
+        <span className="ld-strong">This lesson has a spoken practice call</span>
+      </label>
+      {hasCall && (
+        <>
+          <F label="Prospect (Made Up, Never a Real Person)"><input className="ld-in lg" value={prospect} onChange={(e) => setProspect(e.target.value)} maxLength={200} placeholder="Solo therapist who uses SimplePractice" /></F>
+          <F label="Learner's Goal"><input className="ld-in lg" value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={200} placeholder="Book the onboarding call" /></F>
+          <F label="Situation and Concern" wide><textarea className="ld-in" style={{ height: 64, padding: 9 }} value={situation} onChange={(e) => setSituation(e.target.value)} maxLength={600} /></F>
+          <F label="Scored On, One Skill per Line"><textarea className="ld-in" style={{ height: 96, padding: 9 }} value={skills} onChange={(e) => setSkills(e.target.value)} /></F>
+          <div style={{ flex: "1 1 240px", display: "flex", flexWrap: "wrap", gap: 12, alignContent: "flex-start" }}>
+            <F label="Time Limit">
+              <select className="ld-in lg" value={minutes} onChange={(e) => setMinutes(Number(e.target.value) as Call["minutes"])}>
+                {[5, 10, 15, 20].map((n) => <option key={n} value={n}>{`${n} minutes`}</option>)}
+              </select>
+            </F>
+            <F label="Passing Score"><input className="ld-in lg" inputMode="numeric" value={passing} onChange={(e) => setPassing(e.target.value.replace(/\D/g, "").slice(0, 3))} /></F>
+            <F label="Prospect's Voice">
+              <select className="ld-in lg" value={voice} onChange={(e) => setVoice(e.target.value as Call["voice"])}>
+                <option value="woman">Woman</option>
+                <option value="man">Man</option>
+              </select>
+            </F>
+          </div>
+        </>
+      )}
       <div className="ld-row" style={{ flex: "1 1 100%" }}>
-        <button type="submit" className="ld-btn p sm" disabled={busy || pct !== null || !title.trim() || !quizOk}>Save</button>
+        <button type="submit" className="ld-btn p sm" disabled={busy || pct !== null || !title.trim() || !quizOk || !callOk}>Save</button>
         <button type="button" className="ld-btn sm" onClick={onCancel}>Cancel</button>
         {!quizOk && <span className="tr-wrong ld-strong">Add at least two answers.</span>}
       </div>
@@ -242,7 +280,7 @@ export default function CourseEdit() {
                 {open === m.id && (
                   <div className="tr-pdetail" style={{ display: "block" }}>
                     {modEdit === m.id ? (
-                      <ModuleForm orgId={currentOrgId} start={m} busy={saveModule.isPending} onCancel={() => setModEdit(null)} onSave={(v) => saveModule.mutate({ organizationId: currentOrgId, courseId, id: m.id, ...v })} />
+                      <ModuleForm orgId={currentOrgId} start={m as Omit<Mod, "id" | "number">} busy={saveModule.isPending} onCancel={() => setModEdit(null)} onSave={(v) => saveModule.mutate({ organizationId: currentOrgId, courseId, id: m.id, ...v })} />
                     ) : (
                       <>
                         <Row k="Video Card">{m.summary || "None"}</Row>
@@ -250,6 +288,7 @@ export default function CourseEdit() {
                         <Row k="Steps">{m.steps.length ? <ol style={{ margin: 0, paddingLeft: 20 }}>{m.steps.map((s, n) => <li key={n}>{s}</li>)}</ol> : "None"}</Row>
                         <Row k="Quick Check">{m.quiz ? `${m.quiz.question} Right answer: ${m.quiz.options[m.quiz.answer]}` : "None"}</Row>
                         <Row k="Practice">{m.practice || "None"}</Row>
+                        <Row k="Practice Call">{m.call ? <>{`${m.call.prospect}. ${m.call.situation}`}<br />{`Goal: ${m.call.goal}`}<br />{`Scored on: ${m.call.skills.join(", ")}`}<br />{`${m.call.minutes} minutes. Passing score ${m.call.passing}. ${m.call.voice === "man" ? "Man's" : "Woman's"} voice.`}</> : "None"}</Row>
                         <div className="ld-row" style={{ marginTop: 10 }}>
                           <button type="button" className="ld-btn sm" onClick={() => setModEdit(m.id)}>Edit</button>
                           <button type="button" className="ld-btn sm danger" disabled={removeModule.isPending} onClick={() => { if (window.confirm("Remove this module and everyone's progress on it?")) removeModule.mutate({ organizationId: currentOrgId, id: m.id }); }}>Remove</button>

@@ -4123,12 +4123,48 @@ export const trModules = sqliteTable(
     quiz: text("quiz").notNull().default(""),
     /** What the learner does on the practice (demo) account. */
     practice: text("practice").notNull().default(""),
+    /** A spoken practice call for this lesson: JSON { prospect, situation, goal, skills: string[], minutes, passing, voice } or "" for none. */
+    call: text("call").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [index("tr_modules_course_idx").on(t.organizationId, t.courseId, t.position)]
 );
 export type TrModule = typeof trModules.$inferSelect;
+
+/** One spoken practice call a learner made on a lesson: what was said, the recording and the score. The prospect is made up; no client information belongs here. */
+export const trCalls = sqliteTable(
+  "tr_calls",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    moduleId: integer("moduleId").notNull(),
+    courseId: integer("courseId").notNull(),
+    userId: integer("userId").notNull(),
+    /** live (in progress), done (scored), dropped (ended with too little said to score). */
+    status: text("status", { enum: ["live", "done", "dropped"] }).notNull().default("live"),
+    /** The lesson's call setup as it was when the call started. */
+    setup: text("setup").notNull().default("{}"),
+    /** JSON [{ who: "you" | "prospect", text, at }] where at is seconds from the start. */
+    turns: text("turns").notNull().default("[]"),
+    seconds: integer("seconds").notNull().default(0),
+    talkSeconds: integer("talkSeconds").notNull().default(0),
+    longestSeconds: integer("longestSeconds").notNull().default(0),
+    questions: integer("questions").notNull().default(0),
+    booked: integer("booked", { mode: "boolean" }).notNull().default(false),
+    score: integer("score").notNull().default(0),
+    /** JSON [{ name, score, note, turn }] */
+    skills: text("skills").notNull().default("[]"),
+    /** JSON string[] each. */
+    well: text("well").notNull().default("[]"),
+    work: text("work").notNull().default("[]"),
+    audioUrl: text("audioUrl").notNull().default(""),
+    startedAt: integer("startedAt", { mode: "timestamp" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("tr_calls_user_idx").on(t.organizationId, t.courseId, t.userId), index("tr_calls_module_idx").on(t.moduleId, t.userId)]
+);
+export type TrCall = typeof trCalls.$inferSelect;
 
 /** Who takes a course. */
 export const trEnrollments = sqliteTable(

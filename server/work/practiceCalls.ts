@@ -1,0 +1,320 @@
+import { and, asc, eq } from "drizzle-orm";
+import { getDb, listMembers } from "../db";
+import { trCalls, type TrCall, type TrModule } from "../../drizzle/schema";
+import { generateJson, generateText, type JsonSchema } from "../_core/llm";
+
+/**
+ * Practice calls: a learner talks out loud to a made-up prospect on a lesson.
+ * The browser hears the learner and sends each thing they say as text; the
+ * prospect answers in character and in a voice. When the call ends it is
+ * scored on the lesson's skills, and the trainer sees the recording, the
+ * transcript and the score in the course report.
+ *
+ * The prospect is always invented. No client information belongs in a setup.
+ */
+
+export type CallSetup = { prospect: string; situation: string; goal: string; skills: string[]; minutes: number; passing: number; voice: "woman" | "man" };
+export type Turn = { who: "you" | "prospect"; text: string; at: number };
+export type SkillScore = { name: string; score: number; note: string; turn: number };
+
+/** What a good call looks like, for the Call Habits measures. One place, so the screens and the report agree. */
+export const TARGETS = { talkShare: 50, questions: 8, longest: 45 };
+export const MINUTES = [5, 10, 15, 20] as const;
+const MAX_TURNS = 80;
+const VOICES = { woman: "af_sarah", man: "am_michael" } as const;
+
+const parse = <T>(raw: string, fallback: T): T => {
+  try {
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+/** The lesson's call setup, or null when the lesson has no practice call. */
+export function setupOf(m: Pick<TrModule, "call">): CallSetup | null {
+  const c = parse<Partial<CallSetup> | null>(m.call, null);
+  if (!c || !c.prospect || !c.goal) return null;
+  const skills = (Array.isArray(c.skills) ? c.skills : []).map((s) => String(s).trim()).filter(Boolean).slice(0, 8);
+  if (skills.length === 0) return null;
+  return {
+    prospect: String(c.prospect),
+    situation: String(c.situation ?? ""),
+    goal: String(c.goal),
+    skills,
+    minutes: (MINUTES as readonly number[]).includes(Number(c.minutes)) ? Number(c.minutes) : 10,
+    passing: Math.max(1, Math.min(100, Math.round(Number(c.passing) || 75))),
+    voice: c.voice === "man" ? "man" : "woman",
+  };
+}
+
+export const turnsOf = (c: TrCall) => parse<Turn[]>(c.turns, []);
+export const skillsOf = (c: TrCall) => parse<SkillScore[]>(c.skills, []);
+const listOf = (raw: string) => parse<string[]>(raw, []).filter((s) => typeof s === "string" && s.trim());
+
+export function callById(orgId: number, id: number) {
+  return getDb().select().from(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.id, id))).all()[0] ?? null;
+}
+function callsOf(orgId: number, courseId: number, userId: number) {
+  return getDb().select().from(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.courseId, courseId), eq(trCalls.userId, userId))).orderBy(asc(trCalls.startedAt), asc(trCalls.id)).all();
+}
+
+// ---------- the prospect ----------
+
+const transcript = (turns: Turn[]) => turns.map((t) => `${t.who === "you" ? "Rep" : "Prospect"}: ${t.text}`).join("\n");
+
+function prospectSystem(s: CallSetup) {
+  return [
+    "You are playing a prospect on a sales call so a new sales rep can practice. Stay in character the whole call.",
+    `Who you are: ${s.prospect}.`,
+    s.situation ? `Your situation and your concern: ${s.situation}` : "",
+    `What the rep is trying to get: ${s.goal}. You do not know this is their goal.`,
+    "Rules: Speak as the prospect only, in the first person, one to three short sentences, the way a real person talks on the phone.",
+    "Raise your concern early and hold it until the rep earns the answer by asking about your practice and speaking to what you said. Do not give in to a pitch that ignores your concern.",
+    "If the rep asks good questions and answers your concern, warm up and agree to the next step when they ask for it. If they never ask for it, do not offer it.",
+    "Answer questions with realistic, specific details you make up and keep consistent. Never coach the rep, never mention that this is practice, never use stage directions, lists or symbols.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** The prospect's next line. In tests the AI is not called. */
+async function prospectLine(s: CallSetup, turns: Turn[]): Promise<string> {
+  if (process.env.NODE_ENV === "test") return turns.length === 0 ? "Hello, this is the prospect." : "I am still not sure about the price.";
+  const prompt = turns.length === 0 ? "The rep has just called you. Answer the phone in one short sentence. Do not raise your concern yet." : `The call so far:\n${transcript(turns.slice(-30))}\n\nSay your next line as the prospect.`;
+  const out = await generateText({ system: prospectSystem(s), prompt, maxTokens: 220, temperature: 0.8, timeoutMs: 30_000 });
+  return out.replace(/^\s*(prospect|caller)\s*:\s*/i, "").replace(/[*_#]/g, "").trim().slice(0, 700) || "Sorry, can you say that again?";
+}
+
+/** The line as speech (MP3 as a data link) from LeadDash voices, or null so the browser speaks it instead. */
+async function voiceOf(s: CallSetup, text: string): Promise<string | null> {
+  if (process.env.NODE_ENV === "test") return null;
+  try {
+    const { localAudio } = await import("../employees/huddle");
+    const buf = await localAudio(VOICES[s.voice], text);
+    return buf ? `data:audio/mpeg;base64,${buf.toString("base64")}` : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------- a call ----------
+
+export async function start(orgId: number, m: TrModule, userId: number) {
+  const setup = setupOf(m);
+  if (!setup) throw new Error("This lesson has no practice call.");
+  const d = getDb();
+  // A call left open (a closed tab) is closed before a new one starts.
+  for (const c of d.select().from(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.moduleId, m.id), eq(trCalls.userId, userId), eq(trCalls.status, "live"))).all()) d.update(trCalls).set({ status: "dropped" }).where(eq(trCalls.id, c.id)).run();
+  const text = await prospectLine(setup, []);
+  const turns: Turn[] = [{ who: "prospect", text, at: 0 }];
+  const row = d.insert(trCalls).values({ organizationId: orgId, moduleId: m.id, courseId: m.courseId, userId, setup: JSON.stringify(setup), turns: JSON.stringify(turns), startedAt: new Date() }).returning().all()[0];
+  return { id: row.id, text, audio: await voiceOf(setup, text), minutes: setup.minutes };
+}
+
+const elapsed = (c: TrCall) => Math.max(0, Math.round((Date.now() - new Date(c.startedAt).getTime()) / 1000));
+
+/** The learner said something: it is kept, and the prospect answers. */
+export async function turn(c: TrCall, text: string, at: number) {
+  const setup = parse<CallSetup>(c.setup, null as unknown as CallSetup);
+  if (c.status !== "live" || !setup) throw new Error("That call has ended.");
+  const turns = turnsOf(c);
+  if (turns.length >= MAX_TURNS || elapsed(c) > setup.minutes * 60 + 120) throw new Error("This call has reached its time limit. End the call to see your feedback.");
+  const now = elapsed(c);
+  turns.push({ who: "you", text: text.slice(0, 2000), at: Math.max(0, Math.min(now, Math.round(at))) });
+  const reply = await prospectLine(setup, turns);
+  turns.push({ who: "prospect", text: reply, at: elapsed(c) });
+  getDb().update(trCalls).set({ turns: JSON.stringify(turns) }).where(eq(trCalls.id, c.id)).run();
+  return { text: reply, audio: await voiceOf(setup, reply) };
+}
+
+type Scored = { skills: { name: string; score: number; note: string; turn: number }[]; well: string[]; work: string[]; questions: number; booked: boolean };
+const SCORE_SCHEMA: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["skills", "well", "work", "questions", "booked"],
+  properties: {
+    skills: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "score", "note", "turn"],
+        properties: {
+          name: { type: "string", description: "The skill's name, exactly as given" },
+          score: { type: "integer", description: "0 to 100. 75 is a call a manager would be comfortable with. Score what was said, not effort." },
+          note: { type: "string", description: "One plain sentence on why, naming what the rep said or missed" },
+          turn: { type: "integer", description: "The number of the Rep line that best shows this score, from the numbered transcript" },
+        },
+      },
+    },
+    well: { type: "array", items: { type: "string" }, description: "Up to two things the rep did well, one short sentence each, addressed to the rep as 'you'" },
+    work: { type: "array", items: { type: "string" }, description: "Up to two things to work on next call, one short sentence each, addressed to the rep as 'you', specific to this call" },
+    questions: { type: "integer", description: "How many real questions the rep asked the prospect" },
+    booked: { type: "boolean", description: "True only if the prospect agreed to the rep's goal on this call" },
+  },
+};
+
+async function score(setup: CallSetup, turns: Turn[]): Promise<Scored> {
+  const mine = turns.filter((t) => t.who === "you");
+  if (process.env.NODE_ENV === "test") {
+    return { skills: setup.skills.map((name, i) => ({ name, score: mine.some((t) => /\bstrong\b/i.test(t.text)) ? 90 : 60 + i, note: "Test note.", turn: 1 })), well: ["You opened clearly."], work: ["Ask more questions."], questions: mine.filter((t) => t.text.includes("?")).length, booked: mine.some((t) => /\bbook\b/i.test(t.text)) };
+  }
+  const numbered = turns.map((t, i) => `${i + 1}. ${t.who === "you" ? "Rep" : "Prospect"}: ${t.text}`).join("\n");
+  const system = "You are a sales manager scoring a new rep's practice call. Be fair and exact. Praise only what happened. Plain words, no jargon, no dashes.";
+  const prompt = `The prospect: ${setup.prospect}\nThe prospect's situation: ${setup.situation}\nThe rep's goal: ${setup.goal}\n\nScore each of these skills, in this order, using these exact names:\n${setup.skills.map((s) => `- ${s}`).join("\n")}\n\nThe call (the rep's words came from speech recognition, so ignore missing punctuation and small mishearings):\n${numbered}`;
+  return generateJson<Scored>({ system, prompt, schemaName: "practice_call_score", schema: SCORE_SCHEMA, maxTokens: 1500, temperature: 0.2, timeoutMs: 90_000 });
+}
+
+/** The call is over: it is scored and the lesson counts as done. Too little said and it is dropped, not scored. */
+export async function end(c: TrCall, stats: { talkSeconds: number; longestSeconds: number }) {
+  const setup = parse<CallSetup>(c.setup, null as unknown as CallSetup);
+  if (c.status !== "live" || !setup) return view(c);
+  const turns = turnsOf(c);
+  const mine = turns.filter((t) => t.who === "you");
+  const d = getDb();
+  const seconds = Math.min(elapsed(c), setup.minutes * 60 + 180);
+  if (mine.length < 2) {
+    d.update(trCalls).set({ status: "dropped", seconds }).where(eq(trCalls.id, c.id)).run();
+    return view({ ...c, status: "dropped", seconds });
+  }
+  const got = await score(setup, turns);
+  const byName = new Map(got.skills.map((s) => [s.name.trim().toLowerCase(), s]));
+  const skills: SkillScore[] = setup.skills.map((name) => {
+    const s = byName.get(name.toLowerCase());
+    const line = s ? turns[Math.max(0, Math.min(turns.length - 1, Math.round(s.turn) - 1))] : null;
+    return { name, score: Math.max(0, Math.min(100, Math.round(s?.score ?? 0))), note: (s?.note ?? "").trim().slice(0, 300), turn: line ? line.at : 0 };
+  });
+  const total = Math.round(skills.reduce((n, s) => n + s.score, 0) / skills.length);
+  const clamp = (n: number) => Math.max(0, Math.min(seconds, Math.round(n) || 0));
+  const set = {
+    status: "done" as const,
+    seconds,
+    talkSeconds: clamp(stats.talkSeconds),
+    longestSeconds: clamp(stats.longestSeconds),
+    questions: Math.max(0, Math.min(200, Math.round(got.questions) || 0)),
+    booked: !!got.booked,
+    score: total,
+    skills: JSON.stringify(skills),
+    well: JSON.stringify(got.well.slice(0, 2).map((s) => s.trim().slice(0, 300))),
+    work: JSON.stringify(got.work.slice(0, 2).map((s) => s.trim().slice(0, 300))),
+  };
+  d.update(trCalls).set(set).where(eq(trCalls.id, c.id)).run();
+  const tr = await import("./training");
+  tr.markLesson(c.organizationId, c.moduleId, c.userId);
+  return view({ ...c, ...set });
+}
+
+export function setAudio(orgId: number, id: number, url: string) {
+  getDb().update(trCalls).set({ audioUrl: url }).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.id, id))).run();
+}
+
+/** Who talked for how much of the call, as a percent for the learner. */
+const share = (c: Pick<TrCall, "seconds" | "talkSeconds">) => (c.seconds > 0 ? Math.round((c.talkSeconds / c.seconds) * 100) : 0);
+
+/** One call as the screens show it. */
+export function view(c: TrCall) {
+  const setup = parse<CallSetup | null>(c.setup, null);
+  return {
+    id: c.id,
+    moduleId: c.moduleId,
+    status: c.status,
+    startedAt: c.startedAt,
+    seconds: c.seconds,
+    score: c.score,
+    passed: c.status === "done" && c.score >= (setup?.passing ?? 75),
+    passing: setup?.passing ?? 75,
+    talkShare: share(c),
+    longestSeconds: c.longestSeconds,
+    questions: c.questions,
+    booked: c.booked,
+    skills: skillsOf(c),
+    well: listOf(c.well),
+    work: listOf(c.work),
+    turns: turnsOf(c),
+    audioUrl: c.audioUrl,
+  };
+}
+
+/** A learner's scored calls on one lesson, newest first. */
+export function mine(orgId: number, moduleId: number, userId: number) {
+  return getDb().select().from(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.moduleId, moduleId), eq(trCalls.userId, userId), eq(trCalls.status, "done"))).orderBy(asc(trCalls.startedAt)).all().reverse().map(view);
+}
+
+// ---------- the report ----------
+
+const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
+
+/**
+ * The Practice Calls tab of the course report: who has made calls, and for one
+ * learner the score on each call, the skills, the call habits against the
+ * targets, what keeps happening, and every call.
+ */
+export async function report(orgId: number, courseId: number, lessons: { id: number; title: string }[], enrolledIds: number[], opts: { userId?: number; moduleId?: number; days?: number }) {
+  const members = await listMembers(orgId);
+  const all = getDb().select().from(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.courseId, courseId), eq(trCalls.status, "done"))).all();
+  const ids = Array.from(new Set([...enrolledIds, ...all.map((c) => c.userId)]));
+  const learners = ids.map((id) => {
+    const who = members.find((u) => u.userId === id);
+    return { userId: id, name: who?.name || who?.email || "Someone", calls: all.filter((c) => c.userId === id).length };
+  });
+  const userId = opts.userId && ids.includes(opts.userId) ? opts.userId : (learners.find((l) => l.calls > 0) ?? learners[0])?.userId ?? null;
+  const since = opts.days ? Date.now() - opts.days * 86_400_000 : 0;
+  const rows = userId === null ? [] : callsOf(orgId, courseId, userId).filter((c) => c.status === "done" && (!opts.moduleId || c.moduleId === opts.moduleId) && new Date(c.startedAt).getTime() >= since);
+  const calls = rows.map(view);
+  const title = (id: number) => lessons.find((l) => l.id === id)?.title ?? "Removed Lesson";
+  const last3 = calls.slice(-3);
+  const passedInRow = last3.length === 3 && last3.every((c) => c.passed);
+
+  // Skills: the first call against the latest, by name.
+  const names: string[] = [];
+  for (const c of calls) for (const s of c.skills) if (!names.includes(s.name)) names.push(s.name);
+  const skills = names.map((name) => {
+    const had = calls.map((c) => c.skills.find((s) => s.name === name)?.score).filter((x): x is number => typeof x === "number");
+    return { name, first: had[0] ?? 0, latest: had[had.length - 1] ?? 0 };
+  });
+
+  const habits = {
+    calls: last3.length,
+    talkShare: avg(last3.map((c) => c.talkShare)),
+    questions: avg(last3.map((c) => c.questions)),
+    longest: avg(last3.map((c) => c.longestSeconds)),
+    booked: last3.filter((c) => c.booked).length,
+    targets: TARGETS,
+  };
+
+  // What keeps happening: a skill under the passing score, or a habit off its target, counted across the calls.
+  type Issue = { text: string; count: number; callId: number; at: number };
+  const issues: Issue[] = [];
+  const add = (text: string, hits: { callId: number; at: number }[]) => {
+    if (hits.length >= 2) issues.push({ text, count: hits.length, ...hits[hits.length - 1] });
+  };
+  for (const name of names) add(`Scores under passing on ${name}.`, calls.filter((c) => (c.skills.find((s) => s.name === name)?.score ?? 100) < c.passing).map((c) => ({ callId: c.id, at: c.skills.find((s) => s.name === name)?.turn ?? 0 })));
+  add(`Talks more than ${TARGETS.talkShare}% of the call.`, calls.filter((c) => c.talkShare > TARGETS.talkShare).map((c) => ({ callId: c.id, at: 0 })));
+  add(`Asks fewer than ${TARGETS.questions} questions.`, calls.filter((c) => c.questions < TARGETS.questions).map((c) => ({ callId: c.id, at: 0 })));
+  add(`Talks more than ${TARGETS.longest} seconds without stopping.`, calls.filter((c) => c.longestSeconds > TARGETS.longest).map((c) => ({ callId: c.id, at: 0 })));
+  add("Ends the call without the next step booked.", calls.filter((c) => !c.booked).map((c) => ({ callId: c.id, at: 0 })));
+  issues.sort((a, b) => b.count - a.count);
+
+  return {
+    learners,
+    userId,
+    lessons,
+    total: calls.length,
+    minutes: Math.round(calls.reduce((n, c) => n + c.seconds, 0) / 60),
+    ready: passedInRow,
+    passedOfLast3: last3.filter((c) => c.passed).length,
+    passing: calls[calls.length - 1]?.passing ?? 75,
+    skills,
+    habits,
+    issues: issues.slice(0, 4),
+    calls: calls.map((c) => ({ ...c, lesson: title(c.moduleId) })).reverse(),
+    // Oldest first, for the chart.
+    scores: calls.map((c) => ({ id: c.id, score: c.score, startedAt: c.startedAt })),
+  };
+}
+
+/** Removing a lesson removes its calls with it. */
+export function removeFor(orgId: number, moduleId: number) {
+  getDb().delete(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.moduleId, moduleId))).run();
+}

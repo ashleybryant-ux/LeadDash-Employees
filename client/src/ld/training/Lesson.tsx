@@ -4,6 +4,7 @@ import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
 import { Avatar, BottomNav, ErrorLine, Rail } from "../ui";
 import { Bar, Done } from "./shared";
+import PracticeCall from "./PracticeCall";
 
 /** One lesson: the video, the steps, a quick check and a practice task, with the course outline and the coach beside it. */
 export default function Lesson() {
@@ -102,6 +103,7 @@ export default function Lesson() {
                 ) : null}
               </section>
             )}
+            {m.call && <PracticeCall orgId={currentOrgId} moduleId={moduleId} setup={m.call} />}
             {m.practice && (
               <section className="ld-card tr-pad">
                 <div className="ld-between" style={{ flexWrap: "wrap", alignItems: "flex-start" }}>

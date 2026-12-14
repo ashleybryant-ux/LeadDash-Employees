@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb, listMembers } from "../db";
-import { trCourses, trEnrollments, trModules, trProgress, type TrCourse, type TrModule, type TrProgress } from "../../drizzle/schema";
+import { trCalls, trCourses, trEnrollments, trModules, trProgress, type TrCourse, type TrModule, type TrProgress } from "../../drizzle/schema";
 
 /**
  * Training: courses a workspace trains its people with. A course is a list
@@ -133,7 +133,7 @@ export function signOff(orgId: number, moduleId: number, userId: number, stage: 
 // ---------- building courses ----------
 
 export type CourseInput = { title: string; blurb: string; word: string; color: string; trainerUserId: number | null };
-export type ModuleInput = { title: string; summary: string; videoUrl: string; steps: string[]; quiz: Quiz | null; practice: string };
+export type ModuleInput = { title: string; summary: string; videoUrl: string; steps: string[]; quiz: Quiz | null; practice: string; call?: { prospect: string; situation: string; goal: string; skills: string[]; minutes: number; passing: number; voice: "woman" | "man" } | null };
 
 export function createCourse(orgId: number, input: CourseInput, by: string) {
   const position = courses(orgId).length;
@@ -145,7 +145,7 @@ export function saveCourse(orgId: number, id: number, input: CourseInput) {
 export function archiveCourse(orgId: number, id: number) {
   getDb().update(trCourses).set({ archived: true }).where(and(eq(trCourses.organizationId, orgId), eq(trCourses.id, id))).run();
 }
-const moduleRow = (input: ModuleInput) => ({ title: input.title, summary: input.summary, videoUrl: input.videoUrl, steps: JSON.stringify(input.steps.map((s) => s.trim()).filter(Boolean)), quiz: input.quiz ? JSON.stringify(input.quiz) : "", practice: input.practice });
+const moduleRow = (input: ModuleInput) => ({ title: input.title, summary: input.summary, videoUrl: input.videoUrl, steps: JSON.stringify(input.steps.map((s) => s.trim()).filter(Boolean)), quiz: input.quiz ? JSON.stringify(input.quiz) : "", practice: input.practice, ...(input.call === undefined ? {} : { call: input.call ? JSON.stringify(input.call) : "" }) });
 export function addModule(orgId: number, courseId: number, input: ModuleInput) {
   const position = modules(orgId, courseId).length;
   return getDb().insert(trModules).values({ organizationId: orgId, courseId, position, ...moduleRow(input) }).returning().all()[0];
@@ -156,6 +156,7 @@ export function saveModule(orgId: number, id: number, input: ModuleInput) {
 export function removeModule(orgId: number, id: number) {
   const d = getDb();
   d.delete(trProgress).where(and(eq(trProgress.organizationId, orgId), eq(trProgress.moduleId, id))).run();
+  d.delete(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.moduleId, id))).run();
   d.delete(trModules).where(and(eq(trModules.organizationId, orgId), eq(trModules.id, id))).run();
 }
 export function moveModule(orgId: number, id: number, dir: -1 | 1) {

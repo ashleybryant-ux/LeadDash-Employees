@@ -36,6 +36,7 @@ const LIMITS: Record<string, number> = {
   letter: 25_000_000,
   video: 250_000_000,
   training_video: 250_000_000,
+  practice_call: 60_000_000,
   resume: 20_000_000,
   post_media: 250_000_000,
   broll: 250_000_000,
@@ -427,6 +428,18 @@ export function registerUploads(app: Express) {
         const saved = await storagePutStream(`org-${orgId}/training/${Date.now().toString(36)}-${name}`, req, max);
         if (saved.size === 0) return res.status(400).json({ error: "The file was empty." });
         return res.json({ url: saved.url, name });
+      }
+
+      // The recording of a practice call: only the person who made the call adds it, once the call is over.
+      if (slot === "practice_call") {
+        const pc = await import("./work/practiceCalls");
+        const call = pc.callById(orgId, Number(req.query.callId));
+        if (!call || call.userId !== user.id) return res.status(404).json({ error: "That call is not yours." });
+        if (!/\.(webm|ogg|m4a|mp4)$/i.test(name)) return res.status(400).json({ error: "That is not a call recording." });
+        const saved = await storagePutStream(`org-${orgId}/training/calls/${call.id}-${Date.now().toString(36)}.${name.split(".").pop()!.toLowerCase()}`, req, max);
+        if (saved.size === 0) return res.status(400).json({ error: "The recording was empty." });
+        pc.setAudio(orgId, call.id, saved.url);
+        return res.json({ url: saved.url });
       }
 
       if (slot === "video") {
