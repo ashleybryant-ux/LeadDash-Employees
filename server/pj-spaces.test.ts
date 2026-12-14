@@ -24,6 +24,7 @@ describe("Project Management Spaces", () => {
     await boss.pj.create({ organizationId: orgId, listId: list.id, name: "Set the first quarter number" });
     const doc = await boss.pj.saveDoc({ organizationId: orgId, title: "Planning Notes", folderId: folder.id });
     const board = await boss.pj.saveBoard({ organizationId: orgId, title: "Planning Board", folderId: folder.id });
+    const form = await boss.pj.saveForm({ organizationId: orgId, title: "Planning Intake", folderId: folder.id });
     const open = await boss.pj.saveFolder({ organizationId: orgId, name: "Operations", color: "#0d3b2e" });
     await boss.pj.saveList({ organizationId: orgId, name: "Daily Tasks", folderId: open.id });
 
@@ -45,6 +46,13 @@ describe("Project Management Spaces", () => {
     await expect(b.pj.overview({ organizationId: orgId, folderId: folder.id })).rejects.toThrow();
     await expect(b.pj.doc({ organizationId: orgId, id: doc.id })).rejects.toThrow();
     await expect(b.pj.board({ organizationId: orgId, id: board.id })).rejects.toThrow();
+    await expect(b.pj.form({ organizationId: orgId, id: form.id })).rejects.toThrow();
+    await expect(b.pj.formAnswers({ organizationId: orgId, id: form.id })).rejects.toThrow();
+    await expect(b.pj.removeForm({ organizationId: orgId, id: form.id })).rejects.toThrow();
+    await expect(b.pj.removeBoard({ organizationId: orgId, id: board.id })).rejects.toThrow();
+    expect(JSON.stringify(await b.pj.cardChoices({ organizationId: orgId }))).not.toContain("Planning");
+    expect(JSON.stringify(await a.pj.cardChoices({ organizationId: orgId }))).toContain("Planning Intake");
+    expect((await a.pj.form({ organizationId: orgId, id: form.id })).form.title).toBe("Planning Intake");
     expect(JSON.stringify(await b.pj.allDocs({ organizationId: orgId, q: "" }))).not.toContain("Planning");
     expect(JSON.stringify(await b.pj.view({ organizationId: orgId, listId: null, scope: "everything" }))).not.toContain("first quarter");
     // Only owners and admins make Spaces, move folders or read who is on one.

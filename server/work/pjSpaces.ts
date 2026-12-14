@@ -25,6 +25,12 @@ export function mustFolder(orgId: number, v: Viewer, folderId: number) {
   if (lockedFolders(orgId, v).has(folderId)) throw new TRPCError({ code: "NOT_FOUND", message: "That folder isn't in this workspace." });
 }
 
+/** A whiteboard or form filed in a folder the viewer is kept out of reads as missing. */
+export function mustItem(orgId: number, v: Viewer, kind: "board" | "form", id: number) {
+  const row = kind === "board" ? db.work.boards.get(orgId, id) : db.work.forms.get(orgId, id);
+  if (row?.folderId) mustFolder(orgId, v, row.folderId);
+}
+
 /** For the Space form: every Space with who is on it, and the teammates who could be added. */
 export async function manage(orgId: number) {
   const members = await db.listMembers(orgId);

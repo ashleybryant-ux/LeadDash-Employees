@@ -2882,22 +2882,26 @@ export const appRouter = router({
     }),
     saveBoard: protectedProcedure.input(orgInput.extend({ id: z.number().int().optional(), folderId: z.number().int().nullable().optional(), listId: z.number().int().nullable().optional(), title: z.string().max(200) })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "member");
+      if (input.id) (await import("./work/pjSpaces")).mustItem(input.organizationId, await pjViewer(ctx, input.organizationId), "board", input.id);
       const { organizationId, ...rest } = input;
       return (await import("./work/pjDocs")).saveBoard(organizationId, rest, personName(ctx.user));
     }),
     saveBoardItems: protectedProcedure.input(orgInput.extend({ id: z.number().int(), items: z.array(itemZ).max(800) })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "member");
+      if (input.id) (await import("./work/pjSpaces")).mustItem(input.organizationId, await pjViewer(ctx, input.organizationId), "board", input.id);
       const d = await import("./work/pjDocs");
       d.saveItems(input.organizationId, input.id, input.items as Parameters<typeof d.saveItems>[2], personName(ctx.user));
       return { ok: true };
     }),
     removeBoard: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "member");
+      if (input.id) (await import("./work/pjSpaces")).mustItem(input.organizationId, await pjViewer(ctx, input.organizationId), "board", input.id);
       (await import("./work/pjDocs")).removeBoard(input.organizationId, input.id);
       return { ok: true };
     }),
     boardTasks: protectedProcedure.input(orgInput.extend({ id: z.number().int(), itemIds: z.array(z.string().max(40)).min(1).max(100), listId: z.number().int() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "member");
+      if (input.id) (await import("./work/pjSpaces")).mustItem(input.organizationId, await pjViewer(ctx, input.organizationId), "board", input.id);
       const v = await pjViewer(ctx, input.organizationId);
       (await import("./work/pjAccess")).mustLevel(input.organizationId, v, input.listId, "edit");
       return (await import("./work/pjDocs")).makeTasks(input.organizationId, input.id, { itemIds: input.itemIds, listId: input.listId }, pjActor(ctx));
@@ -2905,22 +2909,26 @@ export const appRouter = router({
     // Forms
     form: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).query(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);
+      if (input.id) (await import("./work/pjSpaces")).mustItem(input.organizationId, await pjViewer(ctx, input.organizationId), "form", input.id);
       return (await import("./work/pjForms")).form(input.organizationId, input.id);
     }),
     saveForm: protectedProcedure
       .input(orgInput.extend({ id: z.number().int().optional(), folderId: z.number().int().nullable().optional(), title: z.string().max(200), listId: z.number().int().nullable().optional(), questions: z.array(questionZ).max(50).optional(), settings: z.object({ intro: z.string().max(1000), status: z.string().max(40), assignTo: z.string().max(40), ask: z.string().max(1000), thanks: z.string().max(500) }).optional(), active: z.boolean().optional() }))
       .mutation(async ({ ctx, input }) => {
         await requireMember(ctx, input.organizationId, "member");
+        if (input.id) (await import("./work/pjSpaces")).mustItem(input.organizationId, await pjViewer(ctx, input.organizationId), "form", input.id);
         const { organizationId, ...rest } = input;
         return (await import("./work/pjForms")).saveForm(organizationId, rest);
       }),
     removeForm: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "member");
+      if (input.id) (await import("./work/pjSpaces")).mustItem(input.organizationId, await pjViewer(ctx, input.organizationId), "form", input.id);
       (await import("./work/pjForms")).removeForm(input.organizationId, input.id);
       return { ok: true };
     }),
     formAnswers: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).query(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);
+      if (input.id) (await import("./work/pjSpaces")).mustItem(input.organizationId, await pjViewer(ctx, input.organizationId), "form", input.id);
       return (await import("./work/pjForms")).answers(input.organizationId, input.id);
     }),
     // Dashboards

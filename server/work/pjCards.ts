@@ -3,7 +3,8 @@ import type { PjTask } from "../../drizzle/schema";
 import { generateText } from "../_core/llm";
 import { addDays, owners, sundayOf, todayYmd, zoneOf } from "./goals";
 import { fieldsOf, fmtYmd, parse, statusesOf, type Assignee } from "./projects";
-import type { Viewer } from "./pjAccess";
+import { lockedFolders, type Viewer } from "./pjAccess";
+import { docLevel } from "./pjDocShare";
 import { timesheet } from "./pjTime";
 import { latestStatus } from "./pjPortfolios";
 
@@ -228,9 +229,9 @@ export async function table(c: Ctx, card: LibCard) {
   }
   if (kind === "newcontent") {
     const items = [
-      ...db.work.docs.all(c.orgId).filter((d) => !d.parentId && !d.archivedAt).map((d) => ({ kind: "Doc", name: d.title, at: new Date(d.createdAt), link: `/projects?page=doc&id=${d.id}` })),
-      ...db.work.boards.all(c.orgId).map((b) => ({ kind: "Whiteboard", name: b.title, at: new Date(b.createdAt), link: `/projects?page=board&id=${b.id}` })),
-      ...db.work.forms.all(c.orgId).map((f) => ({ kind: "Form", name: f.title, at: new Date(f.createdAt), link: `/projects?page=form&id=${f.id}` })),
+      ...db.work.docs.all(c.orgId).filter((d) => !d.parentId && !d.archivedAt && docLevel(c.orgId, c.v, d)).map((d) => ({ kind: "Doc", name: d.title, at: new Date(d.createdAt), link: `/projects?page=doc&id=${d.id}` })),
+      ...db.work.boards.all(c.orgId).filter((b) => !b.folderId || !lockedFolders(c.orgId, c.v).has(b.folderId)).map((b) => ({ kind: "Whiteboard", name: b.title, at: new Date(b.createdAt), link: `/projects?page=board&id=${b.id}` })),
+      ...db.work.forms.all(c.orgId).filter((f) => !f.folderId || !lockedFolders(c.orgId, c.v).has(f.folderId)).map((f) => ({ kind: "Form", name: f.title, at: new Date(f.createdAt), link: `/projects?page=form&id=${f.id}` })),
     ].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
     return { columns: ["Name", "Kind", "Made"], rows: items.map((i) => ({ link: i.link, cells: [i.name, i.kind, day(c.dayOf(i.at))] })) };
   }
@@ -357,7 +358,7 @@ export async function contextFor(orgId: number, v: Viewer, dashId: number, lists
     today: todayYmd(tz),
     tz,
     lists,
-    folders: db.work.folders.all(orgId).map((f) => ({ id: f.id, name: f.name, color: f.color })),
+    folders: db.work.folders.all(orgId).filter((f) => !lockedFolders(orgId, v).has(f.id)).map((f) => ({ id: f.id, name: f.name, color: f.color })),
     people: await owners(orgId),
     all,
     dayOf: (at) => (at ? todayYmd(tz, new Date(at)) : null),

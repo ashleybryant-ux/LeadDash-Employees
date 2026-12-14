@@ -4,7 +4,8 @@ import * as db from "../db";
 import type { PjDashboard, PjTask } from "../../drizzle/schema";
 import { owners, todayYmd, zoneOf, addDays, sundayOf } from "./goals";
 import { fieldsOf, parse, statusesOf, type Assignee } from "./projects";
-import { visibleLists, type Viewer } from "./pjAccess";
+import { lockedFolders, visibleLists, type Viewer } from "./pjAccess";
+import { docLevel } from "./pjDocShare";
 import { workload } from "./pjTime";
 import { ai as aiCard, chart as chartCard, contextFor, embed as embedCard, pickWhich, table as tableCard, type CardOptions } from "./pjCards";
 
@@ -327,6 +328,7 @@ const fmt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m %
 /** What a card can point at, for the card editor. */
 export async function cardChoices(orgId: number, v: Viewer) {
   const vis = visibleLists(orgId, v);
+  const locked = lockedFolders(orgId, v);
   const fields: { id: string; name: string; listName: string }[] = [];
   const groupFields: { id: string; name: string; listName: string }[] = [];
   for (const { list } of vis) for (const f of fieldsOf(orgId, list)) {
@@ -335,12 +337,13 @@ export async function cardChoices(orgId: number, v: Viewer) {
   }
   return {
     lists: vis.map((x) => ({ id: x.list.id, name: x.list.name })),
-    folders: db.work.folders.all(orgId).map((f) => ({ id: f.id, name: f.name })),
+    folders: db.work.folders.all(orgId).filter((f) => !locked.has(f.id)).map((f) => ({ id: f.id, name: f.name })),
     fields,
     groupFields,
-    boards: db.work.boards.all(orgId).map((b) => ({ id: b.id, title: b.title })),
-    forms: db.work.forms.all(orgId).map((f) => ({ id: f.id, title: f.title })),
+    boards: db.work.boards.all(orgId).filter((b) => !b.folderId || !locked.has(b.folderId)).map((b) => ({ id: b.id, title: b.title })),
+    forms: db.work.forms.all(orgId).filter((f) => !f.folderId || !locked.has(f.folderId)).map((f) => ({ id: f.id, title: f.title })),
     goals: db.work.goals.all(orgId).filter((g) => g.state === "active").map((g) => ({ id: g.id, title: g.title })),
-    docs: db.work.docs.all(orgId).map((d) => ({ id: d.id, title: d.title })),
+    // Only docs this person can open: never the title of a private one.
+    docs: db.work.docs.all(orgId).filter((d) => docLevel(orgId, v, d)).map((d) => ({ id: d.id, title: d.title })),
   };
 }
