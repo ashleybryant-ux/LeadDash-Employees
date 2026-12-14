@@ -2,6 +2,7 @@ import React from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { BottomNav, ErrorLine, Rail } from "../ui";
 import { fmtYmd, ViewTabs } from "../goals/shared";
 import type { Outputs } from "../types";
@@ -33,7 +34,7 @@ const VIEWS: { key: View; label: string }[] = [
   { key: "today", label: "Today" },
 ];
 
-export type Filters = { period: string; owner: string; status: string; group: "parent" | "folder" | "none"; q: string };
+export type Filters = { period: string; owner: string; status: string; group: "parent" | "folder" | "none"; q: string; folder?: number | null };
 
 export type GoalsCtx = {
   orgId: number;
@@ -53,6 +54,8 @@ function readView(): View {
 
 export default function Goals() {
   const { currentOrgId, currentOrg } = useTenant();
+  const { user } = useAuth();
+  const meKey = user ? `user:${user.id}` : "";
   const [, go] = useLocation();
   const utils = trpc.useUtils();
   const q = trpc.goals.overview.useQuery({ organizationId: currentOrgId }, { enabled: currentOrgId > 0, refetchInterval: 60_000 });
@@ -73,11 +76,20 @@ export default function Goals() {
       (g) =>
         g.goal.state !== "dismissed" &&
         (!filters.period || g.goal.period === filters.period) &&
+        (!filters.folder || g.goal.folderId === filters.folder) &&
         (!filters.owner || `${g.goal.ownerType}:${g.goal.ownerId}` === filters.owner) &&
         (!filters.status || g.status === filters.status || (filters.status === "waiting" && (g.goal.state === "suggested" || g.goal.state === "draft"))) &&
         (!words || g.goal.title.toLowerCase().includes(words))
     );
   }, [data, filters]);
+  const live = shown.filter((g) => g.goal.state === "active" || g.goal.state === "done");
+  const sums: [string, string][] = [
+    ["Goals", String(live.length)],
+    ["Average Progress", `${live.length ? Math.round(live.reduce((n, g) => n + Math.min(100, Math.max(0, g.progress)), 0) / live.length) : 0}%`],
+    ["On Track", String(live.filter((g) => g.status === "on").length)],
+    ["At Risk", String(live.filter((g) => g.status === "risk").length)],
+    ["Off Track", String(live.filter((g) => g.status === "off").length)],
+  ];
   const orgName = currentOrg?.name ?? "";
   const ctx: GoalsCtx | null = data
     ? { orgId: currentOrgId, data, open: setOpenId, edit: (g, defaults) => setEditing(g ? { row: g, defaults } : null), refresh, filters, setFilters, shown }
@@ -90,6 +102,23 @@ export default function Goals() {
   return (
     <div className="ld">
       <Rail active="goals" />
+      {data && (
+        <aside className="gp-gside" aria-label="Goals lists">
+          <h2 className="ld-hl">Goals</h2>
+          <button type="button" className="ld-btn p" onClick={() => setEditing({ row: "new" })}>+ New Goal</button>
+          <button type="button" className={`gp-gside-i ${view !== "scorecard" && !filters.owner && !filters.folder ? "on" : ""}`} onClick={() => { setFilters({ ...filters, owner: "", folder: null }); if (view === "scorecard") pick("list"); }}>All Goals</button>
+          <button type="button" className={`gp-gside-i ${view !== "scorecard" && !!meKey && filters.owner === meKey ? "on" : ""}`} onClick={() => { setFilters({ ...filters, owner: meKey, folder: null }); if (view === "scorecard") pick("list"); }}>My Goals</button>
+          <button type="button" className={`gp-gside-i ${view === "scorecard" ? "on" : ""}`} onClick={() => pick("scorecard")}>Scorecard</button>
+          <div className="gp-gside-h">Folders</div>
+          {data.folders.length === 0 && <span className="ld-small">No folders yet.</span>}
+          {data.folders.map((f) => (
+            <button key={f.id} type="button" className={`gp-gside-i ${view !== "scorecard" && filters.folder === f.id ? "on" : ""}`} onClick={() => { setFilters({ ...filters, owner: "", folder: f.id }); if (view === "scorecard") pick("list"); }}>
+              <span className="gp-space-sq" style={{ background: f.color }} />
+              <span className="gp-ell">{f.name}</span>
+            </button>
+          ))}
+        </aside>
+      )}
       <main className="gp-main">
         <div className="gp-head">
           <div className="gp-hrow">
@@ -146,6 +175,16 @@ export default function Goals() {
           ) : (
             <>
               <div className="gp-view">
+                {(view === "list" || view === "cards") && (
+                  <div className="gp-gsum">
+                    {sums.map(([label, n]) => (
+                      <div key={label} className="gp-gsum-c">
+                        <b>{label}</b>
+                        <span className="ld-num">{n}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {view === "list" && <ListView c={ctx} openId={openId} />}
                 {view === "cards" && <CardsView c={ctx} />}
                 {view === "dashboard" && <DashboardView c={ctx} />}

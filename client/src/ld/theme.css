@@ -3454,3 +3454,17 @@ html[data-theme="dark"] .tr-stage.alone { background: #1b7f5a; }
 .ld-cal-mini-nav { border: 1px solid var(--ld-line); background: var(--ld-surface); color: var(--ld-ink); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font: inherit; }
 .ld-cal-un { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--ld-line); border-radius: 10px; overflow-wrap: anywhere; }
 .ld-cal-un .ld-btn { align-self: flex-start; }
+
+/* Goals: the side list and the summary cards. */
+.gp-gside { width: 230px; flex-shrink: 0; box-sizing: border-box; background: var(--ld-surface); border-right: 1px solid var(--ld-line); padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; min-height: 100vh; }
+.gp-gside h2 { margin: 0 6px 10px; font-size: 24px; }
+.gp-gside .ld-btn { margin-bottom: 10px; }
+.gp-gside-h { font-weight: 700; padding: 14px 10px 4px; }
+.gp-gside-i { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; font: inherit; color: var(--ld-ink); padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+.gp-gside-i:hover { background: var(--ld-hover); }
+.gp-gside-i.on { background: var(--ld-accent-bg); font-weight: 700; }
+.gp-gside .ld-small { padding: 0 10px; }
+.gp-gsum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.gp-gsum-c { background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 1100px) { .gp-gsum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .gp-gside { display: none; } }
