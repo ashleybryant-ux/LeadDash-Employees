@@ -441,12 +441,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
         {!guest && others.length > 0 && (
           <>
             <div className="ph2" style={{ marginTop: 10 }}><span>Other Workspaces</span></div>
-            {others.map((o) => (
-              <button key={o.id} type="button" className="gp-space-h gp-space-other" onClick={() => switchOrganization(o.id)}>
-                <span className="gp-space-sq" style={{ background: "#3f4e48" }} />
-                <span className="gp-ell">{o.name}</span>
-              </button>
-            ))}
+            {others.map((o) => <OtherWorkspace key={o.id} org={o} onOpen={(w) => { switchOrganization(o.id); pickAnd(w); }} />)}
           </>
         )}
         {((tree?.loose.length ?? 0) > 0 || (tree?.looseItems.length ?? 0) > 0) && <div className="ph2" style={{ marginTop: 8 }}><span>{guest ? "Lists" : "Not in a folder"}</span></div>}
@@ -499,5 +494,61 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
       </aside>
       <div className="gp-tree-grip" role="separator" aria-orientation="vertical" aria-label="Drag to resize the sidebar" title="Drag to resize" onPointerDown={startDrag} />
     </>
+  );
+}
+
+/**
+ * Another workspace the person is on, shown under their Spaces: its Spaces,
+ * folders and lists. Opening one switches to that workspace and goes there.
+ * The server sends only what this person can open in that workspace.
+ */
+function OtherWorkspace({ org, onOpen }: { org: { id: number; name: string }; onOpen: (w: Where) => void }) {
+  const [open, setOpen] = React.useState(false);
+  const q = trpc.pj.tree.useQuery({ organizationId: org.id }, { enabled: open });
+  const t = q.data;
+  const ids = new Set((t?.spaces ?? []).map((x) => x.id));
+  const groups = t ? [{ id: null as number | null, name: org.name, color: "#3f4e48", private: false }, ...t.spaces] : [];
+  const list = (l: { id: number; name: string; open: number }, pad: number) => (
+    <button key={`l${l.id}`} type="button" className="gp-tl" style={{ paddingLeft: pad }} onClick={() => onOpen({ scope: "list", listId: l.id })}>
+      <span className="gp-ell">{l.name}</span>
+      {l.open > 0 && <span className="n">{l.open}</span>}
+    </button>
+  );
+  return (
+    <div className="gp-space">
+      <button type="button" className="gp-space-h gp-space-other" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="gp-space-sq" style={{ background: "#3f4e48" }} />
+        <span className="gp-ell">{org.name}</span>
+        <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+      </button>
+      {open && q.isLoading && <span className="ld-small" style={{ padding: "4px 12px" }}>Loading...</span>}
+      {open && <ErrorLine error={q.error} />}
+      {open && t && !t.folders.length && !t.loose.length && <span className="ld-small" style={{ padding: "4px 12px" }}>Nothing here yet.</span>}
+      {open && t && groups.map((g) => {
+        const folders = t.folders.filter((f) => (g.id === null ? !f.spaceId || !ids.has(f.spaceId) : f.spaceId === g.id));
+        if (g.id !== null && !folders.length) return null;
+        return (
+          <div key={g.id ?? 0}>
+            {g.id !== null && (
+              <div className="gp-space-h" style={{ paddingLeft: 22 }}>
+                <span className="gp-space-sq" style={{ background: g.color }} />
+                <span className="gp-ell">{g.name}</span>
+                {g.private && <span className="gp-space-lock" title="Private" aria-label="Private">🔒</span>}
+              </div>
+            )}
+            {folders.map((f) => (
+              <div key={f.id}>
+                <div className="gp-space-h" style={{ paddingLeft: g.id === null ? 22 : 34, fontWeight: 600 }}>
+                  <span className="gp-fi" style={{ background: f.color }} />
+                  <span className="gp-ell">{f.name}</span>
+                </div>
+                {f.lists.map((l) => list(l, g.id === null ? 46 : 58))}
+              </div>
+            ))}
+            {g.id === null && t.loose.map((l) => list(l, 34))}
+          </div>
+        );
+      })}
+    </div>
   );
 }
