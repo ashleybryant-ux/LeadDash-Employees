@@ -11,7 +11,7 @@ import type { Outputs } from "../types";
  * whiteboard, form or dashboard that lives with this list.
  */
 
-export type ViewKind = "list" | "board" | "calendar" | "gantt" | "table" | "workload" | "timeline" | "mindmap";
+export type ViewKind = "list" | "board" | "calendar" | "gantt" | "table" | "workload" | "timeline" | "mindmap" | "activity" | "chat" | "embed";
 export type ViewsOut = Outputs["pj"]["views"];
 export type SavedView = ViewsOut["saved"][number];
 export type ViewSettings = SavedView["settings"];
@@ -26,6 +26,9 @@ export const KINDS: { key: ViewKind; label: string; blurb: string; color: string
   { key: "timeline", label: "Timeline", blurb: "One row per person", color: "#d97706" },
   { key: "workload", label: "Workload", blurb: "Hours per person per week", color: "#0f766e" },
   { key: "mindmap", label: "Mind Map", blurb: "Tasks and subtasks as a tree", color: "#7c3aed" },
+  { key: "activity", label: "Activity", blurb: "Every comment and change, newest first", color: "#1d4e89" },
+  { key: "chat", label: "Chat", blurb: "A conversation that lives with this work", color: "#0b6e7a" },
+  { key: "embed", label: "Embed", blurb: "A web page shown beside the tasks", color: "#8a4b08" },
 ];
 type ItemKey = "doc" | "whiteboard" | "form" | "dash";
 const ITEMS: { key: ItemKey; label: string; blurb: string; color: string }[] = [

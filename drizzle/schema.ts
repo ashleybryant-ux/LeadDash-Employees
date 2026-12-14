@@ -4192,3 +4192,21 @@ export const pjSpaceMembers = sqliteTable(
   },
   (t) => [uniqueIndex("pj_space_members_uq").on(t.spaceId, t.userId), index("pj_space_members_org_idx").on(t.organizationId)]
 );
+
+/**
+ * The Chat view on a list: a running conversation that lives with the list.
+ * listId null is the workspace-wide thread shown on Everything and folders.
+ */
+export const pjChat = sqliteTable(
+  "pj_chat",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    listId: integer("listId"),
+    userId: integer("userId").notNull(),
+    authorName: text("authorName").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("pj_chat_list_idx").on(t.organizationId, t.listId)]
+);

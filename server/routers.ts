@@ -287,7 +287,7 @@ const actionZ = z.object({
   templateId: z.number().int().optional(),
   to: z.string().max(200).optional(),
 });
-const viewKindZ = z.enum(["list", "board", "calendar", "gantt", "table", "workload", "timeline", "mindmap"]);
+const viewKindZ = z.enum(["list", "board", "calendar", "gantt", "table", "workload", "timeline", "mindmap", "activity", "chat", "embed"]);
 const viewSettingsZ = z.object({
   group: z.string().max(60).optional(),
   dir: z.enum(["asc", "desc"]).optional(),
@@ -2533,6 +2533,35 @@ export const appRouter = router({
       if (input.id) sp.mustFolder(input.organizationId, v, input.id);
       if (input.spaceId && !sp.visibleSpaces(input.organizationId, v).some((x) => x.id === input.spaceId)) throw new TRPCError({ code: "NOT_FOUND", message: "That Space isn't in this workspace." });
       return (await import("./work/projects")).saveFolder(input.organizationId, input);
+    }),
+    // The Activity, Chat and Embed views, and Search Everything
+    activity: protectedProcedure.input(orgInput.extend({ listId: z.number().int().nullable() })).query(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjExtra")).activity(input.organizationId, v, input.listId);
+    }),
+    chat: protectedProcedure.input(orgInput.extend({ listId: z.number().int().nullable() })).query(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjExtra")).chat(input.organizationId, v, input.listId);
+    }),
+    postChat: protectedProcedure.input(orgInput.extend({ listId: z.number().int().nullable(), body: z.string().max(4000) })).mutation(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjExtra")).postChat(input.organizationId, v, input.listId, input.body);
+    }),
+    removeChat: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjExtra")).removeChat(input.organizationId, v, input.id);
+    }),
+    embed: protectedProcedure.input(orgInput.extend({ listId: z.number().int().nullable() })).query(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjExtra")).embed(input.organizationId, v, input.listId);
+    }),
+    setEmbed: protectedProcedure.input(orgInput.extend({ listId: z.number().int().nullable(), url: z.string().max(1000) })).mutation(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjExtra")).setEmbed(input.organizationId, v, input.listId, input.url);
+    }),
+    search: protectedProcedure.input(orgInput.extend({ q: z.string().max(120) })).query(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjExtra")).search(input.organizationId, v, input.q);
     }),
     // Spaces: groups of folders. Owners and admins make them and choose who is on a private one.
     spaces: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {

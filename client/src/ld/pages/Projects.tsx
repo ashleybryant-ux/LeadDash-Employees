@@ -10,6 +10,7 @@ import { groupsOf, ListView, TableView } from "../projects/ListView";
 import { BoardView } from "../projects/BoardView";
 import { CalendarView, GanttView } from "../projects/TimeViews";
 import { MindMapView, TimelineView, WorkloadView } from "../projects/MoreViews";
+import { ActivityView, ChatView, EmbedView } from "../projects/ExtraViews";
 import { TaskModal } from "../projects/TaskModal";
 import { Automations } from "../projects/Automations";
 import { ImportPage } from "../projects/ImportPage";
@@ -612,6 +613,9 @@ export default function Projects() {
                         {view === "workload" && <WorkloadView c={ctx} />}
                         {view === "timeline" && <TimelineView c={ctx} />}
                         {view === "mindmap" && <MindMapView c={ctx} />}
+                        {view === "activity" && <ActivityView c={ctx} />}
+                        {view === "chat" && <ChatView c={ctx} />}
+                        {view === "embed" && <EmbedView c={ctx} />}
                       </div>
                     </>
                   )}

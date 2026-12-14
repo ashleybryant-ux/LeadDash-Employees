@@ -6,6 +6,7 @@ import type { Outputs } from "../types";
 import type { Where } from "../pages/Projects";
 import { useLocation } from "wouter";
 import { useTenant } from "@/contexts/TenantContext";
+import { SearchEverything } from "./ExtraViews";
 import { NAV, NAV_ICONS, navIcon, navLabel, type NavKey } from "./Sidebar";
 
 /**
@@ -135,6 +136,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
     </div>
   );
   const guest = !!tree?.guest;
+  const [searching, setSearching] = React.useState(false);
   // Spaces: groups of folders. Owners and admins add them and choose who is on a private one.
   const { currentOrg, organizations, switchOrganization } = useTenant();
   const admin = currentOrg?.role === "owner" || currentOrg?.role === "admin" || (!guest && !currentOrg?.role);
@@ -302,6 +304,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
   return (
     <>
       {drawer && <div className="gp-drawer-bg" onClick={onCloseDrawer} aria-hidden="true" />}
+      {searching && <SearchEverything orgId={orgId} onPick={(w) => pickAnd(w)} onClose={() => setSearching(false)} />}
       <aside className={`gp-ptree ${drawer ? "open" : ""}`} aria-label="Folders and lists" style={{ width }}>
         {guest ? (
           <div className="ph2">
@@ -309,8 +312,9 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
           </div>
         ) : (
           <>
-            <h2 className="ld-hl ld-chatlist-h" style={{ padding: "6px 10px 10px" }}>Project Management</h2>
+            <h2 className="ld-hl ld-chatlist-h" style={{ padding: "6px 10px 10px", fontSize: 21, whiteSpace: "nowrap" }}>Project Management</h2>
             <div className="ld-chatlist-ws"><WorkspaceHead /></div>
+            <button type="button" className="gp-sx-open" onClick={() => setSearching(true)}>Search Everything</button>
             <Menu label="Create" align="left" button="+ New" buttonClass="ld-btn p gp-new">
               {(close) => (
                 <>

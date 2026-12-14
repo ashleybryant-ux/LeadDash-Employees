@@ -15,7 +15,7 @@ import { docLevel, starsOf } from "./pjDocShare";
  * A view with a userId is private to that person.
  */
 
-export const VIEW_KINDS = ["list", "board", "calendar", "gantt", "table", "workload", "timeline", "mindmap"] as const;
+export const VIEW_KINDS = ["list", "board", "calendar", "gantt", "table", "workload", "timeline", "mindmap", "activity", "chat", "embed"] as const;
 export type ViewKind = (typeof VIEW_KINDS)[number];
 export const GROUPS = ["status", "priority", "assignee", "project", "tags", "due", "none"] as const;
 export type ViewSettings = {
@@ -210,7 +210,7 @@ export function favorites(orgId: number, v: Viewer) {
   const lists = new Map(db.work.lists.all(orgId).map((l) => [l.id, l.name]));
   const folders = new Map(db.work.folders.all(orgId).map((f) => [f.id, f.name]));
   const out: { kind: "view" | "dash" | "doc" | "board" | "form"; id: number; name: string; note: string; listId?: number | null; folderId?: number | null; viewKind?: ViewKind; savedId?: number | null }[] = [];
-  const kindName: Record<string, string> = { list: "List", board: "Board", calendar: "Calendar", gantt: "Gantt", table: "Table", workload: "Workload", timeline: "Timeline", mindmap: "Mind map" };
+  const kindName: Record<string, string> = { list: "List", board: "Board", calendar: "Calendar", gantt: "Gantt", table: "Table", workload: "Workload", timeline: "Timeline", mindmap: "Mind Map", activity: "Activity", chat: "Chat", embed: "Embed" };
   for (const s of db.work.stars.where(orgId, "userId", uid)) {
     if (s.kind === "view") {
       const r = db.work.views.get(orgId, s.itemId);

@@ -161,7 +161,7 @@ export function Customize({
   const [exporting, setExporting] = React.useState(false);
   const fields = c.data.fields;
   const many = !c.listId;
-  const kindName = { list: "List", board: "Board", calendar: "Calendar", gantt: "Gantt", table: "Table", workload: "Workload", timeline: "Timeline", mindmap: "Mind map" }[view];
+  const kindName = { list: "List", board: "Board", calendar: "Calendar", gantt: "Gantt", table: "Table", workload: "Workload", timeline: "Timeline", mindmap: "Mind map", activity: "Activity", chat: "Chat", embed: "Embed" }[view];
   const columns = c.columns;
   const toggleCol = (k: ColKey) => c.setColumns(columns.includes(k) ? columns.filter((x) => x !== k) : [...columns, k]);
   const assignees = Array.from(new Map(c.data.tasks.flatMap((t) => t.assignees).map((a) => [`${a.type}:${a.id}:${a.name}`, a])).values());
@@ -202,7 +202,7 @@ export function Customize({
         <>
           {head("Customize view")}
           <div className="gp-cname">
-            <span className="gp-cvbox" aria-hidden="true">{{ list: "☰", board: "▦", calendar: "▭", gantt: "▬", table: "▤", workload: "▥", timeline: "▭", mindmap: "⟡" }[view]}</span>
+            <span className="gp-cvbox" aria-hidden="true">{{ list: "☰", board: "▦", calendar: "▭", gantt: "▬", table: "▤", workload: "▥", timeline: "▭", mindmap: "⟡", activity: "≡", chat: "✉", embed: "⧉" }[view]}</span>
             <span className="gp-cin gp-ell">{saved ? saved.name : kindName}</span>
             {saved && saved.mine && <button type="button" className="ld-btn sm gp-auto" onClick={onSaveAs}>Rename</button>}
           </div>

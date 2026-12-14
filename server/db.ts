@@ -2708,7 +2708,7 @@ export const team = {
 // ==========================================
 
 /** Insert, read, change and remove rows of one workspace-owned table, always filtered by workspace. */
-function crud<T extends typeof schema.goals | typeof schema.goalFolders | typeof schema.goalTargets | typeof schema.goalUpdates | typeof schema.measures | typeof schema.measureValues | typeof schema.goalReads | typeof schema.itemFiles | typeof schema.pjFolders | typeof schema.pjLists | typeof schema.pjTasks | typeof schema.pjComments | typeof schema.pjAutomations | typeof schema.pjImports | typeof schema.pjLinks | typeof schema.pjTime | typeof schema.pjTemplates | typeof schema.pjDocs | typeof schema.pjDocComments | typeof schema.pjBoards | typeof schema.pjForms | typeof schema.pjFormAnswers | typeof schema.pjDashboards | typeof schema.pjShares | typeof schema.pjSettings | typeof schema.pjViews | typeof schema.pjDocShares | typeof schema.pjStars | typeof schema.pjPrefs | typeof schema.pjPortfolios | typeof schema.pjPortfolioItems | typeof schema.pjStatusUpdates | typeof schema.pjTaskTimes | typeof schema.pjSpaces | typeof schema.pjSpaceMembers>(t: T) {
+function crud<T extends typeof schema.goals | typeof schema.goalFolders | typeof schema.goalTargets | typeof schema.goalUpdates | typeof schema.measures | typeof schema.measureValues | typeof schema.goalReads | typeof schema.itemFiles | typeof schema.pjFolders | typeof schema.pjLists | typeof schema.pjTasks | typeof schema.pjComments | typeof schema.pjAutomations | typeof schema.pjImports | typeof schema.pjLinks | typeof schema.pjTime | typeof schema.pjTemplates | typeof schema.pjDocs | typeof schema.pjDocComments | typeof schema.pjBoards | typeof schema.pjForms | typeof schema.pjFormAnswers | typeof schema.pjDashboards | typeof schema.pjShares | typeof schema.pjSettings | typeof schema.pjViews | typeof schema.pjDocShares | typeof schema.pjStars | typeof schema.pjPrefs | typeof schema.pjPortfolios | typeof schema.pjPortfolioItems | typeof schema.pjStatusUpdates | typeof schema.pjTaskTimes | typeof schema.pjSpaces | typeof schema.pjSpaceMembers | typeof schema.pjChat>(t: T) {
   type Row = T["$inferSelect"];
   type Ins = T["$inferInsert"];
   const tt = t as any;
@@ -2813,6 +2813,7 @@ export const work = {
   portfolioItems: crud(schema.pjPortfolioItems),
   statusUpdates: crud(schema.pjStatusUpdates),
   spaces: crud(schema.pjSpaces),
+  chat: crud(schema.pjChat),
   spaceMembers: crud(schema.pjSpaceMembers),
   /** A small Projects setting (weekly hours, markers); null when unset. */
   setting(orgId: number, key: string): string | null {

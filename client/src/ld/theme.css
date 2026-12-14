@@ -3408,3 +3408,33 @@ html[data-theme="dark"] .tr-stage.alone { background: #1b7f5a; }
 .gp-spaceform { border: 1px solid var(--ld-line); border-radius: 10px; margin: 6px 8px; background: var(--ld-surface); }
 .gp-spacepeople { display: flex; flex-direction: column; gap: 6px; font-size: 13px; max-height: 200px; overflow: auto; }
 .gp-tl.add.danger { color: var(--ld-bad); }
+
+/* Project Management: Activity, Chat and Embed views, and Search Everything. */
+.gp-xv { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 12px; }
+.gp-xv-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--ld-line); }
+.gp-xv-tabs button { border: 0; background: none; font: inherit; font-weight: 700; color: var(--ld-ink); padding: 8px 14px; cursor: pointer; border-bottom: 3px solid transparent; }
+.gp-xv-tabs button.on { border-bottom-color: var(--ld-accent); }
+.gp-xv-feed { display: flex; flex-direction: column; background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 12px; }
+.gp-xv-feed:empty { display: none; }
+.gp-xv-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--ld-line); }
+.gp-xv-row:last-of-type { border-bottom: 0; }
+.gp-xv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.gp-xv-meta { font-size: 13px; }
+.gp-xv-btn { flex: 0 0 110px; width: 110px; white-space: nowrap; }
+.gp-xv-chat .gp-xv-feed { max-height: calc(100vh - 330px); overflow: auto; }
+.gp-xv-compose { display: flex; gap: 10px; align-items: flex-end; }
+.gp-xv-compose textarea { flex: 1; resize: vertical; }
+.gp-xv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 12px; padding: 10px 14px; }
+.gp-xv-frame { width: 100%; height: calc(100vh - 260px); min-height: 420px; border: 1px solid var(--ld-line); border-radius: 12px; background: #fff; }
+.gp-sx-open { display: block; width: calc(100% - 16px); margin: 0 8px 10px; padding: 9px 12px; text-align: left; font: inherit; color: var(--ld-ink); background: var(--ld-surface); border: 1px solid var(--ld-line-strong, var(--ld-line)); border-radius: 8px; cursor: pointer; }
+.gp-sx-open:hover { background: var(--ld-hover); }
+.gp-sx-back { position: fixed; inset: 0; z-index: 400; background: rgba(0, 0, 0, .45); display: flex; justify-content: center; align-items: flex-start; padding: 8vh 16px 16px; }
+.gp-sx { width: min(760px, 100%); max-height: 80vh; display: flex; flex-direction: column; background: var(--ld-surface); color: var(--ld-ink); border: 1px solid var(--ld-line); border-radius: 14px; overflow: hidden; }
+.gp-sx-top { display: flex; gap: 10px; padding: 14px; border-bottom: 1px solid var(--ld-line); }
+.gp-sx-top input { flex: 1; }
+.gp-sx-body { overflow: auto; padding: 6px 14px 14px; }
+.gp-sx-g h3 { margin: 14px 0 6px; font-size: 21px; }
+.gp-sx-row { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; font: inherit; color: var(--ld-ink); background: none; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer; overflow-wrap: anywhere; }
+.gp-sx-row:hover { background: var(--ld-hover); }
+.gp-sx-row b.done { text-decoration: line-through; }
+.gp-sx-row span { font-size: 13px; }

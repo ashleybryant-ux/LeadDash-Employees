@@ -96,3 +96,67 @@ describe("Project Management Spaces", () => {
     expect(t.folders.map((f) => [f.name, f.spaceId])).toEqual([["House", null]]);
   });
 });
+
+/** The Activity, Chat and Embed views and Search Everything show only what the person can open. */
+describe("Project Management views and search", () => {
+  it("keeps chat, activity, embed and search inside what each person can open", async () => {
+    const { orgId, owner } = await makeWorkspace("extra-a");
+    const other = await makeWorkspace("extra-b");
+    const mate = await makeUser("mate@extra-a.test", "user", "Mia Mate");
+    await db.addOrganizationMember({ organizationId: orgId, userId: mate.id, role: "member" });
+    const boss = caller(owner);
+    const m = caller(mate);
+    const them = caller(other.owner);
+
+    const open = (await boss.pj.saveList({ organizationId: orgId, name: "Front Desk", folderId: null }))!;
+    const space = await boss.pj.saveSpace({ organizationId: orgId, name: "Owners Only", color: "#6b3fa0", private: true, userIds: [] });
+    const folder = await boss.pj.saveFolder({ organizationId: orgId, name: "Buyout", color: "#6b3fa0", spaceId: space.id });
+    const secret = (await boss.pj.saveList({ organizationId: orgId, name: "Buyout Steps", folderId: folder.id }))!;
+    const t1 = await boss.pj.create({ organizationId: orgId, listId: open.id, name: "Order zebra stickers" });
+    const t2 = await boss.pj.create({ organizationId: orgId, listId: secret.id, name: "Zebra valuation" });
+    await boss.pj.comment({ organizationId: orgId, taskId: t1.id, body: "Zebra order placed" });
+    await boss.pj.comment({ organizationId: orgId, taskId: t2.id, body: "Zebra number is ready" });
+
+    // Search finds only what the person can open.
+    const mine = await m.pj.search({ organizationId: orgId, q: "zebra" });
+    expect(mine.tasks.map((t) => t.name)).toEqual(["Order zebra stickers"]);
+    expect(mine.comments.map((c) => c.body)).toEqual(["Zebra order placed"]);
+    expect(JSON.stringify(await m.pj.search({ organizationId: orgId, q: "buyout" }))).not.toContain("Buyout");
+    expect((await boss.pj.search({ organizationId: orgId, q: "zebra" })).tasks.length).toBe(2);
+    expect((await boss.pj.search({ organizationId: orgId, q: "buyout" })).folders.map((f) => f.name)).toEqual(["Buyout"]);
+    expect((await them.pj.search({ organizationId: other.orgId, q: "zebra" })).tasks).toEqual([]);
+    await expect(them.pj.search({ organizationId: orgId, q: "zebra" })).rejects.toThrow();
+
+    // Activity follows the same lists.
+    expect(JSON.stringify(await m.pj.activity({ organizationId: orgId, listId: null }))).not.toContain("valuation");
+    expect((await m.pj.activity({ organizationId: orgId, listId: null })).some((r) => r.body === "Zebra order placed")).toBe(true);
+    await expect(m.pj.activity({ organizationId: orgId, listId: secret.id })).rejects.toThrow();
+    expect((await boss.pj.activity({ organizationId: orgId, listId: secret.id })).some((r) => r.body === "Zebra number is ready")).toBe(true);
+
+    // Chat lives with its list; a list the person cannot open has no chat for them.
+    await boss.pj.postChat({ organizationId: orgId, listId: secret.id, body: "Keep this between owners" });
+    await m.pj.postChat({ organizationId: orgId, listId: open.id, body: "Stickers arrive Friday" });
+    await expect(m.pj.chat({ organizationId: orgId, listId: secret.id })).rejects.toThrow();
+    await expect(m.pj.postChat({ organizationId: orgId, listId: secret.id, body: "hello" })).rejects.toThrow();
+    const thread = await boss.pj.chat({ organizationId: orgId, listId: open.id });
+    expect(thread.map((x) => [x.who, x.body, x.mine])).toEqual([["Mia Mate", "Stickers arrive Friday", false]]);
+    expect((await m.pj.chat({ organizationId: orgId, listId: open.id }))[0].mine).toBe(true);
+    expect(await boss.pj.chat({ organizationId: orgId, listId: null })).toEqual([]);
+    // Another workspace cannot read or delete it; the writer or an admin can delete.
+    await expect(them.pj.removeChat({ organizationId: other.orgId, id: thread[0].id })).rejects.toThrow();
+    await expect(them.pj.chat({ organizationId: orgId, listId: open.id })).rejects.toThrow();
+    const ownersMsg = (await boss.pj.chat({ organizationId: orgId, listId: secret.id }))[0];
+    await expect(m.pj.removeChat({ organizationId: orgId, id: ownersMsg.id })).rejects.toThrow();
+    await m.pj.removeChat({ organizationId: orgId, id: thread[0].id });
+    expect(await boss.pj.chat({ organizationId: orgId, listId: open.id })).toEqual([]);
+
+    // Embed: an https address only, set by someone who can change the list.
+    await expect(boss.pj.setEmbed({ organizationId: orgId, listId: open.id, url: "javascript:alert(1)" })).rejects.toThrow(/https/);
+    await expect(boss.pj.setEmbed({ organizationId: orgId, listId: open.id, url: "http://example.com" })).rejects.toThrow(/https/);
+    await expect(m.pj.setEmbed({ organizationId: orgId, listId: open.id, url: "https://example.com/a" })).rejects.toThrow();
+    await boss.pj.setEmbed({ organizationId: orgId, listId: open.id, url: "https://example.com/sheet" });
+    expect((await m.pj.embed({ organizationId: orgId, listId: open.id })).url).toBe("https://example.com/sheet");
+    await expect(m.pj.embed({ organizationId: orgId, listId: secret.id })).rejects.toThrow();
+    expect((await them.pj.embed({ organizationId: other.orgId, listId: null })).url).toBe("");
+  });
+});
