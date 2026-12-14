@@ -28,7 +28,7 @@ export default function Path() {
         <div className="ld-small">
           <Link href="/training">My Learning</Link> / {d?.canSign ? "Team Progress" : "My Progress"}
         </div>
-        <h1 className="ld-h1">Skill Path</h1>
+        <h1 className="ld-h1">Sign-Offs</h1>
         <div>{d?.course.title}</div>
       </div>
       <ErrorLine error={q.error || sign.error} />

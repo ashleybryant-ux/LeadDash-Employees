@@ -144,15 +144,20 @@ export default function Training() {
                 ) : null}
               </div>
               {(c.canSign || d?.canManage) && (
-                <div className="ld-row">
-                  {c.canSign && (
-                    <Link href={`/training/path/${c.id}`} className="ld-btn sm">
-                      Skill Path
+                <div className="ld-row" style={{ flexWrap: "wrap" }}>
+                  {d?.canManage && c.modules.length > 0 && (
+                    <Link href={`/training/lesson/${c.modules[0].id}`} className="ld-btn sm p">
+                      Preview
                     </Link>
                   )}
                   {d?.canManage && (
                     <Link href={`/training/edit/${c.id}`} className="ld-btn sm">
                       Edit
+                    </Link>
+                  )}
+                  {c.canSign && (
+                    <Link href={`/training/path/${c.id}`} className="ld-btn sm">
+                      Sign-Offs
                     </Link>
                   )}
                 </div>
@@ -170,7 +175,7 @@ export default function Training() {
             </div>
             {shown.enrolled && (
               <Link href={`/training/path/${shown.id}`} className="ld-btn sm">
-                Skill Path
+                My Sign-Offs
               </Link>
             )}
           </div>
