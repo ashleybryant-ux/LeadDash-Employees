@@ -117,6 +117,9 @@ export function answerQuiz(orgId: number, m: TrModule, userId: number, choice: n
   const q = quizOf(m);
   if (!q) return { right: true, text: "" };
   const right = choice === q.answer;
+  // Every try is counted, and the first try is remembered for the score.
+  const had = getDb().select().from(trProgress).where(and(eq(trProgress.moduleId, m.id), eq(trProgress.userId, userId))).all()[0];
+  touch(orgId, m.id, userId, { quizTries: (had?.quizTries ?? 0) + 1, ...((had?.quizTries ?? 0) === 0 ? { quizFirstRight: choice === q.answer } : {}) });
   if (right) touch(orgId, m.id, userId, { quizPassedAt: new Date(), lessonDoneAt: new Date() });
   return { right, text: right ? q.right : q.wrong };
 }
@@ -252,4 +255,58 @@ export function addStarter(orgId: number, by: string, trainerUserId: number | nu
   const c = createCourse(orgId, { ...STARTER.course, trainerUserId }, by);
   for (const m of STARTER.modules) addModule(orgId, c.id, m);
   return c;
+}
+
+// ---------- time, enrollment, documents and the report ----------
+
+/** Adds time on a lesson. The page reports in short beats, so one call can never add more than a minute. */
+export function addTime(orgId: number, moduleId: number, userId: number, seconds: number, watch: number) {
+  const add = Math.max(0, Math.min(60, Math.round(seconds)));
+  const addWatch = Math.max(0, Math.min(60, Math.round(watch)));
+  if (!add && !addWatch) return;
+  const had = getDb().select().from(trProgress).where(and(eq(trProgress.moduleId, moduleId), eq(trProgress.userId, userId))).all()[0];
+  touch(orgId, moduleId, userId, { seconds: (had?.seconds ?? 0) + add, watchSeconds: (had?.watchSeconds ?? 0) + addWatch });
+}
+
+export function setAccess(orgId: number, id: number, openEnroll: boolean) {
+  getDb().update(trCourses).set({ openEnroll }).where(and(eq(trCourses.organizationId, orgId), eq(trCourses.id, id))).run();
+}
+export const sopIdsOf = (c: TrCourse) => parse<number[]>(c.sopIds, []).filter((n) => Number.isInteger(n));
+export function setDocs(orgId: number, id: number, sopIds: number[]) {
+  getDb().update(trCourses).set({ sopIds: JSON.stringify(Array.from(new Set(sopIds)).slice(0, 60)) }).where(and(eq(trCourses.organizationId, orgId), eq(trCourses.id, id))).run();
+}
+
+/** What every learner did in a course: modules finished, time, video watched and quick check scores. */
+export async function report(orgId: number, c: TrCourse) {
+  const mods = modules(orgId, c.id);
+  const ids = enrolled(orgId, c.id);
+  const members = await listMembers(orgId);
+  const quizzes = mods.filter((m) => !!quizOf(m)).length;
+  return {
+    course: { id: c.id, title: c.title, modules: mods.length, quizzes },
+    learners: ids.map((userId) => {
+      const who = members.find((m) => m.userId === userId);
+      const prog = progressFor(orgId, userId, mods.map((m) => m.id));
+      const rows = mods.map((m, i) => {
+        const p = prog.get(m.id);
+        const st = standing(p, !!quizOf(m));
+        return { id: m.id, number: i + 1, title: m.title, complete: st.complete, finishedAt: p?.lessonDoneAt ?? null, seconds: p?.seconds ?? 0, watchSeconds: p?.watchSeconds ?? 0, hasQuiz: !!quizOf(m), quizTries: p?.quizTries ?? 0, quizFirstRight: p?.quizFirstRight ?? null, quizPassed: st.quizPassed, practiceText: st.practiceText };
+      });
+      const tried = rows.filter((r) => r.hasQuiz && r.quizTries > 0);
+      const done = rows.filter((r) => r.complete).length;
+      return {
+        userId,
+        name: who?.name || who?.email || "Someone",
+        done,
+        total: rows.length,
+        percent: rows.length ? Math.round((done / rows.length) * 100) : 0,
+        seconds: rows.reduce((n, r) => n + r.seconds, 0),
+        watchSeconds: rows.reduce((n, r) => n + r.watchSeconds, 0),
+        quizzesTried: tried.length,
+        // The score counts a quick check as right only when the first try was right.
+        score: tried.length ? Math.round((tried.filter((r) => r.quizFirstRight).length / tried.length) * 100) : null,
+        modules: rows,
+      };
+    }),
+  };
 }

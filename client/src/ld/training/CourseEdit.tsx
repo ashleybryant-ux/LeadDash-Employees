@@ -81,6 +81,10 @@ export default function CourseEdit() {
   const removeModule = trpc.training.removeModule.useMutation({ onSuccess: refresh });
   const moveModule = trpc.training.moveModule.useMutation({ onSuccess: refresh });
   const enroll = trpc.training.enroll.useMutation({ onSuccess: refresh });
+  const [access, setAccess] = React.useState<"open" | "assign" | null>(null);
+  const [addDoc, setAddDoc] = React.useState("");
+  const saveAccess = trpc.training.setAccess.useMutation({ onSuccess: () => { setAccess(null); refresh(); } });
+  const saveDocs = trpc.training.setDocs.useMutation({ onSuccess: () => { setAddDoc(""); refresh(); } });
   const [editing, setEditing] = React.useState(false);
   const [open, setOpen] = React.useState<number | null>(null);
   const [modEdit, setModEdit] = React.useState<number | "new" | null>(null);
@@ -140,6 +144,46 @@ export default function CourseEdit() {
                 </div>
               </form>
             )}
+          </section>
+          <section className="ld-card">
+            <div className="tr-pad ld-between" style={{ flexWrap: "wrap" }}>
+              <div>
+                <h2 className="tr-h2">Enrollment</h2>
+                {access === null && <div>{d.course.openEnroll ? "Anyone in the workspace can enroll" : "By assignment only"}</div>}
+              </div>
+              {access === null ? (
+                <button type="button" className="ld-btn sm" style={{ width: 132 }} onClick={() => setAccess(d.course.openEnroll ? "open" : "assign")}>Edit</button>
+              ) : (
+                <span className="ld-row" style={{ flexWrap: "wrap" }}>
+                  <select className="ld-in" aria-label="Enrollment" value={access} onChange={(e) => setAccess(e.target.value as "open" | "assign")}>
+                    <option value="assign">By assignment only</option>
+                    <option value="open">Anyone in the workspace can enroll</option>
+                  </select>
+                  <button type="button" className="ld-btn sm" onClick={() => setAccess(null)}>Cancel</button>
+                  <button type="button" className="ld-btn p sm" disabled={saveAccess.isPending} onClick={() => saveAccess.mutate({ organizationId: currentOrgId, id: courseId, openEnroll: access === "open" })}>Save</button>
+                </span>
+              )}
+            </div>
+            <ErrorLine error={saveAccess.error || saveDocs.error} />
+          </section>
+          <section className="ld-card">
+            <div className="tr-pad ld-between" style={{ flexWrap: "wrap" }}>
+              <h2 className="tr-h2">Documents</h2>
+              <span className="ld-row" style={{ flexWrap: "wrap" }}>
+                <select className="ld-in" aria-label="SOP to add" value={addDoc} onChange={(e) => setAddDoc(e.target.value)}>
+                  <option value="">Pick an SOP from the Handbook</option>
+                  {d.sops.filter((x) => !d.course.sopIds.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+                </select>
+                <button type="button" className="ld-btn p sm" style={{ width: 132 }} disabled={!addDoc || saveDocs.isPending} onClick={() => saveDocs.mutate({ organizationId: currentOrgId, id: courseId, sopIds: [...d.course.sopIds, Number(addDoc)] })}>Add</button>
+              </span>
+            </div>
+            {d.course.sopIds.length === 0 && <div className="ld-empty">No documents yet. SOPs added here show to learners in the course.</div>}
+            {d.course.sopIds.map((id) => (
+              <div key={id} className="tr-line">
+                <span className="ld-strong" style={{ flex: 1, minWidth: 0 }}>{d.sops.find((x) => x.id === id)?.title ?? "Removed SOP"}</span>
+                <button type="button" className="ld-btn sm" disabled={saveDocs.isPending} onClick={() => saveDocs.mutate({ organizationId: currentOrgId, id: courseId, sopIds: d.course.sopIds.filter((x) => x !== id) })}>Remove</button>
+              </div>
+            ))}
           </section>
           <section className="ld-card">
             <div className="tr-pad"><h2 className="tr-h2">Who Takes It</h2></div>

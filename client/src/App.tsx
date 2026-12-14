@@ -24,6 +24,7 @@ import Goals from "./ld/pages/Goals";
 import Training from "./ld/training/Training";
 import TrainingLesson from "./ld/training/Lesson";
 import TrainingPath from "./ld/training/Path";
+import TrainingReport from "./ld/training/Report";
 import TrainingEdit from "./ld/training/CourseEdit";
 import Projects from "./ld/pages/Projects";
 import Brain from "./ld/pages/Brain";
@@ -104,6 +105,7 @@ function Router() {
       <Route path="/training" component={Training} />
       <Route path="/training/lesson/:id" component={TrainingLesson} />
       <Route path="/training/path/:id" component={TrainingPath} />
+      <Route path="/training/report/:id" component={TrainingReport} />
       <Route path="/training/edit/:id" component={TrainingEdit} />
       <Route path="/projects" component={Projects} />
       <Route path="/huddle" component={Huddle} />

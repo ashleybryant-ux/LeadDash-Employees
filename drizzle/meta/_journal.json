@@ -561,6 +561,13 @@
       "when": 1797209650072,
       "tag": "0079_pj_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "6",
+      "when": 1797215677869,
+      "tag": "0080_training_reports",
+      "breakpoints": true
     }
   ]
 }

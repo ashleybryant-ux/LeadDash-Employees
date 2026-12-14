@@ -6111,7 +6111,13 @@ export const appRouter = router({
         const u = members.find((x) => x.userId === id);
         return u ? u.name || u.email : "";
       };
+      const sopRows = db.sops.list(input.organizationId);
+      const docsOf = (c: (typeof all)[number]) => tr.sopIdsOf(c).map((id) => sopRows.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x && x.status !== "retired").map((x) => ({ id: x.id, title: x.title }));
       return {
+        // Courses anyone may join that this person is not in yet.
+        catalog: all.filter((c) => c.openEnroll && !mine.includes(c)).map((c) => ({ id: c.id, title: c.title, blurb: c.blurb, word: c.word || c.title, color: c.color, modules: tr.modules(input.organizationId, c.id).length })),
+        docs: Object.fromEntries(mine.map((c) => [c.id, docsOf(c)])) as Record<number, { id: number; title: string }[]>,
+        open: Object.fromEntries(mine.map((c) => [c.id, c.openEnroll])) as Record<number, boolean>,
         canManage: manage,
         firstName: (ctx.user.name || "").split(" ")[0] || "",
         courses: mine.map((c) => ({ ...tr.courseView(input.organizationId, c, ctx.user.id), trainerName: nameOf(c.trainerUserId), enrolled: tr.isEnrolled(input.organizationId, c.id, ctx.user.id), canSign: manage || c.trainerUserId === ctx.user.id, learners: tr.enrolled(input.organizationId, c.id).length })),
@@ -6193,7 +6199,8 @@ export const appRouter = router({
       const members = await db.listMembers(input.organizationId);
       const inCourse = tr.enrolled(input.organizationId, c.id);
       return {
-        course: { id: c.id, title: c.title, blurb: c.blurb, word: c.word, color: c.color, trainerUserId: c.trainerUserId },
+        course: { id: c.id, title: c.title, blurb: c.blurb, word: c.word, color: c.color, trainerUserId: c.trainerUserId, openEnroll: c.openEnroll, sopIds: tr.sopIdsOf(c) },
+        sops: db.sops.list(input.organizationId).filter((x) => x.status !== "retired").map((x) => ({ id: x.id, title: x.title })),
         modules: tr.modules(input.organizationId, c.id).map((x, i) => ({ id: x.id, number: i + 1, title: x.title, summary: x.summary, videoUrl: x.videoUrl, steps: tr.stepsOf(x), quiz: tr.quizOf(x), practice: x.practice })),
         people: members.map((u) => ({ userId: u.userId, name: u.name || u.email, enrolled: inCourse.includes(u.userId) })),
       };
@@ -6215,6 +6222,50 @@ export const appRouter = router({
       await requireMember(ctx, input.organizationId, "admin");
       (await import("./work/training")).archiveCourse(input.organizationId, input.id);
       return { ok: true };
+    }),
+    /** Time on a lesson and video played, sent in short beats while the lesson is open. */
+    time: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int(), seconds: z.number().min(0).max(60), watch: z.number().min(0).max(60) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const mod = tr.moduleById(input.organizationId, input.moduleId);
+      // Only a person taking the course builds up time; a manager previewing does not.
+      if (!mod || !tr.isEnrolled(input.organizationId, mod.courseId, ctx.user.id)) return { ok: false };
+      tr.addTime(input.organizationId, mod.id, ctx.user.id, input.seconds, input.watch);
+      return { ok: true };
+    }),
+    /** A course anyone may join: the person enrolls themselves. */
+    enrollSelf: protectedProcedure.input(orgInput.extend({ courseId: z.number().int() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const c = tr.course(input.organizationId, input.courseId);
+      if (!c || c.archived || !c.openEnroll) throw new TRPCError({ code: "FORBIDDEN", message: "That course is by assignment only." });
+      tr.setEnrolled(input.organizationId, c.id, ctx.user.id, true);
+      return { ok: true };
+    }),
+    setAccess: protectedProcedure.input(orgInput.extend({ id: z.number().int(), openEnroll: z.boolean() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      const tr = await import("./work/training");
+      if (!tr.course(input.organizationId, input.id)) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+      tr.setAccess(input.organizationId, input.id, input.openEnroll);
+      return { ok: true };
+    }),
+    /** The SOPs shown as a course's documents. Only SOPs from this workspace can be attached. */
+    setDocs: protectedProcedure.input(orgInput.extend({ id: z.number().int(), sopIds: z.array(z.number().int()).max(60) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "admin");
+      const tr = await import("./work/training");
+      if (!tr.course(input.organizationId, input.id)) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+      const here = new Set(db.sops.list(input.organizationId).map((x) => x.id));
+      tr.setDocs(input.organizationId, input.id, input.sopIds.filter((id) => here.has(id)));
+      return { ok: true };
+    }),
+    /** The course report: what each learner went through, their time, video watched and quick check scores. */
+    report: protectedProcedure.input(orgInput.extend({ courseId: z.number().int() })).query(async ({ ctx, input }) => {
+      const m = await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const c = tr.course(input.organizationId, input.courseId);
+      if (!c || c.archived) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+      if (RANK[m.role] < RANK.admin && c.trainerUserId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN", message: "Only the trainer and admins see this report." });
+      return tr.report(input.organizationId, c);
     }),
     // Import: a file of courses (with their modules) and SOPs, loaded in one go. SOPs arrive as drafts in the Handbook.
     importFile: protectedProcedure

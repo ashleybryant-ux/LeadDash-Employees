@@ -22,6 +22,7 @@ export default function Training() {
       setImported(`Added ${r.courses} ${r.courses === 1 ? "course" : "courses"} and ${r.sops} ${r.sops === 1 ? "SOP" : "SOPs"}. The SOPs are drafts in the Handbook.`);
     },
   });
+  const join = trpc.training.enrollSelf.useMutation({ onSuccess: () => utils.training.home.invalidate() });
   const create = trpc.training.saveCourse.useMutation({ onSuccess: (r) => go(`/training/edit/${r.id}`) });
   const [picked, setPicked] = React.useState<number | null>(null);
   const [adding, setAdding] = React.useState(false);
@@ -156,8 +157,8 @@ export default function Training() {
                     </Link>
                   )}
                   {c.canSign && (
-                    <Link href={`/training/path/${c.id}`} className="ld-btn sm">
-                      Sign-Offs
+                    <Link href={`/training/report/${c.id}`} className="ld-btn sm">
+                      Report
                     </Link>
                   )}
                 </div>
@@ -166,6 +167,37 @@ export default function Training() {
           </section>
         ))}
       </div>
+      {(d?.catalog.length ?? 0) > 0 && (
+        <>
+          <h2 className="tr-h2">Open Courses</h2>
+          <div className="tr-cards">
+            {d!.catalog.map((c) => (
+              <section key={c.id} className="tr-card">
+                <div className="tr-card-top" style={{ background: c.color }}>
+                  <span>{c.word}</span>
+                </div>
+                <div className="tr-card-b">
+                  <h3 className="tr-h3">{c.title}</h3>
+                  <div>{`${c.modules} ${c.modules === 1 ? "module" : "modules"}`}</div>
+                  <button type="button" className="ld-btn p sm" style={{ alignSelf: "flex-start" }} disabled={join.isPending} onClick={() => join.mutate({ organizationId: currentOrgId, courseId: c.id })}>Enroll</button>
+                </div>
+              </section>
+            ))}
+          </div>
+          <ErrorLine error={join.error} />
+        </>
+      )}
+      {shown && (d?.docs[shown.id]?.length ?? 0) > 0 && (
+        <section className="ld-card">
+          <div className="tr-pad"><h2 className="tr-h2">Documents</h2></div>
+          {d!.docs[shown.id].map((x) => (
+            <Link key={x.id} href={`/handbook/sop/${x.id}`} className="tr-mod">
+              <span className="ld-strong" style={{ flex: 1, minWidth: 0 }}>{x.title}</span>
+              <span>SOP</span>
+            </Link>
+          ))}
+        </section>
+      )}
       {shown && (
         <section className="ld-card">
           <div className="tr-pad ld-between" style={{ flexWrap: "wrap" }}>
@@ -173,11 +205,6 @@ export default function Training() {
               <h2 className="tr-h2">{shown.title}</h2>
               <div>Course Content</div>
             </div>
-            {shown.enrolled && (
-              <Link href={`/training/path/${shown.id}`} className="ld-btn sm">
-                My Sign-Offs
-              </Link>
-            )}
           </div>
           {shown.modules.length === 0 && <div className="ld-empty">No modules yet.</div>}
           {shown.modules.map((m, i) => (

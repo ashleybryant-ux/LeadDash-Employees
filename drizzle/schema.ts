@@ -4093,6 +4093,10 @@ export const trCourses = sqliteTable(
     trainerUserId: integer("trainerUserId"),
     position: integer("position").notNull().default(0),
     archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+    /** Anyone in the workspace can enroll themselves; off means only people an admin adds. */
+    openEnroll: integer("openEnroll", { mode: "boolean" }).notNull().default(false),
+    /** JSON number[]: Handbook SOPs shown as this course's documents. */
+    sopIds: text("sopIds").notNull().default("[]"),
     createdBy: text("createdBy").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -4152,6 +4156,11 @@ export const trProgress = sqliteTable(
     practiceText: text("practiceText").notNull().default(""),
     practiceAt: integer("practiceAt", { mode: "timestamp" }),
     /** none, shown (the trainer showed it), help (done with help), alone (done alone: signed off). */
+    /** Seconds with the lesson open, seconds of video played, quick check tries, and whether the first try was right. */
+    seconds: integer("seconds").notNull().default(0),
+    watchSeconds: integer("watchSeconds").notNull().default(0),
+    quizTries: integer("quizTries").notNull().default(0),
+    quizFirstRight: integer("quizFirstRight", { mode: "boolean" }),
     stage: text("stage", { enum: ["none", "shown", "help", "alone"] }).notNull().default("none"),
     signedBy: text("signedBy").notNull().default(""),
     signedAt: integer("signedAt", { mode: "timestamp" }),

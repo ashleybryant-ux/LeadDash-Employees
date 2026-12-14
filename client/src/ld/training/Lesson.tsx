@@ -19,6 +19,26 @@ export default function Lesson() {
   const [text, setText] = React.useState("");
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => { setText(""); setOpen(false); answer.reset(); }, [moduleId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Time on the lesson and video played, sent every 20 seconds while the page is in front.
+  const beat = trpc.training.time.useMutation();
+  const video = React.useRef<HTMLVideoElement>(null);
+  React.useEffect(() => {
+    let watched = 0;
+    let last = Date.now();
+    const tick = window.setInterval(() => {
+      const now = Date.now();
+      const gap = Math.min(5, (now - last) / 1000);
+      last = now;
+      const v = video.current;
+      if (v && !v.paused && !v.ended && document.visibilityState === "visible") watched += gap;
+    }, 1000);
+    const send = window.setInterval(() => {
+      if (document.visibilityState !== "visible") { watched = 0; return; }
+      beat.mutate({ organizationId: currentOrgId, moduleId, seconds: 20, watch: Math.min(20, Math.round(watched)) });
+      watched = 0;
+    }, 20_000);
+    return () => { window.clearInterval(tick); window.clearInterval(send); };
+  }, [moduleId, currentOrgId]); // eslint-disable-line react-hooks/exhaustive-deps
   const d = q.data;
   const m = d?.module;
   return (
@@ -38,7 +58,7 @@ export default function Lesson() {
               </div>
             </div>
             {m.videoUrl ? (
-              <video className="tr-video" src={m.videoUrl} controls onEnded={() => !d.mine.lessonDone && mark.mutate({ organizationId: currentOrgId, moduleId })} />
+              <video ref={video} className="tr-video" src={m.videoUrl} controls onEnded={() => !d.mine.lessonDone && mark.mutate({ organizationId: currentOrgId, moduleId })} />
             ) : (
               <div className="tr-video tr-video-card">
                 <span className="ld-hl">{m.summary || m.title}</span>

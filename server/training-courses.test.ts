@@ -146,3 +146,58 @@ describe("Courses loaded on deploy", () => {
     expect((await caller(owner).training.home({ organizationId: orgId })).courses.length).toBe(2);
   });
 });
+
+describe("Training report, open enrollment and documents", () => {
+  it("tracks time and quick check scores for the report, with no sign-off needed", async () => {
+    const { orgId, owner } = await makeWorkspace("report-a");
+    const other = await makeWorkspace("report-b");
+    const learner = await makeUser("learner@report-a.test", "user", "Lena Learner");
+    const mate = await makeUser("mate@report-a.test", "user", "Mia Mate");
+    await db.addOrganizationMember({ organizationId: orgId, userId: learner.id, role: "chat" });
+    await db.addOrganizationMember({ organizationId: orgId, userId: mate.id, role: "member" });
+    const boss = caller(owner);
+    const me = caller(learner);
+    const { id: courseId } = await boss.training.addStarter({ organizationId: orgId });
+    const mods = (await boss.training.home({ organizationId: orgId })).courses[0].modules;
+
+    // By assignment only: nobody can enroll themselves, and the course is not offered.
+    expect((await me.training.home({ organizationId: orgId })).catalog).toEqual([]);
+    await expect(me.training.enrollSelf({ organizationId: orgId, courseId })).rejects.toThrow(/assignment/);
+    // Opened up: it shows as an open course and the person enrolls themselves.
+    await expect(caller(mate).training.setAccess({ organizationId: orgId, id: courseId, openEnroll: true })).rejects.toThrow();
+    await boss.training.setAccess({ organizationId: orgId, id: courseId, openEnroll: true });
+    expect((await me.training.home({ organizationId: orgId })).catalog.map((c) => c.title)).toEqual(["Front Desk and Billing"]);
+    await expect(caller(other.owner).training.enrollSelf({ organizationId: orgId, courseId })).rejects.toThrow();
+    await me.training.enrollSelf({ organizationId: orgId, courseId });
+    expect((await me.training.home({ organizationId: orgId })).courses.length).toBe(1);
+
+    // Time builds up only for the person taking the course, and one beat is capped.
+    await me.training.time({ organizationId: orgId, moduleId: mods[0].id, seconds: 20, watch: 12 });
+    await me.training.time({ organizationId: orgId, moduleId: mods[0].id, seconds: 20, watch: 0 });
+    expect((await boss.training.time({ organizationId: orgId, moduleId: mods[0].id, seconds: 20, watch: 20 })).ok).toBe(false);
+    await expect(me.training.time({ organizationId: orgId, moduleId: mods[0].id, seconds: 900, watch: 0 })).rejects.toThrow();
+    // First module: wrong, then right. Second module: right the first time.
+    await me.training.answer({ organizationId: orgId, moduleId: mods[0].id, choice: 1 });
+    await me.training.answer({ organizationId: orgId, moduleId: mods[0].id, choice: 0 });
+    await me.training.answer({ organizationId: orgId, moduleId: mods[1].id, choice: 0 });
+
+    const r = await boss.training.report({ organizationId: orgId, courseId });
+    expect(r.learners.length).toBe(1);
+    const p = r.learners[0];
+    expect([p.name, p.done, p.total, p.seconds, p.watchSeconds, p.quizzesTried, p.score]).toEqual(["Lena Learner", 2, 8, 40, 12, 2, 50]);
+    expect([p.modules[0].quizTries, p.modules[0].quizFirstRight, p.modules[0].complete]).toEqual([2, false, true]);
+    expect([p.modules[1].quizTries, p.modules[1].quizFirstRight]).toEqual([1, true]);
+    // The report is for admins and the trainer only, inside this workspace.
+    await expect(me.training.report({ organizationId: orgId, courseId })).rejects.toThrow();
+    await expect(caller(mate).training.report({ organizationId: orgId, courseId })).rejects.toThrow();
+    await expect(caller(other.owner).training.report({ organizationId: orgId, courseId })).rejects.toThrow();
+
+    // Documents: SOPs from this workspace show in the course; one from another workspace is left out.
+    const mine = await boss.sops.create({ organizationId: orgId, title: "Answering the Phone", area: "front_desk", steps: [{ title: "Say the practice name", detail: "", imageUrl: null }] });
+    const theirs = await caller(other.owner).sops.create({ organizationId: other.orgId, title: "Their Private SOP", area: "front_desk", steps: [{ title: "x", detail: "", imageUrl: null }] });
+    await boss.training.setDocs({ organizationId: orgId, id: courseId, sopIds: [mine.id, theirs.id] });
+    const home = await me.training.home({ organizationId: orgId });
+    expect(home.docs[courseId].map((x) => x.title)).toEqual(["Answering the Phone"]);
+    expect(JSON.stringify(home)).not.toContain("Their Private SOP");
+  });
+});
