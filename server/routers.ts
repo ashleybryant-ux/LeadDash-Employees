@@ -6216,6 +6216,56 @@ export const appRouter = router({
       (await import("./work/training")).archiveCourse(input.organizationId, input.id);
       return { ok: true };
     }),
+    // Import: a file of courses (with their modules) and SOPs, loaded in one go. SOPs arrive as drafts in the Handbook.
+    importFile: protectedProcedure
+      .input(
+        orgInput.extend({
+          courses: z
+            .array(
+              z.object({
+                title: z.string().trim().min(1).max(120),
+                blurb: z.string().max(600).default(""),
+                word: z.string().max(24).default(""),
+                color: z.string().max(9).default("#0d3b2e"),
+                modules: z
+                  .array(
+                    z.object({
+                      title: z.string().trim().min(1).max(160),
+                      summary: z.string().max(2000).default(""),
+                      videoUrl: z.string().max(600).default(""),
+                      steps: z.array(z.string().max(1000)).max(30).default([]),
+                      quiz: z.object({ question: z.string().max(400), options: z.array(z.string().max(300)).min(2).max(6), answer: z.number().int().min(0).max(5), right: z.string().max(400).default("Correct."), wrong: z.string().max(400).default("Not quite. Read the steps again.") }).nullable().default(null),
+                      practice: z.string().max(2000).default(""),
+                    })
+                  )
+                  .max(60),
+              })
+            )
+            .max(20)
+            .default([]),
+          sops: z
+            .array(z.object({ title: z.string().trim().min(1).max(160), area: z.enum(SOP_AREAS).default("front_desk"), follows: z.string().max(300).default(""), when: z.string().max(300).default(""), steps: z.array(z.object({ title: z.string().max(240), detail: z.string().max(2000).default("") })).max(60) }))
+            .max(60)
+            .default([]),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        await requireMember(ctx, input.organizationId, "admin");
+        const tr = await import("./work/training");
+        const sopsMod = await import("./employees/sops");
+        const by = ctx.user.name || ctx.user.email;
+        for (const c of input.courses) {
+          for (const m of c.modules) if (m.quiz && m.quiz.answer >= m.quiz.options.length) throw new TRPCError({ code: "BAD_REQUEST", message: `The quick check in "${m.title}" points at an answer that is not there.` });
+        }
+        const courseIds: number[] = [];
+        for (const c of input.courses) {
+          const made = tr.createCourse(input.organizationId, { title: c.title, blurb: c.blurb, word: c.word, color: c.color, trainerUserId: ctx.user.id }, by);
+          for (const m of c.modules) tr.addModule(input.organizationId, made.id, m);
+          courseIds.push(made.id);
+        }
+        for (const sp of input.sops) sopsMod.create(input.organizationId, { title: sp.title, area: sp.area, follows: sp.follows, when: sp.when, steps: sp.steps.map((x) => ({ title: x.title, detail: x.detail, imageUrl: null })) }, by, { kind: "manual", note: "Imported with Training" });
+        return { courses: courseIds.length, sops: input.sops.length, courseIds };
+      }),
     addStarter: protectedProcedure.input(orgInput).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "admin");
       const tr = await import("./work/training");

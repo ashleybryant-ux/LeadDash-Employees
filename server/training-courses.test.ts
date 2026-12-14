@@ -85,3 +85,42 @@ describe("Training", () => {
     expect((await boss.training.home({ organizationId: a.orgId })).courses).toEqual([]);
   });
 });
+
+describe("Training import", () => {
+  it("loads courses with their modules and SOPs from one file, for admins only, into one workspace", async () => {
+    const { orgId, owner } = await makeWorkspace("import-a");
+    const other = await makeWorkspace("import-b");
+    const mate = await makeUser("mate@import-a.test", "user", "Mia Mate");
+    await db.addOrganizationMember({ organizationId: orgId, userId: mate.id, role: "member" });
+    const file = {
+      courses: [
+        {
+          title: "Insurance Calls",
+          blurb: "Calling insurers the same way every time.",
+          word: "Calls",
+          color: "#1d4e89",
+          modules: [
+            { title: "Before You Dial", summary: "Have the member ID ready.", steps: ["Open the client's coverage card", "Write down the member ID"], quiz: { question: "What do you need first?", options: ["The member ID", "The copay"], answer: 0 }, practice: "Look up the test client." },
+            { title: "After the Call", steps: ["Add a note with the reference number"] },
+          ],
+        },
+      ],
+      sops: [{ title: "Calling an Insurer", area: "billing" as const, follows: "Front desk", when: "Before a claim is refiled", steps: [{ title: "Find the member ID", detail: "It is on the coverage card." }, { title: "Call the provider line" }] }],
+    };
+    await expect(caller(mate).training.importFile({ organizationId: orgId, ...file })).rejects.toThrow();
+    await expect(caller(other.owner).training.importFile({ organizationId: orgId, ...file })).rejects.toThrow();
+    const r = await caller(owner).training.importFile({ organizationId: orgId, ...file });
+    expect([r.courses, r.sops]).toEqual([1, 1]);
+    const home = await caller(owner).training.home({ organizationId: orgId });
+    expect(home.courses.map((c) => [c.title, c.total])).toEqual([["Insurance Calls", 2]]);
+    const sops = await caller(owner).sops.list({ organizationId: orgId });
+    expect(JSON.stringify(sops)).toContain("Calling an Insurer");
+    // Nothing lands in the other workspace.
+    expect((await caller(other.owner).training.home({ organizationId: other.orgId })).courses).toEqual([]);
+    expect(JSON.stringify(await caller(other.owner).sops.list({ organizationId: other.orgId }))).not.toContain("Calling an Insurer");
+    // A quick check that points past its answers is turned away and nothing is added.
+    const bad = { courses: [{ title: "Broken", modules: [{ title: "M", quiz: { question: "Q", options: ["a", "b"], answer: 4 } }] }] };
+    await expect(caller(owner).training.importFile({ organizationId: orgId, ...bad })).rejects.toThrow(/not there/);
+    expect((await caller(owner).training.home({ organizationId: orgId })).courses.length).toBe(1);
+  });
+});

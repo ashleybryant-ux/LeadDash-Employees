@@ -15,6 +15,13 @@ export default function Training() {
   const utils = trpc.useUtils();
   const q = trpc.training.home.useQuery({ organizationId: currentOrgId }, { enabled: currentOrgId > 0 });
   const starter = trpc.training.addStarter.useMutation({ onSuccess: (r) => { utils.training.home.invalidate(); go(`/training/edit/${r.id}`); } });
+  const [imported, setImported] = React.useState("");
+  const importer = trpc.training.importFile.useMutation({
+    onSuccess: (r) => {
+      utils.training.home.invalidate();
+      setImported(`Added ${r.courses} ${r.courses === 1 ? "course" : "courses"} and ${r.sops} ${r.sops === 1 ? "SOP" : "SOPs"}. The SOPs are drafts in the Handbook.`);
+    },
+  });
   const create = trpc.training.saveCourse.useMutation({ onSuccess: (r) => go(`/training/edit/${r.id}`) });
   const [picked, setPicked] = React.useState<number | null>(null);
   const [adding, setAdding] = React.useState(false);
@@ -59,11 +66,35 @@ export default function Training() {
       <div className="ld-between" style={{ flexWrap: "wrap" }}>
         <h2 className="tr-h2">{d?.canManage ? "Courses" : "My Courses"}</h2>
         {d?.canManage && !adding && (
-          <button type="button" className="ld-btn p" onClick={() => setAdding(true)}>
-            New Course
-          </button>
+          <span className="ld-row">
+            <label className="ld-btn" style={{ cursor: "pointer" }}>
+              Import
+              <input
+                type="file"
+                accept="application/json,.json"
+                style={{ display: "none" }}
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!f) return;
+                  setImported("");
+                  try {
+                    const data = JSON.parse(await f.text());
+                    importer.mutate({ organizationId: currentOrgId, courses: data.courses ?? [], sops: data.sops ?? [] });
+                  } catch {
+                    setImported("That file could not be read. It needs to be a course file made for LeadDash Employees.");
+                  }
+                }}
+              />
+            </label>
+            <button type="button" className="ld-btn p" onClick={() => setAdding(true)}>
+              New Course
+            </button>
+          </span>
         )}
       </div>
+      {imported && <div className="ld-card tr-pad" role="status">{imported}</div>}
+      <ErrorLine error={importer.error} />
       {adding && (
         <form className="ld-card editing tr-pad ld-row" style={{ flexWrap: "wrap" }} onSubmit={(e) => { e.preventDefault(); if (title.trim()) create.mutate({ organizationId: currentOrgId, title: title.trim(), blurb: "", word: "", color: COLORS[courses.length % COLORS.length], trainerUserId: null }); }}>
           <label className="ld-field" style={{ flex: "1 1 260px" }}>
