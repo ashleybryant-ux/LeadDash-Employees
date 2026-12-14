@@ -6154,7 +6154,7 @@ export const appRouter = router({
       return {
         course: { id: c.id, title: c.title, total: view.total, done: view.done, percent: view.percent },
         outline: view.modules.map((x) => ({ id: x.id, number: x.number, title: x.title, complete: x.complete })),
-        module: { id: mod.id, number: row.number, title: mod.title, summary: mod.summary, videoUrl: mod.videoUrl, steps: tr.stepsOf(mod), practice: mod.practice, quiz: quiz ? { question: quiz.question, options: quiz.options } : null, call: (await import("./work/practiceCalls")).setupOf(mod) },
+        module: { id: mod.id, number: row.number, title: mod.title, summary: mod.summary, videoUrl: mod.videoUrl, steps: tr.stepsOf(mod), practice: mod.practice, quiz: quiz ? { question: quiz.question, options: quiz.options } : null, call: await (async () => { const pc = await import("./work/practiceCalls"); return pc.shown(pc.setupFor(mod)); })() },
         mine: { lessonDone: row.lessonDone, quizPassed: row.quizPassed, complete: row.complete, practiceText: row.practiceText, practiceAt: row.practiceAt, stage: row.stage },
         nextModuleId: view.modules[i + 1]?.id ?? null,
         coach: coach ? { id: coach.id, name: coach.name, kind: coach.kind } : null,
@@ -6361,7 +6361,6 @@ export const appRouter = router({
     callStart: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int() })).mutation(async ({ ctx, input }) => {
       const mod = await lessonFor(ctx, input.organizationId, input.moduleId);
       const pc = await import("./work/practiceCalls");
-      if (!pc.setupOf(mod)) throw new TRPCError({ code: "BAD_REQUEST", message: "This lesson has no practice call." });
       return pc.start(input.organizationId, mod, ctx.user.id);
     }),
     /** What the learner just said, as text. The prospect answers. Only the person who started the call can add to it. */
@@ -6404,7 +6403,7 @@ export const appRouter = router({
       if (!c || c.archived) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
       if (RANK[m.role] < RANK.admin && c.trainerUserId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN", message: "Only the trainer and admins see this report." });
       const pc = await import("./work/practiceCalls");
-      const lessons = tr.modules(input.organizationId, c.id).filter((x) => pc.setupOf(x)).map((x) => ({ id: x.id, title: x.title }));
+      const lessons = tr.modules(input.organizationId, c.id).map((x) => ({ id: x.id, title: x.title, own: !!pc.setupOf(x) }));
       return pc.report(input.organizationId, c.id, lessons, tr.enrolled(input.organizationId, c.id), { userId: input.userId, moduleId: input.moduleId, days: input.days });
     }),
     /** Set everyone who takes a course in one save. People left out are removed; their progress is kept. */

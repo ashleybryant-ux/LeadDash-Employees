@@ -27,7 +27,7 @@ describe("Practice calls", () => {
     // Not enrolled: no way in.
     await expect(me.training.callStart({ organizationId: orgId, moduleId })).rejects.toThrow(/not in this course/);
     await boss.training.setLearners({ organizationId: orgId, courseId, userIds: [learner.id, other.id] });
-    expect((await me.training.lesson({ organizationId: orgId, moduleId })).module.call?.skills).toEqual(["Opening", "Discovery Questions"]);
+    expect((await me.training.lesson({ organizationId: orgId, moduleId })).module.call.skills).toEqual(["Opening", "Discovery Questions"]);
 
     const started = await me.training.callStart({ organizationId: orgId, moduleId });
     expect(started.text).toContain("prospect");
@@ -82,6 +82,28 @@ describe("Practice calls", () => {
     // Removing the lesson removes its calls.
     await boss.training.removeModule({ organizationId: orgId, id: moduleId });
     expect((await boss.training.callReport({ organizationId: orgId, courseId })).total).toBe(0);
+  });
+
+  it("lets any lesson be practiced out loud with the coach, recorded and scored, without finishing the lesson", async () => {
+    const { orgId, owner } = await makeWorkspace("practice-d");
+    const boss = caller(owner);
+    const { id: courseId } = await boss.training.saveCourse({ organizationId: orgId, title: "Front Desk", blurb: "", word: "Desk", color: "#0d3b2e", trainerUserId: null });
+    const { id: moduleId } = await boss.training.saveModule({ organizationId: orgId, courseId, title: "Declined Cards", summary: "What to do when a card is declined.", videoUrl: "", steps: ["Call the client.", "Ask for a new card."], quiz: null, practice: "" });
+    const lesson = await boss.training.lesson({ organizationId: orgId, moduleId });
+    expect(lesson.module.call.auto).toBe(true);
+    // The AI's brief (the lesson's steps) never goes to the browser with the setup.
+    expect(JSON.stringify(lesson.module.call)).not.toContain("brief");
+    const c = await boss.training.callStart({ organizationId: orgId, moduleId });
+    await boss.training.callTurn({ organizationId: orgId, callId: c.id, text: "Hello, I am calling about your card.", at: 2 });
+    await boss.training.callTurn({ organizationId: orgId, callId: c.id, text: "Do you have a new card we can use?", at: 15 });
+    const done = await boss.training.callEnd({ organizationId: orgId, callId: c.id, talkSeconds: 10, longestSeconds: 5 });
+    expect(done.status).toBe("done");
+    expect(done.skills.length).toBe(4);
+    expect((await boss.training.lesson({ organizationId: orgId, moduleId })).mine.lessonDone).toBe(false);
+    // It shows in the report, and the lesson is listed as a scenario because it has a call.
+    const rep = await boss.training.callReport({ organizationId: orgId, courseId, userId: owner.id });
+    expect(rep.total).toBe(1);
+    expect(rep.lessons.map((l) => l.title)).toEqual(["Declined Cards"]);
   });
 
   it("shows what keeps happening once it shows up on two calls", async () => {

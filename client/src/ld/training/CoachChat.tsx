@@ -8,7 +8,7 @@ import { Rich } from "../ChatPage";
  * lesson, and the answer comes back in the same place. It is the same chat as
  * the coach's own page, so nothing is lost; the learner just never has to leave.
  */
-export default function CoachChat({ orgId, coach, lesson, course }: { orgId: number; coach: { id: number; name: string; kind: string }; lesson: string; course: string }) {
+export default function CoachChat({ orgId, coach, lesson, course, onPractice }: { orgId: number; coach: { id: number; name: string; kind: string }; lesson: string; course: string; /** Starts the spoken, recorded practice on the lesson. */ onPractice: () => void }) {
   const utils = trpc.useUtils();
   const [open, setOpen] = React.useState(false);
   const [text, setText] = React.useState("");
@@ -43,12 +43,12 @@ export default function CoachChat({ orgId, coach, lesson, course }: { orgId: num
         <Avatar kind={coach.kind} name={coach.name} size={40} />
         <div>
           <h2 className="tr-h2" style={{ color: "#fff" }}>{coach.name}, Your Coach</h2>
-          <div className="ld-small">Ask anything about this lesson</div>
+          <div className="ld-small">Practice out loud, or ask a question</div>
         </div>
       </div>
       {!open ? (
         <>
-          <button type="button" className="tr-coach-b p" onClick={() => start("Let's practice this lesson. You play the other person and I will respond.")}>Practice With Coach</button>
+          <button type="button" className="tr-coach-b p" onClick={onPractice}>Practice With Coach</button>
           <button type="button" className="tr-coach-b" onClick={() => start("")}>Ask a Question</button>
         </>
       ) : (

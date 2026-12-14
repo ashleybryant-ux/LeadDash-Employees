@@ -20,7 +20,8 @@ export default function Lesson() {
   const practice = trpc.training.practice.useMutation({ onSuccess: refresh });
   const [text, setText] = React.useState("");
   const [open, setOpen] = React.useState(false);
-  React.useEffect(() => { setText(""); setOpen(false); answer.reset(); }, [moduleId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [practiceNow, setPracticeNow] = React.useState(0);
+  React.useEffect(() => { setText(""); setOpen(false); setPracticeNow(0); answer.reset(); }, [moduleId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Time on the lesson and video played, sent every 20 seconds while the page is in front.
   const beat = trpc.training.time.useMutation();
   const video = React.useRef<HTMLVideoElement>(null);
@@ -104,7 +105,7 @@ export default function Lesson() {
                 ) : null}
               </section>
             )}
-            {m.call && <PracticeCall orgId={currentOrgId} moduleId={moduleId} setup={m.call} />}
+            {m.call && <PracticeCall orgId={currentOrgId} moduleId={moduleId} setup={m.call} coachName={d.coach?.name} startSignal={practiceNow} />}
             {m.practice && (
               <section className="ld-card tr-pad">
                 <div className="ld-between" style={{ flexWrap: "wrap", alignItems: "flex-start" }}>
@@ -174,7 +175,7 @@ export default function Lesson() {
               ))}
             </div>
           </section>
-          {d.coach && m && <CoachChat orgId={currentOrgId} coach={d.coach} lesson={m.title} course={d.course.title} />}
+          {d.coach && m && <CoachChat orgId={currentOrgId} coach={d.coach} lesson={m.title} course={d.course.title} onPractice={() => setPracticeNow((n) => n + 1)} />}
         </aside>
       )}
       <BottomNav active="training" />

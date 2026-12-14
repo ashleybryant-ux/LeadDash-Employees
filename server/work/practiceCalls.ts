@@ -13,7 +13,7 @@ import { generateJson, type JsonSchema } from "../_core/llm";
  * The prospect is always invented. No client information belongs in a setup.
  */
 
-export type CallSetup = { prospect: string; situation: string; goal: string; skills: string[]; minutes: number; passing: number; voice: "woman" | "man" };
+export type CallSetup = { prospect: string; situation: string; goal: string; skills: string[]; minutes: number; passing: number; voice: "woman" | "man"; /** Made from the lesson for Practice With Coach, when the lesson has no call of its own. */ auto?: boolean; /** The lesson itself, for the AI only: never shown to the learner. */ brief?: string };
 export type Turn = { who: "you" | "prospect"; text: string; at: number };
 export type SkillScore = { name: string; score: number; note: string; turn: number };
 
@@ -48,6 +48,29 @@ export function setupOf(m: Pick<TrModule, "call">): CallSetup | null {
   };
 }
 
+/**
+ * Practice With Coach: any lesson can be practiced out loud. When the lesson has no call set up, the call is made
+ * from the lesson itself: the coach plays whoever the learner would be talking to, and the lesson's steps are the standard.
+ */
+export function coachSetup(m: Pick<TrModule, "title" | "summary" | "steps">): CallSetup {
+  const steps = parse<string[]>(m.steps, []).filter((x) => typeof x === "string" && x.trim());
+  return {
+    prospect: "The person you would be talking to in this lesson",
+    situation: m.summary || m.title,
+    goal: "Handle the conversation the way this lesson teaches",
+    skills: ["Following the Lesson's Steps", "Clear and Friendly Wording", "Asking Questions", "Ending With a Clear Next Step"],
+    minutes: 10,
+    passing: 75,
+    voice: "woman",
+    auto: true,
+    brief: `Lesson: ${m.title}. ${m.summary}\nThe steps the lesson teaches:\n${steps.map((x, i) => `${i + 1}. ${x}`).join("\n")}`.slice(0, 6000),
+  };
+}
+/** The call a lesson gets: its own setup, or one made from the lesson. */
+export const setupFor = (m: TrModule): CallSetup => setupOf(m) ?? coachSetup(m);
+/** A setup as the learner may see it: without the AI's brief. */
+export const shown = (s: CallSetup) => ({ prospect: s.prospect, situation: s.situation, goal: s.goal, skills: s.skills, minutes: s.minutes, passing: s.passing, voice: s.voice, auto: !!s.auto });
+
 export const turnsOf = (c: TrCall) => parse<Turn[]>(c.turns, []);
 export const skillsOf = (c: TrCall) => parse<SkillScore[]>(c.skills, []);
 const listOf = (raw: string) => parse<string[]>(raw, []).filter((s) => typeof s === "string" && s.trim());
@@ -66,9 +89,12 @@ const transcript = (turns: Turn[]) => turns.map((t) => `${t.who === "you" ? "Rep
 function prospectSystem(s: CallSetup) {
   return [
     "You are playing a prospect on a sales call so a new sales rep can practice. Stay in character the whole call.",
-    `Who you are: ${s.prospect}.`,
-    s.situation ? `Your situation and your concern: ${s.situation}` : "",
-    `What the rep is trying to get: ${s.goal}. You do not know this is their goal.`,
+    ...(s.brief
+      ? [
+          `The rep is practicing this lesson:\n${s.brief}`,
+          "Decide who the rep would be talking to in the conversation this lesson is about (a client, a caller, a prospect, or an insurance representative) and be that person, with a made-up first name. Pick one realistic situation from the lesson, with a concern or complication the steps are meant to handle, and stay with it. Never play the rep or a coworker. If the lesson is not about a conversation, be a new client calling the practice with a question the lesson answers.",
+        ]
+      : [`Who you are: ${s.prospect}.`, s.situation ? `Your situation and your concern: ${s.situation}` : "", `What the rep is trying to get: ${s.goal}. You do not know this is their goal.`]),
     "Rules: Speak as the prospect only, in the first person, one or two short sentences and under 35 words, the way a real person talks on the phone.",
     "Raise your concern early and hold it until the rep earns the answer by asking about your practice and speaking to what you said. Do not give in to a pitch that ignores your concern.",
     "If the rep asks good questions and answers your concern, warm up and agree to the next step when they ask for it. If they never ask for it, do not offer it.",
@@ -118,8 +144,7 @@ export async function voice(c: TrCall, text: string) {
 // ---------- a call ----------
 
 export async function start(orgId: number, m: TrModule, userId: number) {
-  const setup = setupOf(m);
-  if (!setup) throw new Error("This lesson has no practice call.");
+  const setup = setupFor(m);
   const d = getDb();
   // A call left open (a closed tab) is closed before a new one starts.
   for (const c of d.select().from(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.moduleId, m.id), eq(trCalls.userId, userId), eq(trCalls.status, "live"))).all()) d.update(trCalls).set({ status: "dropped" }).where(eq(trCalls.id, c.id)).run();
@@ -179,7 +204,7 @@ async function score(setup: CallSetup, turns: Turn[]): Promise<Scored> {
   }
   const numbered = turns.map((t, i) => `${i + 1}. ${t.who === "you" ? "Rep" : "Prospect"}: ${t.text}`).join("\n");
   const system = "You are a sales manager scoring a new rep's practice call. Be fair and exact. Praise only what happened. Plain words, no jargon, no dashes.";
-  const prompt = `The prospect: ${setup.prospect}\nThe prospect's situation: ${setup.situation}\nThe rep's goal: ${setup.goal}\n\nScore each of these skills, in this order, using these exact names:\n${setup.skills.map((s) => `- ${s}`).join("\n")}\n\nThe call (the rep's words came from speech recognition, so ignore missing punctuation and small mishearings):\n${numbered}`;
+  const prompt = `${setup.brief ? `The rep was practicing this lesson, and its steps are the standard to score against:\n${setup.brief}` : `The prospect: ${setup.prospect}\nThe prospect's situation: ${setup.situation}\nThe rep's goal: ${setup.goal}`}\n\nScore each of these skills, in this order, using these exact names:\n${setup.skills.map((s) => `- ${s}`).join("\n")}\n\nThe call (the rep's words came from speech recognition, so ignore missing punctuation and small mishearings):\n${numbered}`;
   return generateJson<Scored>({ system, prompt, schemaName: "practice_call_score", schema: SCORE_SCHEMA, maxTokens: 4000, temperature: 0.2, timeoutMs: 90_000 });
 }
 
@@ -217,8 +242,11 @@ export async function end(c: TrCall, stats: { talkSeconds: number; longestSecond
     work: JSON.stringify(got.work.slice(0, 2).map((s) => s.trim().slice(0, 300))),
   };
   d.update(trCalls).set(set).where(eq(trCalls.id, c.id)).run();
-  const tr = await import("./training");
-  tr.markLesson(c.organizationId, c.moduleId, c.userId);
+  // A lesson's own practice call finishes the lesson. Practice With Coach is extra practice and does not.
+  if (!setup.auto) {
+    const tr = await import("./training");
+    tr.markLesson(c.organizationId, c.moduleId, c.userId);
+  }
   return view({ ...c, ...set });
 }
 
@@ -267,9 +295,11 @@ const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b,
  * learner the score on each call, the skills, the call habits against the
  * targets, what keeps happening, and every call.
  */
-export async function report(orgId: number, courseId: number, lessons: { id: number; title: string }[], enrolledIds: number[], opts: { userId?: number; moduleId?: number; days?: number }) {
+export async function report(orgId: number, courseId: number, allLessons: { id: number; title: string; own: boolean }[], enrolledIds: number[], opts: { userId?: number; moduleId?: number; days?: number }) {
   const members = await listMembers(orgId);
   const all = getDb().select().from(trCalls).where(and(eq(trCalls.organizationId, orgId), eq(trCalls.courseId, courseId), eq(trCalls.status, "done"))).all();
+  // The scenario list: lessons with a call of their own, and any lesson someone has practiced with the coach.
+  const lessons = allLessons.filter((l) => l.own || all.some((c) => c.moduleId === l.id)).map((l) => ({ id: l.id, title: l.title }));
   const ids = Array.from(new Set([...enrolledIds, ...all.map((c) => c.userId)]));
   const learners = ids.map((id) => {
     const who = members.find((u) => u.userId === id);
@@ -279,7 +309,7 @@ export async function report(orgId: number, courseId: number, lessons: { id: num
   const since = opts.days ? Date.now() - opts.days * 86_400_000 : 0;
   const rows = userId === null ? [] : callsOf(orgId, courseId, userId).filter((c) => c.status === "done" && (!opts.moduleId || c.moduleId === opts.moduleId) && new Date(c.startedAt).getTime() >= since);
   const calls = rows.map(view);
-  const title = (id: number) => lessons.find((l) => l.id === id)?.title ?? "Removed Lesson";
+  const title = (id: number) => allLessons.find((l) => l.id === id)?.title ?? "Removed Lesson";
   const last3 = calls.slice(-3);
   const passedInRow = last3.length === 3 && last3.every((c) => c.passed);
 

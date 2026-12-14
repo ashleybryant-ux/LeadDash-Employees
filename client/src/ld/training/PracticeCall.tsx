@@ -11,7 +11,7 @@ import { fmtDay } from "./shared";
  * trainer sees it in the course report.
  */
 
-export type CallSetup = { prospect: string; situation: string; goal: string; skills: string[]; minutes: number; passing: number; voice: "woman" | "man" };
+export type CallSetup = { prospect: string; situation: string; goal: string; skills: string[]; minutes: number; passing: number; voice: "woman" | "man"; auto?: boolean };
 type Turn = { who: "you" | "prospect"; text: string; at: number };
 export type CallView = {
   id: number;
@@ -95,7 +95,7 @@ const speechApi = (): (new () => Rec) | null => (typeof window === "undefined" ?
 /** How long the learner must be quiet before what they said goes to the prospect. */
 const QUIET_MS = 1600;
 
-export default function PracticeCall({ orgId, moduleId, setup }: { orgId: number; moduleId: number; setup: CallSetup }) {
+export default function PracticeCall({ orgId, moduleId, setup, coachName, startSignal }: { orgId: number; moduleId: number; setup: CallSetup; coachName?: string; /** Goes up by one each time Practice With Coach is clicked on the coach card: the call starts. */ startSignal?: number }) {
   const utils = trpc.useUtils();
   const past = trpc.training.calls.useQuery({ organizationId: orgId, moduleId }, { enabled: orgId > 0 });
   const startCall = trpc.training.callStart.useMutation();
@@ -335,14 +335,27 @@ export default function PracticeCall({ orgId, moduleId, setup }: { orgId: number
     }
   };
 
+  const other = setup.auto ? coachName || "Coach" : "Prospect";
+  const card = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    if (!startSignal) return;
+    card.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (phase === "ready" || phase === "feedback") void begin();
+  }, [startSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const calls = (past.data ?? []) as CallView[];
   return (
     <>
-      <section className="ld-card tr-pad pc-card">
-        <h2 className="tr-h2">Practice Call</h2>
-        <div><b>Prospect: </b>{setup.prospect}</div>
-        {setup.situation && <div>{setup.situation}</div>}
-        <div><b>Your goal: </b>{setup.goal}</div>
+      <section className="ld-card tr-pad pc-card" ref={card}>
+        <h2 className="tr-h2">{setup.auto ? "Practice With Coach" : "Practice Call"}</h2>
+        {setup.auto ? (
+          <div>{`${coachName || "Your coach"} plays the person you would be talking to in this lesson. You run the conversation the way the lesson teaches.`}</div>
+        ) : (
+          <>
+            <div><b>Prospect: </b>{setup.prospect}</div>
+            {setup.situation && <div>{setup.situation}</div>}
+            <div><b>Your goal: </b>{setup.goal}</div>
+          </>
+        )}
         <ErrorLine error={problem ? { message: problem } : null} />
         {phase === "ready" && (
           <div className="ld-row" style={{ flexWrap: "wrap", gap: 14 }}>
@@ -355,7 +368,7 @@ export default function PracticeCall({ orgId, moduleId, setup }: { orgId: number
             <div className="pc-live">
               <span className={`pc-orb ${who}`} role="img" aria-label={who === "prospect" ? "The prospect is speaking" : who === "you" ? "Listening to you" : "The prospect is thinking"} />
               <div className="pc-livetext">
-                <h3 className="tr-h3">{who === "prospect" ? "Prospect Is Speaking" : who === "you" ? "Your Turn. Speak Now" : "Prospect Is Thinking"}</h3>
+                <h3 className="tr-h3">{who === "prospect" ? `${other} Is Speaking` : who === "you" ? "Your Turn. Speak Now" : `${other} Is Thinking`}</h3>
                 <span className="ld-num">{clock(secs)}</span>
                 <b className="pc-rec">Recording</b>
               </div>
@@ -363,7 +376,7 @@ export default function PracticeCall({ orgId, moduleId, setup }: { orgId: number
             </div>
             <div className="pc-lines" aria-live="polite">
               {lines.map((t, i) => (
-                <div key={i} className="pc-line"><b>{t.who === "you" ? "You" : "Prospect"}</b><span>{clock(t.at)}</span><span>{t.text}</span></div>
+                <div key={i} className="pc-line"><b>{t.who === "you" ? "You" : other}</b><span>{clock(t.at)}</span><span>{t.text}</span></div>
               ))}
               {hearing && <div className="pc-line"><b>You</b><span /><span>{hearing}</span></div>}
             </div>

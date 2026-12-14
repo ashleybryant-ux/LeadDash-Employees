@@ -56,7 +56,7 @@ export default function CallsReport({ orgId, courseId }: { orgId: number; course
   const [open, setOpen] = React.useState<{ id: number; seek: number | null } | null>(null);
   const d = q.data;
   if (!d) return <div className="tr-pad">{q.error ? <ErrorLine error={q.error} /> : "Loading..."}</div>;
-  if (d.lessons.length === 0) return <div className="ld-empty">No lesson in this course has a practice call yet. Add one from Edit on the course.</div>;
+  if (d.lessons.length === 0) return <div className="ld-empty">No practice calls in this course yet.</div>;
   const h = d.habits;
   const t = h.targets;
   return (
