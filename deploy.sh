@@ -150,3 +150,5 @@ else
 fi
 echo "== checksums"
 md5sum server/employees/demoVideos.ts server/employees/browser.ts server/employees/huddle.ts client/src/ld/EmployeeLook.tsx server/routers.ts server/db.ts server/integrations.ts server/employees/bids.ts server/employees/sales.ts server/employees/projects.ts server/employees/coo.ts drizzle/schema.ts dist/index.js
+echo "== version (the last change in this deploy)"
+git log -1 --format='%h %s'
