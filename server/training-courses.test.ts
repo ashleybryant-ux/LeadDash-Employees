@@ -124,3 +124,25 @@ describe("Training import", () => {
     expect((await caller(owner).training.home({ organizationId: orgId })).courses.length).toBe(1);
   });
 });
+
+describe("Courses loaded on deploy", () => {
+  it("adds only what a workspace is missing, enrolls nobody, and turns a bad file away whole", async () => {
+    const { loadCourseFile } = await import("../deploy/load-courses");
+    const { orgId, owner } = await makeWorkspace("deployload-a");
+    const other = await makeWorkspace("deployload-b");
+    const file = {
+      courses: [{ title: "Phone Skills", modules: [{ title: "Answering", steps: ["Say the practice name"], quiz: { question: "First words?", options: ["The practice name", "Hold please"], answer: 0 } }, { title: "Voicemail" }] }],
+      sops: [{ title: "Answering the Phone", area: "front_desk", steps: [{ title: "Say the practice name" }] }],
+    };
+    expect(loadCourseFile(orgId, file)).toEqual({ courses: 1, sops: 1 });
+    expect(loadCourseFile(orgId, file)).toEqual({ courses: 0, sops: 0 });
+    const home = await caller(owner).training.home({ organizationId: orgId });
+    expect(home.courses.map((c) => [c.title, c.total])).toEqual([["Phone Skills", 2]]);
+    expect((await caller(owner).training.edit({ organizationId: orgId, courseId: home.courses[0].id })).people.some((p) => p.enrolled)).toBe(false);
+    expect((await caller(other.owner).training.home({ organizationId: other.orgId })).courses).toEqual([]);
+    // A second file adds its new course and leaves the one already there alone.
+    expect(loadCourseFile(orgId, { courses: [...file.courses, { title: "Email Skills", modules: [] }] })).toEqual({ courses: 1, sops: 0 });
+    expect(() => loadCourseFile(orgId, { courses: [{ title: "New One", modules: [] }, { title: "Bad", modules: [{ title: "M", quiz: { question: "Q", options: ["a", "b"], answer: 5 } }] }] })).toThrow(/not there/);
+    expect((await caller(owner).training.home({ organizationId: orgId })).courses.length).toBe(2);
+  });
+});

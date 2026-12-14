@@ -137,6 +137,8 @@ else
 fi
 echo "== company training (adds any section a workspace is missing; Brain edits are kept)"
 npx tsx deploy/load-training.ts --all || echo "training load skipped"
+echo "== courses and SOPs (adds any a workspace is missing; nobody is enrolled by this)"
+npx tsx deploy/load-courses.ts --all || echo "courses load skipped"
 echo "== portraits for new employees"
 npx tsx deploy/portraits.ts || echo "portraits skipped"
 echo "== LeadDash voices"
