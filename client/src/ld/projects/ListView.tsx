@@ -120,7 +120,7 @@ export function dueBucket(due: string | null, today: string): string {
 }
 const DUE_BUCKETS: { key: string; label: string; color: string }[] = [
   { key: "overdue", label: "Overdue", color: "#c2253c" },
-  { key: "today", label: "Today", color: "var(--ld-accent)" },
+  { key: "today", label: "Today", color: "var(--ld-accent-text)" },
   { key: "tomorrow", label: "Tomorrow", color: "#2563eb" },
   { key: "week", label: "This Week", color: "#0f766e" },
   { key: "next", label: "Next Week", color: "#7c3aed" },

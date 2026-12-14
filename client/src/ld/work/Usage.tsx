@@ -93,7 +93,7 @@ export function UsageCard() {
                     <ErrorLine error={buyer.error} />
                   </div>
                 )}
-                {paid && <span className="ld-small" style={{ color: "var(--ld-accent)", fontWeight: 700 }}>Payment received. Your hours show here within a minute.</span>}
+                {paid && <span className="ld-small" style={{ color: "var(--ld-accent-text)", fontWeight: 700 }}>Payment received. Your hours show here within a minute.</span>}
               </div>
             )}
             <div className="ld-usage-tiles ld-keep" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 12 }}>

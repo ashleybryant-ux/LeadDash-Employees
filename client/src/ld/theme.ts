@@ -18,7 +18,7 @@ export function resolveTheme(t: Theme): "light" | "dark" {
 export function applyTheme(t: Theme) {
   if (typeof document === "undefined") return;
   document.documentElement.dataset.theme = resolveTheme(t);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolveTheme(t) === "dark" ? "#0c1411" : "#0d3b2e");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolveTheme(t) === "dark" ? "#121315" : "#0d3b2e");
   try {
     localStorage.setItem(KEY, t);
   } catch {

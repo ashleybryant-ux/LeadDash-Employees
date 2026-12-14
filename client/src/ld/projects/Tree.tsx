@@ -195,7 +195,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
   );
   const spaceIds = new Set((tree?.spaces ?? []).map((x) => x.id));
   const groups = [
-    { id: null as number | null, name: currentOrg?.name ?? "This Workspace", color: "var(--ld-accent)", private: false },
+    { id: null as number | null, name: currentOrg?.name ?? "This Workspace", color: "var(--ld-accent-text)", private: false },
     ...(tree?.spaces ?? []),
   ];
   const others = organizations.filter((o) => o.id !== orgId);

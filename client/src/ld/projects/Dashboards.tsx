@@ -48,7 +48,7 @@ const TABS: [Tab, string][] = [["all", "All"], ["mine", "Mine"], ["shared", "Sha
 const TEMPLATES: { key: "simple" | "ai" | "project"; label: string; blurb: string; color: string; icon: string }[] = [
   { key: "simple", label: "Simple Dashboard", blurb: "Open tasks, by status, by person, due this week", color: "#2563eb", icon: "▥" },
   { key: "ai", label: "AI Team Center", blurb: "What each employee did, time, handoffs", color: "#7c3aed", icon: "✦" },
-  { key: "project", label: "Project Management", blurb: "Progress, overdue, burndown, workload", color: "var(--ld-accent)", icon: "◔" },
+  { key: "project", label: "Project Management", blurb: "Progress, overdue, burndown, workload", color: "var(--ld-accent-text)", icon: "◔" },
 ];
 const fmtAt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 
@@ -545,7 +545,7 @@ function CardBody({ c, onOpenTask, onPick, onRefresh, refreshing }: { c: CardDat
     const weeks = (x.weeks as string[]) ?? [];
     return (
       <>
-        <Line labels={weeks.map((w) => fmtYmd(w))} series={[{ values: (x.done as number[]) ?? [], color: "var(--ld-accent)" }, { values: (x.added as number[]) ?? [], color: "var(--ld-soft)", dash: true }]} />
+        <Line labels={weeks.map((w) => fmtYmd(w))} series={[{ values: (x.done as number[]) ?? [], color: "var(--ld-accent-text)" }, { values: (x.added as number[]) ?? [], color: "var(--ld-soft)", dash: true }]} />
         <span className="ld-small ld-muted">Green: tasks done. Gray: tasks added. Weekly, last 8 weeks.</span>
       </>
     );

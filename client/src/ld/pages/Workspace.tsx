@@ -257,7 +257,7 @@ export default function Workspace() {
             alignItems: "center",
             justifyContent: "center",
             fontWeight: 800,
-            color: "var(--ld-accent)",
+            color: "var(--ld-accent-text)",
             overflow: "hidden",
             flexShrink: 0,
           }}

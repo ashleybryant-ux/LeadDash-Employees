@@ -154,7 +154,7 @@ export const Icons = {
     </svg>
   ),
   check: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ld-accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ld-accent-text)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M5 12l5 5 9-10" />
     </svg>
   ),
@@ -369,7 +369,7 @@ export function Switcher({ onClose, style, className }: { onClose: () => void; s
         <>
           <div style={{ height: 1, background: "var(--ld-line)", margin: "6px 0" }} />
           {!creating ? (
-            <button type="button" style={{ ...it, color: "var(--ld-accent)", fontWeight: 700 }} onClick={() => setCreating(true)}>
+            <button type="button" style={{ ...it, color: "var(--ld-accent-text)", fontWeight: 700 }} onClick={() => setCreating(true)}>
               <span style={lg("var(--ld-faint2)", "var(--ld-accent)")}>+</span>
               <span>New workspace</span>
             </button>
@@ -524,7 +524,7 @@ export function ChatList({ activeKind, mode = "chat" }: { activeKind: string | n
                       <span style={{ fontWeight: 800, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.name}</span>
                       <span style={{ fontSize: 12, color: "var(--ld-muted)", whiteSpace: "nowrap" }}>{s ? fmtWhen(s.createdAt) : ""}</span>
                     </span>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ld-accent)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.roleTitle}{worksWithClientInfo(e.kind, currentOrg?.orgType) && <span className="ld-pill blue ld-ci">Client info</span>}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ld-accent-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.roleTitle}{worksWithClientInfo(e.kind, currentOrg?.orgType) && <span className="ld-pill blue ld-ci">Client info</span>}</span>
                     <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                       <span style={{ fontSize: 13, color: "var(--ld-text2)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{preview}</span>
                       {s && s.unread > 0 && !on ? (

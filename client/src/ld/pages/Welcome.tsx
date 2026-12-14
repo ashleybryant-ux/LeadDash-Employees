@@ -51,7 +51,7 @@ export default function Welcome() {
                 <Avatar name={e.name} kind={e.kind} src={e.avatar} size={36} />
                 <div style={{ minWidth: 0 }}>
                   <b style={{ display: "block", fontSize: 14 }}>{e.name}</b>
-                  <span style={{ fontSize: 12.5, color: "var(--ld-accent)", fontWeight: 700 }}>{e.roleTitle}</span>
+                  <span style={{ fontSize: 12.5, color: "var(--ld-accent-text)", fontWeight: 700 }}>{e.roleTitle}</span>
                 </div>
               </div>
             ))}

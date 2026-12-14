@@ -279,7 +279,7 @@ export function PaceChart({ f }: { f: F }) {
         ))}
         {months.length <= 14 && months.map((m) => <text key={m.d} x={X(m.d)} y={h - 10} fontSize="11" textAnchor="middle" fill="var(--ld-muted)">{m.label}</text>)}
         <line x1={X(f.start)} y1={Y(f.startValue)} x2={X(f.end)} y2={Y(f.target)} stroke="var(--ld-soft)" strokeWidth="2" strokeDasharray="5 4" />
-        {actual && <polyline points={actual} fill="none" stroke="var(--ld-accent)" strokeWidth="3" />}
+        {actual && <polyline points={actual} fill="none" stroke="var(--ld-accent-text)" strokeWidth="3" />}
         <line x1={X(f.today)} y1={Y(f.current)} x2={X(f.end)} y2={Y(f.landing)} stroke={off ? "#c2410c" : "#2563eb"} strokeWidth="2.5" strokeDasharray="6 4" />
         <circle cx={X(f.today)} cy={Y(f.current)} r="5" fill="var(--ld-accent)" />
         <text x={w - R - 4} y={Y(f.target) - 8} fontSize="12" fontWeight="800" textAnchor="end" fill="var(--ld-muted)">Goal {fmt(f.target)}</text>

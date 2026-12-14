@@ -174,7 +174,7 @@ function GuidelineSections({ emp }: { emp: EmployeeRow }) {
               {s.items.length === 0 && <span className="ld-body ld-muted" style={{ padding: "6px 0" }}>Nothing yet. Answers from onboarding, and rules you give in chat, show up here.</span>}
               {s.items.map((i, n) => (
                 <div key={i.id} className="ld-keep" style={{ display: "grid", gridTemplateColumns: "28px minmax(0,1fr)", gap: 10, padding: "8px 0", borderBottom: n === s.items.length - 1 ? 0 : "1px solid #eef2f0" }}>
-                  <span style={{ width: 22, height: 22, borderRadius: 6, background: "var(--ld-faint2)", color: "var(--ld-accent)", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{n + 1}</span>
+                  <span style={{ width: 22, height: 22, borderRadius: 6, background: "var(--ld-faint2)", color: "var(--ld-accent-text)", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{n + 1}</span>
                   <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
                     <span style={{ fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{i.text}</span>
                     <span className="ld-small ld-muted">{sourceLabel(i)}</span>
