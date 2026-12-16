@@ -5,6 +5,7 @@ import { Redirect, Route, Switch } from "wouter";
 import { Loader2 } from "lucide-react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { TabBadge } from "./ld/TabBadge";
 import { TenantProvider, useTenant } from "./contexts/TenantContext";
 import { useTheme } from "./ld/theme";
 import { useAuth } from "./_core/hooks/useAuth";
@@ -147,6 +148,7 @@ function Gate() {
       {user.reviewer && <ReviewBar />}
       <Router />
       <Notices />
+      <TabBadge />
     </TenantProvider>
   );
 }
