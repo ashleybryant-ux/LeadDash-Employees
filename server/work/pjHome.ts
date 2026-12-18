@@ -3,7 +3,7 @@ import * as db from "../db";
 import type { PjList, PjTask } from "../../drizzle/schema";
 import { owners, todayYmd, zoneOf } from "./goals";
 import { LEVEL_RANK, levelFor, mustMember, visibleLists, type Viewer } from "./pjAccess";
-import { activity, addDaysYmd, fmtYmd, parse, statusesOf, updateTask, removeTask, type Actor, type Assignee, type TaskInput } from "./projects";
+import { activity, addDaysYmd, fieldsOf, fmtYmd, missingRequired, parse, statusesOf, updateTask, removeTask, type Actor, type Assignee, type Repeat, type TaskInput } from "./projects";
 
 /**
  * The Projects Home page, and the pieces that keep a workspace groomed:
@@ -176,11 +176,36 @@ export async function home(orgId: number, v: Viewer) {
   const weekEnd = addDaysYmd(today, 7);
   // Each task's time on the person's calendar, if Find time gave it one.
   const tt = await import("./taskTimes");
+  const daily = await import("./pjDaily");
   const doneToday = all.filter((t) => t.closedAt && !t.parentId && isMine(t) && new Date(t.closedAt).toLocaleDateString("en-CA", { timeZone: tz }) === today);
   const times = me ? await tt.timesFor(orgId, me.id, [...mine, ...doneToday].map((t) => t.id)) : new Map();
+  // The last earlier day of a repeating task with something in its required fields: the "Last practice" link.
+  const lastOf = (t: PjTask, req: { id: string }[]) => {
+    for (const x of daily.seriesOf(orgId, t)) {
+      if (x.id === t.id || !x.dueDate || (t.dueDate && x.dueDate >= t.dueDate)) continue;
+      const vals = parse<Record<string, unknown>>(x.fields, {});
+      for (const f of req) {
+        const v = vals[f.id];
+        const url = typeof v === "string" ? v.trim() : Array.isArray(v) && v[0] && typeof v[0] === "object" ? String((v[0] as { url?: string }).url ?? "") : "";
+        if (url) return { id: x.id, dueDate: x.dueDate, url };
+      }
+    }
+    return null;
+  };
   const row = (t: PjTask) => {
     const l = vis.find((x) => x.list.id === t.listId)!.list;
-    return { id: t.id, name: t.name, listId: t.listId, listName: l.name, status: t.status, priority: t.priority, dueDate: t.dueDate, assignees: who(t), closed: !!t.closedAt, time: times.get(t.id) ?? null };
+    const r = t.repeat ? parse<Repeat | null>(t.repeat, null) : null;
+    const defs = r?.required?.length ? fieldsOf(orgId, l) : [];
+    return {
+      id: t.id, name: t.name, listId: t.listId, listName: l.name, status: t.status, priority: t.priority, dueDate: t.dueDate, assignees: who(t), closed: !!t.closedAt, time: times.get(t.id) ?? null,
+      closedAt: t.closedAt ? fmtWhen(t.closedAt) : null,
+      repeat: r,
+      fields: parse<Record<string, unknown>>(t.fields, {}),
+      /** What My Day asks for on the card: the required fields, and the earlier one's link. */
+      required: defs.filter((f) => r!.required!.includes(f.id)),
+      missing: missingRequired(r, parse<Record<string, unknown>>(t.fields, {}), defs),
+      last: defs.length ? lastOf(t, defs.filter((f) => r!.required!.includes(f.id))) : null,
+    };
   };
   const byDue = (a: PjTask, b: PjTask) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.id - b.id;
   const all8 = attention(orgId, v, today, me);

@@ -267,6 +267,11 @@ const repeatZ = z.object({
   keep: z.object({ subtasks: z.boolean(), checklist: z.boolean(), assignees: z.boolean(), comments: z.boolean() }),
   made: z.number().int().optional(),
   spawned: z.boolean().optional(),
+  fresh: z.boolean().optional(),
+  required: z.array(z.string().max(60)).max(10).optional(),
+  notifyAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  remindAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  tell: z.enum(["none", "missed", "done", "both"]).optional(),
 });
 const levelZ = z.enum(["full", "edit", "comment", "view"]);
 const docLevelZ = z.enum(["edit", "comment", "view"]);
@@ -2684,6 +2689,10 @@ export const appRouter = router({
       const v = await pjViewer(ctx, input.organizationId);
       (await import("./work/pjAccess")).mustTaskLevel(input.organizationId, v, input.taskId, "comment");
       return (await import("./work/projects")).comment(input.organizationId, input.taskId, input.body, pjActor(ctx), input.fileIds);
+    }),
+    feedback: protectedProcedure.input(orgInput.extend({ taskId: z.number().int(), body: z.string().max(4000) })).mutation(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjDaily")).sendFeedback(input.organizationId, v, input.taskId, input.body, pjActor(ctx));
     }),
     attach: protectedProcedure.input(orgInput.extend({ taskId: z.number().int(), fileIds: z.array(z.number().int()).min(1).max(10) })).mutation(async ({ ctx, input }) => {
       const v = await pjViewer(ctx, input.organizationId);

@@ -3,6 +3,8 @@ import { trpc } from "@/lib/trpc";
 import { ErrorLine } from "../ui";
 import { fmtAt, OwnerAvatar } from "../goals/shared";
 import { dueText } from "./bits";
+import { FieldInput } from "./fields";
+import { repeatText } from "./TaskModal";
 import type { Outputs } from "../types";
 import type { Where } from "../pages/Projects";
 
@@ -58,6 +60,125 @@ function FindTime({ orgId, taskId, hasTime, defaultMinutes, onDone }: { orgId: n
         <button type="button" className="ld-btn" onClick={onDone}>Cancel</button>
       </div>
     </div>
+  );
+}
+
+
+/** "Every Weekday" for Monday to Friday, else the repeat in words. */
+export function repeatShort(r: NonNullable<Row["repeat"]>) {
+  if (r.unit === "day" && r.every === 1) return "Every Day";
+  return repeatText(r);
+}
+const fmtDay = (ymd: string) => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+};
+const fmtShort = (ymd: string) => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+};
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+/** A card's required fields: typed or uploaded right on the card, then Save. */
+function CardFields({ orgId, t, onSaved }: { orgId: number; t: Row; onSaved: () => Promise<unknown> }) {
+  const [vals, setVals] = React.useState<Record<string, unknown>>(() => ({ ...t.fields }));
+  const up = trpc.pj.update.useMutation({ onSuccess: onSaved });
+  const changed = t.required.some((f) => JSON.stringify(vals[f.id] ?? null) !== JSON.stringify(t.fields[f.id] ?? null));
+  const save = (next = vals) => up.mutate({ organizationId: orgId, id: t.id, patch: { fields: { ...t.fields, ...Object.fromEntries(t.required.map((f) => [f.id, next[f.id] ?? null])) } } });
+  return (
+    <div className="gp-md-fields" onClick={(e) => e.stopPropagation()}>
+      {t.required.map((f) =>
+        f.type === "files" ? (
+          <div key={f.id} className="gp-md-drop">
+            <span className="ld-lbl">{f.name}</span>
+            <FieldInput f={f} value={vals[f.id]} people={[]} tasks={[]} orgId={orgId} onChange={(v) => { const next = { ...vals, [f.id]: v }; setVals(next); save(next); }} />
+          </div>
+        ) : (
+          <label key={f.id} className="gp-md-row">
+            <span className="ld-lbl">{f.name}</span>
+            <span className="gp-md-in">
+              <FieldInput f={f} value={vals[f.id]} people={[]} tasks={[]} orgId={orgId} onChange={(v) => setVals({ ...vals, [f.id]: v })} />
+              <button type="button" className="ld-btn p gp-md-btn" disabled={!changed || up.isPending} onClick={() => save()}>{up.isPending ? "Saving" : f.type === "website" ? "Save Link" : "Save"}</button>
+            </span>
+          </label>
+        )
+      )}
+      <ErrorLine error={up.error} />
+    </div>
+  );
+}
+
+/**
+ * My Day, the top of Home: today's tasks for the signed-in person as cards,
+ * with a daily task that needs a link or file biggest and asking for it right
+ * on the card, and how many are done (Option B, 2026-12-18).
+ */
+function MyDay({ orgId, d, onOpenTask, doneStatus, openStatus, canEdit }: { orgId: number; d: HomeOut; onOpenTask: (id: number) => void; doneStatus: (listId: number) => { name: string } | null; openStatus: (listId: number) => { name: string } | null; canEdit: (listId: number) => boolean }) {
+  const utils = trpc.useUtils();
+  const refresh = () => Promise.all([utils.pj.home.invalidate(), utils.pj.view.invalidate(), utils.pj.task.invalidate()]);
+  const up = trpc.pj.update.useMutation({ onSuccess: refresh });
+  const rank = (t: Row) => (t.closed ? 2 : t.required.length ? 0 : 1);
+  const cards = [...d.todayTasks].sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? "").localeCompare(b.dueDate ?? "") || a.id - b.id);
+  const done = cards.filter((t) => t.closed).length;
+  return (
+    <section className="gp-md" aria-label="My Day">
+      <div className="gp-md-h">
+        <div>
+          <span className="ld-small gp-md-crumb">My Day</span>
+          <h1 className="ld-hl gp-md-date">{fmtDay(d.today)}</h1>
+        </div>
+        {cards.length > 0 && (
+          <div className="gp-md-prog">
+            <b>{done} of {cards.length} Done</b>
+            <span className="gp-md-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / cards.length) * 100)}%` }} /></span>
+          </div>
+        )}
+      </div>
+      {!cards.length ? (
+        <div className="gp-hcard"><div className="gp-hempty">Nothing due today.</div></div>
+      ) : (
+        <div className="gp-md-grid">
+          {cards.map((t) => {
+            const late = !t.closed && t.dueDate && t.dueDate < d.today;
+            const fin = doneStatus(t.listId);
+            const back = openStatus(t.listId);
+            const big = !t.closed && t.required.length > 0;
+            const meta = [t.repeat ? `⟳ ${repeatShort(t.repeat)}` : t.listName, late ? `Late, due ${fmtShort(t.dueDate!)}` : t.time && !t.closed ? t.time.text : ""].filter(Boolean).join(" · ");
+            return (
+              <article key={t.id} className={`gp-md-card ${big ? "big" : ""} ${t.closed ? "done" : ""}`}>
+                <span className={`gp-md-meta ${late ? "late" : ""}`}>{meta}</span>
+                <button type="button" className="gp-md-name ld-hl" onClick={() => onOpenTask(t.id)}>{t.name}</button>
+                {t.closed ? (
+                  <span className="gp-md-ok"><span className="gp-md-sq" />Complete{t.closedAt ? ` at ${clock(t.closedAt)}` : ""}</span>
+                ) : big ? (
+                  <>
+                    <CardFields key={`${t.id}:${JSON.stringify(t.fields)}`} orgId={orgId} t={t} onSaved={refresh} />
+                    {t.missing.length > 0 && <span className="gp-md-need">Add the {t.missing.join(" or ")} to complete this task.</span>}
+                  </>
+                ) : null}
+                {big && t.last && (
+                  <span className="ld-small gp-md-last">Last one: <a className="gp-link" href={t.last.url} target="_blank" rel="noreferrer">{fmtShort(t.last.dueDate)}</a></span>
+                )}
+                <div className="gp-md-acts">
+                  {t.closed ? (
+                    <>
+                      <button type="button" className="ld-btn gp-md-btn" onClick={() => onOpenTask(t.id)}>Open</button>
+                      <button type="button" className="ld-btn gp-md-btn" disabled={!back || !canEdit(t.listId) || up.isPending} onClick={() => back && up.mutate({ organizationId: orgId, id: t.id, patch: { status: back.name } })}>Undo</button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="ld-btn p gp-md-btn" disabled={!fin || !canEdit(t.listId) || t.missing.length > 0 || up.isPending} onClick={() => fin && up.mutate({ organizationId: orgId, id: t.id, patch: { status: fin.name } })}>Mark Complete</button>
+                      <button type="button" className="ld-btn gp-md-btn" onClick={() => onOpenTask(t.id)}>Open</button>
+                    </>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      <ErrorLine error={up.error} />
+    </section>
   );
 }
 
@@ -124,6 +245,8 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
   const fixable = need.filter((t) => t.suggestion);
   const week = weekAll ? d.week : d.week.slice(0, 5);
   return (
+    <div className="gp-homewrap">
+    <MyDay orgId={orgId} d={d} onOpenTask={onOpenTask} doneStatus={doneStatus} openStatus={openStatus} canEdit={canEdit} />
     <div className="gp-home">
       <div className="gp-home-l">
         {need.length > 0 && (
@@ -132,7 +255,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
               <b>Needs attention <span className="ld-muted">{d.attentionTotal}</span></b>
               <span className="ld-small ld-muted">Your tasks with no date, past due, or moved 3 times</span>
             </div>
-            {need.map((t) => row({ ...t, closed: false }, t))}
+            {need.map((t) => row({ ...t, closed: false, closedAt: null, repeat: null, fields: {}, required: [], missing: [], last: null }, t))}
             {fixable.length > 0 && (
               <div className="gp-hsug">
                 <span style={{ minWidth: 0 }}>
@@ -154,10 +277,6 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
             <ErrorLine error={fix.error || up.error} />
           </section>
         )}
-        <section className="gp-hcard" aria-label="Today">
-          <div className="gp-hch"><b>Today <span className="ld-muted">{d.todayTasks.length}</span></b></div>
-          {d.todayTasks.length ? d.todayTasks.map((t) => row(t)) : <div className="gp-hempty">Nothing due today.</div>}
-        </section>
         <section className="gp-hcard" aria-label="Next 7 Days">
           <div className="gp-hch"><b>Next 7 days <span className="ld-muted">{d.week.length}</span></b></div>
           {d.week.length ? week.map((t) => row(t)) : <div className="gp-hempty">Nothing else due in the next 7 days.</div>}
@@ -213,6 +332,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
           {!d.projects.length && <div className="gp-hempty">No lists with tasks yet.</div>}
         </section>
       </div>
+    </div>
     </div>
   );
 }

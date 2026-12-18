@@ -3589,3 +3589,49 @@ html.ld-next .ld-nextbar .ld-names { display: flex; }
 }
 .pc-intro { display: flex; flex-direction: column; gap: 2px; background: var(--ld-accent-bg); border: 1px solid var(--ld-accent-line); border-radius: 10px; padding: 10px 12px; }
 .pc-cost { align-self: center; margin-left: auto; }
+
+/* My Day: today's tasks as cards at the top of Projects Home (2026-12-18). */
+.gp-homewrap { display: flex; flex-direction: column; gap: 18px; width: 100%; }
+.gp-md { display: flex; flex-direction: column; gap: 12px; }
+.gp-md-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.gp-md-crumb { font-weight: 600; }
+.gp-md-date { font-size: 32px; line-height: 1.1; margin: 2px 0 0; }
+.gp-md-prog { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.gp-md-bar { width: 220px; height: 10px; border-radius: 5px; background: var(--ld-faint2); overflow: hidden; display: block; }
+.gp-md-bar i { display: block; height: 100%; background: var(--ld-accent); }
+.gp-md-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.gp-md-card { background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 180px; min-width: 0; }
+.gp-md-card.big { grid-column: span 2; border: 2px solid var(--ld-accent); }
+.gp-md-card.done { background: var(--ld-accent-bg); }
+.gp-md-meta { font-size: 12.5px; font-weight: 600; }
+.gp-md-meta.late { color: var(--ld-bad); }
+.gp-md-name { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: var(--ld-ink); font-size: 22px; line-height: 1.15; }
+.gp-md-name:hover { text-decoration: underline; }
+.gp-md-ok { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; }
+.gp-md-sq { width: 10px; height: 10px; border-radius: 2px; background: #15803d; display: inline-block; }
+.gp-md-fields { display: flex; flex-direction: column; gap: 10px; }
+.gp-md-row { display: flex; flex-direction: column; gap: 4px; }
+.gp-md-in { display: flex; gap: 8px; align-items: center; }
+.gp-md-in > input { flex: 1; min-width: 0; height: 34px; }
+.gp-md-drop { border: 2px dashed var(--ld-line4); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.gp-md-need { font-size: 13px; font-weight: 700; color: var(--ld-bad); }
+.gp-md-last { font-weight: 600; }
+.gp-md-acts { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+.ld-btn.gp-md-btn { width: 120px; height: 34px; flex: none; }
+@media (max-width: 1100px) { .gp-md-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .gp-md-grid { grid-template-columns: minmax(0, 1fr); } .gp-md-card.big { grid-column: auto; } .gp-md-bar { width: 140px; } }
+
+/* A completed daily task: who and when, its recording, and the month (2026-12-18). */
+.gp-tdone { display: flex; align-items: center; gap: 10px; background: var(--ld-accent-bg); border: 1px solid var(--ld-accent-line); border-radius: 8px; padding: 10px 14px; font-weight: 700; font-size: 13.5px; margin: 4px 0 10px; }
+.gp-tdone-ck { width: 22px; height: 22px; border-radius: 5px; background: #15803d; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex: none; }
+.gp-tneed { background: var(--ld-bad-bg); color: var(--ld-bad); border: 1px solid var(--ld-bad); border-radius: 8px; padding: 9px 12px; font-weight: 700; font-size: 13px; margin: 4px 0 10px; }
+.gp-rec { border: 1px solid var(--ld-line); border-radius: 10px; overflow: hidden; margin: 4px 0 12px; background: var(--ld-surface); }
+.gp-rec-v { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
+.gp-rec-f { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; font-size: 13px; }
+.gp-rec-f a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gp-ser { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gp-ser > div { border: 1px solid var(--ld-line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; background: var(--ld-surface); }
+.gp-ser > div span { font-size: 12px; font-weight: 700; }
+.gp-ser .ld-num { font-size: 28px; }
+.gp-ser-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--ld-line2); font-size: 13px; }
+@media (max-width: 700px) { .gp-ser { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

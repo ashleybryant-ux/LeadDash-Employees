@@ -45,7 +45,37 @@ export type Repeat = {
   /** How many have been made so far, and whether this one already made its next one. */
   made?: number;
   spawned?: boolean;
+  /** Each new one starts with its custom fields empty (yesterday's link stays on yesterday's task). */
+  fresh?: boolean;
+  /** Custom field ids: at least one of them must be filled before the task can be completed. */
+  required?: string[];
+  /** "HH:MM" in the assignee's own time zone: their "You have a task today" notice on the due date. */
+  notifyAt?: string;
+  /** "HH:MM" in the assignee's own time zone: a reminder on the due date while a required field is empty. */
+  remindAt?: string;
+  /** Who else hears about it: the workspace's owners and admins, when a day is missed, each time it's completed, or both. */
+  tell?: "none" | "missed" | "done" | "both";
 };
+
+export const TELLS = ["none", "missed", "done", "both"] as const;
+const hhmm = (s: string | null | undefined) => (s && /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : undefined);
+
+/** True when a custom field holds something: text, a number, a checked box, files or people. */
+export function filled(v: unknown) {
+  if (v === null || v === undefined || v === false) return false;
+  if (Array.isArray(v)) return v.length > 0;
+  return String(v).trim() !== "";
+}
+
+/** The names of a repeating task's required fields when none of them is filled yet; [] when it can be completed. */
+export function missingRequired(r: Repeat | null, fields: Record<string, unknown>, defs: FieldDef[]) {
+  const ids = (r?.required ?? []).filter((id) => defs.some((f) => f.id === id));
+  if (!ids.length || ids.some((id) => filled(fields[id]))) return [];
+  return ids.map((id) => defs.find((f) => f.id === id)!.name);
+}
+
+/** "Recording Link or Recording File" */
+export const orText = (names: string[]) => (names.length <= 2 ? names.join(" or ") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`);
 
 export const DEFAULT_STATUSES: StatusDef[] = [
   { name: "to do", color: "#87909e", type: "open" },
@@ -400,7 +430,13 @@ export async function detail(orgId: number, v: Viewer, id: number) {
   const other = (tid: number) => all.find((x) => x.id === tid);
   const entries = db.work.time.where(orgId, "taskId", id).sort((a, b) => b.id - a.id);
   return {
-    task: { ...taskRow(t, all, c, goals, list.name), description: t.description, checklistItems: parse<CheckItem[]>(t.checklist, []), createdBy: t.createdBy, createdAt: t.createdAt },
+    task: { ...taskRow(t, all, c, goals, list.name), description: t.description, checklistItems: parse<CheckItem[]>(t.checklist, []), createdBy: t.createdBy, createdAt: t.createdAt, closedAt: t.closedAt },
+    /** Who completed it and when (the last move into its done status). */
+    completed: t.closedAt ? { at: t.closedAt, by: [...comments].reverse().find((x) => x.kind === "activity" && x.body.endsWith(` to ${t.status}`))?.authorName ?? null } : null,
+    /** A repeating task's days: this month's counts and the earlier ones. */
+    series: t.repeat ? await (await import("./pjDaily")).seriesSummary(orgId, t) : null,
+    /** The required fields still empty ([] when it can be completed). */
+    missing: missingRequired(t.repeat ? parse<Repeat | null>(t.repeat, null) : null, parse<Record<string, unknown>>(t.fields, {}), fieldsOf(orgId, list)),
     parent: parent ? { id: parent.id, name: parent.name } : null,
     list: { id: list.id, name: list.name, folderName: folder?.name ?? null, statuses: statusesOf(list), fields: fieldsOf(orgId, list) },
     level,
@@ -467,10 +503,15 @@ const cleanRepeat = (r: Repeat | null | undefined): string => {
     keep: { subtasks: !!r.keep?.subtasks, checklist: !!r.keep?.checklist, assignees: r.keep?.assignees !== false, comments: !!r.keep?.comments },
     made: r.made ?? 1,
     spawned: !!r.spawned,
+    ...(r.fresh ? { fresh: true } : {}),
+    ...(r.required?.length ? { required: Array.from(new Set(r.required.map(String))).slice(0, 10) } : {}),
+    ...(hhmm(r.notifyAt) ? { notifyAt: r.notifyAt } : {}),
+    ...(hhmm(r.remindAt) ? { remindAt: r.remindAt } : {}),
+    ...(r.tell && r.tell !== "none" && TELLS.includes(r.tell) ? { tell: r.tell } : {}),
   });
 };
 
-export async function createTask(orgId: number, input: TaskInput & { listId: number; parentId?: number | null; name: string }, by: Actor, opts: { quiet?: boolean } = {}) {
+export async function createTask(orgId: number, input: TaskInput & { listId: number; parentId?: number | null; name: string }, by: Actor, opts: { quiet?: boolean; noNotice?: boolean } = {}) {
   const list = mustList(orgId, input.listId);
   const name = input.name.trim().slice(0, 300);
   if (!name) throw new TRPCError({ code: "BAD_REQUEST", message: "Name the task." });
@@ -501,7 +542,7 @@ export async function createTask(orgId: number, input: TaskInput & { listId: num
   });
   if (!opts.quiet) activity(orgId, t.id, by, `${by.name} created this task`);
   await runAutomations(orgId, t, { on: "created" });
-  await assigned(orgId, t, [], input.assignees ?? [], by);
+  await assigned(orgId, t, [], input.assignees ?? [], by, { noNotice: opts.noNotice });
   return db.work.tasks.get(orgId, t.id)!;
 }
 
@@ -545,6 +586,13 @@ export async function updateTask(orgId: number, id: number, patch: TaskInput, by
     said.push(`moved this from ${t.status} to ${patch.status}`);
   }
   if (set.status !== undefined) set.closedAt = isClosed(list, set.status) ? t.closedAt ?? new Date() : null;
+  // A repeating task with required fields can't be completed until one of them is filled.
+  if (set.closedAt && !t.closedAt && t.repeat) {
+    const r = parse<Repeat | null>(patch.repeat !== undefined ? cleanRepeat(patch.repeat) : t.repeat, null);
+    const vals = patch.fields ?? parse<Record<string, unknown>>(t.fields, {});
+    const missing = missingRequired(r, vals, fieldsOf(orgId, list));
+    if (missing.length) throw new TRPCError({ code: "BAD_REQUEST", message: `Add the ${orText(missing)} before completing this task.` });
+  }
   if (patch.priority !== undefined && patch.priority !== t.priority) {
     set.priority = patch.priority;
     said.push(patch.priority ? `set the priority to ${patch.priority}` : "cleared the priority");
@@ -688,6 +736,7 @@ async function closed(orgId: number, t: PjTask, by: Actor) {
   // A task that repeats when done makes its next one.
   const r = t.repeat ? parse<Repeat | null>(t.repeat, null) : null;
   if (r && r.mode === "done" && !r.spawned) await spawnNext(orgId, t, by);
+  if (r && (r.tell === "done" || r.tell === "both")) await (await import("./pjDaily")).tellDone(orgId, t, by);
   // Tasks waiting on this one may be free now.
   for (const l of db.work.links.where(orgId, "otherId", t.id)) {
     if (l.kind !== "waits") continue;
@@ -752,14 +801,15 @@ export async function spawnNext(orgId: number, t: PjTask, by: Actor) {
       tags: parse<string[]>(t.tags, []),
       assignees: r.keep.assignees ? parse<Assignee[]>(t.assignees, []) : [],
       watchers: parse<Assignee[]>(t.watchers, []),
-      fields: parse<Record<string, unknown>>(t.fields, {}),
+      fields: r.fresh ? {} : parse<Record<string, unknown>>(t.fields, {}),
       checklist: r.keep.checklist ? parse<CheckItem[]>(t.checklist, []).map((x) => ({ text: x.text, done: false })) : [],
       goalId: t.goalId,
       status: statusesOf(list)[0].name,
       repeat: { ...r, made, spawned: false },
     },
     by,
-    { quiet: true }
+    // With a notice time, the person hears about it on its own day at that time, not the day it's made.
+    { quiet: true, noNotice: !!r.notifyAt }
   );
   activity(orgId, next.id, { type: "system", id: null, name: "Projects" }, `Made from the last "${t.name}" (repeats ${repeatText(r)})`);
   if (r.keep.subtasks)
@@ -808,10 +858,10 @@ export function removeLink(orgId: number, linkId: number) {
 // Assigning people and employees
 // ==========================================
 
-async function assigned(orgId: number, t: PjTask, before: Assignee[], after: Assignee[], by: Actor) {
+async function assigned(orgId: number, t: PjTask, before: Assignee[], after: Assignee[], by: Actor, opts: { noNotice?: boolean } = {}) {
   const added = after.filter((a) => !before.some((b) => b.type === a.type && b.id === a.id));
   if (!added.length || t.closedAt) return;
-  const users = added.filter((a) => a.type === "user" && !(by.type === "user" && by.id === a.id)).map((a) => a.id);
+  const users = opts.noNotice ? [] : added.filter((a) => a.type === "user" && !(by.type === "user" && by.id === a.id)).map((a) => a.id);
   if (users.length) await notify(orgId, "task_assigned", { title: `${by.name} assigned you a task`, body: `${t.name}${t.dueDate ? `, due ${fmtYmd(t.dueDate)}` : ""}`, url: `/projects?task=${t.id}` }, { only: users }).catch(() => null);
   const people = await owners(orgId);
   // An employee someone else assigned starts on it; one that assigned itself is already working.

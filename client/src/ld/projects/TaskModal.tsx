@@ -77,9 +77,17 @@ export function TaskModal({ orgId, id, onClose, onOpen, onEditFields, onSaveTemp
   );
 }
 
+/** Every half hour from 5:00 AM to 10:00 PM, for notice and reminder times. */
+const TIMES = Array.from({ length: 35 }, (_, i) => {
+  const m = 5 * 60 + i * 30;
+  const h = Math.floor(m / 60);
+  const v = `${String(h).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  return { v, label: `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}` };
+});
 const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DAY_SHORT = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
 export function repeatText(r: Repeat, short = false) {
+  if (r.unit === "week" && r.every === 1 && (r.days ?? []).join(",") === "1,2,3,4,5") return "Every Weekday";
   if (r.unit === "week" && r.days?.length) {
     if (short && r.every === 1 && r.days.length === 1) return DAY_SHORT[r.days[0]];
     return `Every ${r.every > 1 ? `${r.every} weeks on ` : ""}${r.days.map((x) => DAY[x]).join(", ")}`;
@@ -150,7 +158,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
       </div>
         <span className="ld-row">
           {canEdit && doneStatus && t.status !== doneStatus.name && (
-            <button type="button" className="ld-btn sm" disabled={up.isPending} onClick={() => up.mutate({ organizationId: orgId, id: t.id, patch: { status: doneStatus.name } })}>Mark Done</button>
+            <button type="button" className="ld-btn sm" disabled={up.isPending || d.missing.length > 0} title={d.missing.length ? `Add the ${d.missing.join(" or ")} first` : undefined} onClick={() => up.mutate({ organizationId: orgId, id: t.id, patch: { status: doneStatus.name } })}>Mark Done</button>
           )}
           {meW && canComment && (
             <button type="button" className="ld-btn sm" aria-pressed={watching} onClick={() => up.mutate({ organizationId: orgId, id: t.id, patch: { watchers: watching ? t.watchers.filter((w) => !(w.type === "user" && w.id === meW.id)) : [...t.watchers, meW] } })}>
@@ -178,6 +186,9 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
         {t.blocked && <span className="gp-xpill red">Waiting</span>}
       </div>
       <h2 className="gp-tt">{t.name}</h2>
+      {d.completed && <div className="gp-tdone"><span className="gp-tdone-ck">✓</span>Completed{d.completed.by ? ` by ${d.completed.by}` : ""} on {fmtDone(d.completed.at)}{t.dueDate ? (doneDay(d.completed.at) <= t.dueDate ? " (on time)" : " (late)") : ""}</div>}
+      {!t.closed && d.missing.length > 0 && <div className="gp-tneed">Add the {d.missing.join(" or ")} before this task can be completed.</div>}
+      <Recording orgId={orgId} d={d} />
       <div className="gp-tf2">
         <span>Assignees</span>
         <span><AssigneeCell q={q} t={t} max={6} label /></span>
@@ -223,6 +234,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
         <b className="gp-sub-h">Description</b>
         {d.task.description ? <p className="gp-desc">{d.task.description}</p> : <span className="ld-small ld-muted">No description.</span>}
       </div>
+      {d.series && <Series orgId={orgId} d={d} onOpen={onOpen} canComment={canComment} manager={me.data?.role === "owner" || me.data?.role === "admin"} />}
       <Waits orgId={orgId} d={d} canEdit={canEdit} onOpen={onOpen} person={person} refresh={refresh} />
       <Linked orgId={orgId} d={d} canEdit={canEdit} onOpen={onOpen} refresh={refresh} />
       <TimeBox orgId={orgId} d={d} canEdit={canEdit} me={meW} person={person} refresh={refresh} />
@@ -274,6 +286,97 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
       </div>
       <ErrorLine error={up.error || create.error || attach.error || detach.error} />
     </>
+  );
+}
+
+
+const fmtDone = (at: Date | string) => {
+  const x = new Date(at);
+  return `${x.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} at ${x.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+};
+const doneDay = (at: Date | string) => new Date(at).toLocaleDateString("en-CA");
+
+/** A link that can play on the page: YouTube, Loom, Vimeo and Google Drive. Others open in a new window. */
+export function embedUrl(url: string): string | null {
+  const u = url.trim();
+  let m = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/.exec(u);
+  if (m) return `https://www.youtube.com/embed/${m[1]}`;
+  m = /loom\.com\/(?:share|embed)\/([\w-]+)/.exec(u);
+  if (m) return `https://www.loom.com/embed/${m[1]}`;
+  m = /vimeo\.com\/(\d+)/.exec(u);
+  if (m) return `https://player.vimeo.com/video/${m[1]}`;
+  m = /drive\.google\.com\/file\/d\/([\w-]+)/.exec(u);
+  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
+  return null;
+}
+
+/** The recording (or other link or file) in a repeating task's required fields, played on the task when it can be. */
+function Recording({ d }: { orgId: number; d: Detail }) {
+  const ids = d.task.repeat?.required ?? [];
+  if (!ids.length) return null;
+  for (const f of d.list.fields.filter((x) => ids.includes(x.id))) {
+    const v = d.task.fields[f.id];
+    if (f.type === "files" && Array.isArray(v) && v.length) {
+      const file = v[0] as { name: string; url: string; kind?: string };
+      const video = file.kind === "video" || /\.(mp4|mov|webm|m4v)$/i.test(file.name);
+      const audio = file.kind === "audio" || /\.(mp3|m4a|wav|ogg)$/i.test(file.name);
+      return (
+        <div className="gp-rec">
+          {video ? <video className="gp-rec-v" src={file.url} controls preload="metadata" /> : audio ? <audio src={file.url} controls style={{ width: "100%" }} /> : null}
+          <div className="gp-rec-f"><b>{f.name}</b><a className="gp-link" href={file.url} target="_blank" rel="noreferrer">{video || audio ? "Open in New Window" : file.name}</a></div>
+        </div>
+      );
+    }
+    if (typeof v === "string" && /^https?:\/\//i.test(v.trim())) {
+      const src = embedUrl(v);
+      return (
+        <div className="gp-rec">
+          {src && <iframe className="gp-rec-v" src={src} title={f.name} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />}
+          <div className="gp-rec-f"><b>{f.name}</b><a className="gp-link" href={v.trim()} target="_blank" rel="noreferrer">{src ? "Open in New Window" : v.trim()}</a></div>
+        </div>
+      );
+    }
+  }
+  return null;
+}
+
+/** A repeating task's month: completed, missed, on time, days in a row, the earlier days, and feedback. */
+function Series({ orgId, d, onOpen, canComment, manager }: { orgId: number; d: Detail; onOpen: (id: number) => void; canComment: boolean; manager: boolean }) {
+  const utils = trpc.useUtils();
+  const [text, setText] = React.useState("");
+  const send = trpc.pj.feedback.useMutation({ onSuccess: async () => { setText(""); await utils.pj.task.invalidate(); } });
+  const s = d.series!;
+  return (
+    <div className="gp-xsec">
+      <b className="gp-sub-h">This Month</b>
+      <div className="gp-ser">
+        <div><span>Completed</span><b className="ld-num">{s.completed}</b></div>
+        <div><span>Missed</span><b className="ld-num" style={s.missed ? { color: "var(--ld-bad)" } : undefined}>{s.missed}</b></div>
+        <div><span>On Time</span><b className="ld-num">{s.onTime}</b></div>
+        <div><span>In a Row</span><b className="ld-num">{s.streak}</b></div>
+      </div>
+      {s.earlier.length > 0 && (
+        <>
+          <b className="gp-sub-h" style={{ marginTop: 10 }}>Earlier Days</b>
+          {s.earlier.map((x) => (
+            <div key={x.id} className="gp-ser-row">
+              <button type="button" className="gp-link" style={{ textAlign: "left" }} onClick={() => onOpen(x.id)}>{fmtYmd(x.dueDate)}</button>
+              <span>{x.link ? <a className="gp-link" href={x.link} target="_blank" rel="noreferrer">View Link</a> : x.closed ? "Completed" : x.dueDate < d.today ? <span style={{ color: "var(--ld-bad)", fontWeight: 700 }}>Missed</span> : "Not done yet"}</span>
+            </div>
+          ))}
+        </>
+      )}
+      {d.task.closed && canComment && manager && (
+        <>
+          <b className="gp-sub-h" style={{ marginTop: 10 }}>Your Feedback</b>
+          <input className="ld-in" aria-label="Feedback" placeholder="Write feedback. They get a notice when you send it." value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="ld-row" style={{ marginTop: 8 }}>
+            <button type="button" className="ld-btn p" style={{ width: 140 }} disabled={!text.trim() || send.isPending} onClick={() => send.mutate({ organizationId: orgId, taskId: d.task.id, body: text })}>Send Feedback</button>
+          </div>
+          <ErrorLine error={send.error} />
+        </>
+      )}
+    </div>
   );
 }
 
@@ -686,6 +789,47 @@ function EditTask({ orgId, d, onDone, onClose }: { orgId: number; d: Detail; onD
                 </label>
               ))}
             </span>
+            <label htmlFor="te-fresh">Field values</label>
+            <select id="te-fresh" className="ld-in xs" style={{ width: 240 }} value={r.fresh ? "fresh" : "copy"} onChange={(e) => setR({ fresh: e.target.value === "fresh" })}>
+              <option value="copy">Copy from the last one</option>
+              <option value="fresh">Start empty each time</option>
+            </select>
+            <span>Needed to complete</span>
+            <span className="ld-row ld-small" style={{ flexWrap: "wrap", gap: 14 }}>
+              {d.list.fields.filter((x) => x.type !== "formula" && x.type !== "progress").map((x) => {
+                const on = (r.required ?? []).includes(x.id);
+                return (
+                  <label key={x.id} className="ld-row">
+                    <input type="checkbox" className="gp-cbx" checked={on} onChange={() => setR({ required: on ? (r.required ?? []).filter((y) => y !== x.id) : [...(r.required ?? []), x.id] })} /> {x.name}
+                  </label>
+                );
+              })}
+              {!d.list.fields.length && <span className="ld-muted">Add a field to the list first, like a Recording Link.</span>}
+              {(r.required ?? []).length > 1 && <span className="ld-muted">Any one of these</span>}
+            </span>
+            <label htmlFor="te-notify">Notify at</label>
+            <span className="ld-row" style={{ flexWrap: "wrap" }}>
+              <select id="te-notify" className="ld-in xs" style={{ width: 150 }} value={r.notifyAt ?? ""} onChange={(e) => setR({ notifyAt: e.target.value || undefined })}>
+                <option value="">When it's made</option>
+                {TIMES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}
+              </select>
+              <span className="ld-small">On its day, in the person's own time zone</span>
+            </span>
+            <label htmlFor="te-remind">Remind at</label>
+            <span className="ld-row" style={{ flexWrap: "wrap" }}>
+              <select id="te-remind" className="ld-in xs" style={{ width: 150 }} value={r.remindAt ?? ""} onChange={(e) => setR({ remindAt: e.target.value || undefined })}>
+                <option value="">No reminder</option>
+                {TIMES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}
+              </select>
+              <span className="ld-small">Only while a needed field is empty</span>
+            </span>
+            <label htmlFor="te-tell">Tell owners and admins</label>
+            <select id="te-tell" className="ld-in xs" style={{ width: 240 }} value={r.tell ?? "none"} onChange={(e) => setR({ tell: e.target.value as Repeat["tell"] })}>
+              <option value="none">No</option>
+              <option value="missed">When a day is missed</option>
+              <option value="done">Each time it's completed</option>
+              <option value="both">Both</option>
+            </select>
           </>
         )}
         <span>Assignees</span>

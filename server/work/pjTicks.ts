@@ -8,14 +8,19 @@ import { doAction, parse, runAutomations, spawnNext, type Action, type Repeat, t
  * - due-date and overdue automations (each fires once per task),
  * - scheduled automations (every day, weekday, or a day of the week at a time),
  * - repeating tasks set to repeat on schedule, made when their date arrives,
- * - task times that ended with the task still open (Find time).
+ * - task times that ended with the task still open (Find time),
+ * - daily responsibilities' notices, reminders and missed days (pjDaily).
+ *
+ * A quiet workspace runs no automations, but people's own repeating tasks
+ * and their notices still run: they use no AI.
  */
 export async function projectsTicks(now = new Date()) {
   for (const orgId of db.orgsWithProjects()) {
-    // A quiet workspace runs no automations or repeating tasks on its own; tasks still get their times below.
-    if (db.isQuiet(orgId)) continue;
     try {
-      await tickOrg(orgId, now);
+      // A quiet workspace runs no automations or employee work on its own; people's repeating tasks still come.
+      if (db.isQuiet(orgId)) await repeatTick(orgId, now, true);
+      else await tickOrg(orgId, now);
+      await (await import("./pjDaily")).dailyTick(orgId, now);
     } catch (err) {
       console.warn("[projects] check failed:", err instanceof Error ? err.message : err);
     }
@@ -61,11 +66,17 @@ export async function tickOrg(orgId: number, now = new Date()) {
     }
   }
 
-  // Repeating on schedule: the next one is made when this one's date arrives, done or not.
-  for (const t of tasks) {
+  await repeatTick(orgId, now, false);
+}
+
+/** Repeating on schedule: the next one is made when this one's date arrives, done or not. peopleOnly skips tasks an AI employee is on. */
+export async function repeatTick(orgId: number, now = new Date(), peopleOnly = false) {
+  const today = todayYmd(await zoneOf(orgId), now);
+  for (const t of db.work.tasks.all(orgId)) {
     if (!t.repeat) continue;
     const rep = parse<Repeat | null>(t.repeat, null);
     if (!rep || rep.mode !== "schedule" || rep.spawned) continue;
+    if (peopleOnly && parse<{ type: string }[]>(t.assignees, []).some((a) => a.type === "employee")) continue;
     const at = t.dueDate ?? t.startDate;
     if (!at || at > today) continue;
     await spawnNext(orgId, t, { type: "system", id: null, name: "Projects" });
