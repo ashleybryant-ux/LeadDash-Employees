@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
 import { BottomNav, ErrorLine, Rail, Switcher } from "../ui";
+import { leftBehind } from "@shared/pjWhere";
 import { Menu } from "../goals/shared";
 import type { Outputs } from "../types";
 import { Tree, type Ask } from "../projects/Tree";
@@ -348,6 +349,19 @@ export default function Projects() {
   const title = where.scope === "list" ? data?.list?.name ?? "" : where.scope === "mine" ? "My tasks" : where.scope === "all" ? "All tasks" : where.scope === "home" ? "Home" : where.scope === "import" ? "Import from ClickUp" : isFolder ? folderRow?.name ?? data?.folder?.name ?? "" : "Everything";
   const crumb = where.scope === "list" && data?.list?.folderName ? `${data.list.folderName} /` : isFolder ? `${currentOrg?.name ?? ""} /` : "";
   const assignees = Array.from(new Map((data?.tasks ?? []).flatMap((t) => t.assignees).map((a) => [`${a.type}:${a.id}:${a.name}`, a])).values());
+  // Changing the workspace: a list, folder, doc, whiteboard, form, dashboard or portfolio left open belongs to the
+  // workspace just left, so the page goes Home there. Opening something from Other Workspaces picks its own place and is kept.
+  const lastSeen = React.useRef({ org: currentOrgId, where, fromLink: !!new URLSearchParams(window.location.search).get("org") });
+  React.useEffect(() => {
+    const was = lastSeen.current;
+    lastSeen.current = { org: currentOrgId, where, fromLink: false };
+    if (!leftBehind(was.org, currentOrgId, was.where, where, was.fromLink)) return;
+    setWhere({ scope: "home" });
+    setTaskId(null);
+    setTaskFull(false);
+    setSelected(new Set());
+    setCur({ kind: "list", savedId: null });
+  }, [currentOrgId, where]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (w: Where) => {
     setWhere(w);
     setTaskId(null);

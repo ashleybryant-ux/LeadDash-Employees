@@ -867,6 +867,8 @@ select.gp-fb { max-width: 150px; text-overflow: ellipsis; }
 /* The main menu: a white side menu with the workspace on top and every section by name. */
 :root { --ld-railw: 232px; }
 .ld-rail { width: var(--ld-railw); flex-shrink: 0; box-sizing: border-box; background: var(--ld-surface); border-right: 1px solid var(--ld-line); display: flex; flex-direction: column; gap: 14px; padding: 16px 12px; position: sticky; top: 0; align-self: flex-start; z-index: 20; }
+/* With the workspace list or the account menu open, the rail sits over the page beside it (the Project Management tree is at 25). */
+.ld-rail.pop { z-index: 96; }
 .ld-rail-ws { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px; border: 0; border-radius: 10px; background: none; font: inherit; color: var(--ld-ink); text-align: left; cursor: pointer; }
 .ld-rail-ws:hover { background: var(--ld-hover); }
 .ld-rail-wsn { display: block; font-weight: 700; font-size: 15px; line-height: 1.25; }

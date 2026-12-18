@@ -182,7 +182,7 @@ export function Rail({ active }: { active: RailKey }) {
   return (
     <>
     <NextUpBar />
-    <nav aria-label="Main" className="ld-rail">
+    <nav aria-label="Main" className={`ld-rail ${switcher || menu ? "pop" : ""}`}>
       <button type="button" className="ld-rail-ws" aria-label="Switch Workspace" aria-haspopup="menu" aria-expanded={switcher} onClick={() => setSwitcher((v) => !v)}>
         {currentOrg ? <OrgLogo name={currentOrg.name} src={currentOrg.logoUrl} size={36} /> : <img src="/brand/icon.png" alt="" width={36} height={36} style={{ display: "block", width: 36, height: 36, borderRadius: 9, flexShrink: 0 }} />}
         <span style={{ minWidth: 0, flex: 1 }}>
