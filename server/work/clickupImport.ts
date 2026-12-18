@@ -119,19 +119,22 @@ async function run(srcOrg: number, importId: number, picks: Pick[], by: { id: nu
     const folders = (await cu(srcOrg, `/space/${pick.spaceId}/folder?archived=false`)).folders ?? [];
     const loose = (await cu(srcOrg, `/space/${pick.spaceId}/list?archived=false`)).lists ?? [];
     // The first Space going to a workspace keeps its folders as they are (the one named like the workspace first);
-    // another Space's folders carry its name.
+    // another Space going to Projects becomes a Space of its own; one going to Goals has folders that carry its name.
     const toHere = picks.filter((p) => p.orgId === pick.orgId && p.mode === "projects");
     const named = toHere.find((p) => org.name.toLowerCase().includes(p.name.toLowerCase().replace(/,? inc\.?$/, "").trim()) || p.name.toLowerCase().includes(org.name.toLowerCase()));
-    const main = pick.mode === "projects" && (named ?? toHere[0])?.spaceId === pick.spaceId;
-    const folderName = (n: string) => (main ? n : `${pick.name}: ${n}`);
+    const own = named ?? (toHere[0]?.spaceId === pick.spaceId && firstIsOwn(pick.orgId, folders.map((f: any) => ({ cuId: String(f.id), name: String(f.name) })), loose.map((l: any) => String(l.id))) ? toHere[0] : undefined);
+    const main = pick.mode === "projects" && own?.spaceId === pick.spaceId;
+    // Another Space brought into Projects becomes a Space here, and its folders keep their own names.
+    const space = pick.mode === "projects" && !main ? spaceFor(pick.orgId, pick.name, by.name) : null;
+    const folderName = (n: string) => (main || space ? n : `${pick.name}: ${n}`);
     const jobs: { list: any; folderId: number | null; cycle?: { name: string; start: string | null; end: string | null } }[] = [];
     for (let i = 0; i < folders.length; i++) {
       const f = folders[i];
-      const folder = upsertFolder(pick.orgId, String(f.id), folderName(String(f.name)), FOLDER_COLORS[i % FOLDER_COLORS.length], counts);
+      const folder = upsertFolder(pick.orgId, String(f.id), folderName(String(f.name)), FOLDER_COLORS[i % FOLDER_COLORS.length], counts, space?.id ?? null);
       for (const l of f.lists ?? []) jobs.push({ list: l, folderId: folder.id, cycle: pick.mode === "goals" ? cycleOf(String(f.name)) : undefined });
     }
     if (loose.length) {
-      const holder = main ? null : upsertFolder(pick.orgId, `space-${pick.spaceId}`, pick.name, FOLDER_COLORS[folders.length % FOLDER_COLORS.length], counts);
+      const holder = main ? null : upsertFolder(pick.orgId, `space-${pick.spaceId}`, pick.name, FOLDER_COLORS[folders.length % FOLDER_COLORS.length], counts, space?.id ?? null);
       for (const l of loose) jobs.push({ list: l, folderId: holder?.id ?? null });
     }
     for (const job of jobs) {
@@ -174,11 +177,38 @@ function byClickup<T extends { clickupId: string | null }>(rows: T[], id: string
   return rows.find((r) => r.clickupId === id) ?? null;
 }
 
-function upsertFolder(orgId: number, cuId: string, name: string, color: string, counts: Counts) {
+/**
+ * The Space a ClickUp Space's folders go under when it is not the workspace's
+ * own: found by name, else added. A Space the import adds is private (owners
+ * and admins only) until someone opens it up, because a ClickUp Space such as
+ * a personal one may not be meant for the whole team.
+ */
+function spaceFor(orgId: number, name: string, by: string) {
+  const n = name.trim().slice(0, 80);
+  const all = db.work.spaces.all(orgId);
+  return all.find((s) => s.name.trim().toLowerCase() === n.toLowerCase()) ?? db.work.spaces.insert({ organizationId: orgId, name: n, color: SPACE_COLORS[all.length % SPACE_COLORS.length], private: true, sort: all.length, createdBy: by });
+}
+const SPACE_COLORS = ["#1d4e89", "#b4472b", "#6b3fa0", "#0b6e7a", "#8a4b08", "#3f4e48"];
+
+/**
+ * With no Space named like the workspace, the first Space is the workspace's
+ * own only when the workspace is empty, or when that Space came over as its
+ * own before (its folders sit outside every Space under their own names).
+ * A Space added later to a workspace that already has work becomes a Space.
+ */
+function firstIsOwn(orgId: number, folders: { cuId: string; name: string }[], looseLists: string[]) {
+  const fs = db.work.folders.all(orgId);
+  const ls = db.work.lists.all(orgId);
+  if (!fs.length && !ls.length) return true;
+  return folders.some((f) => fs.some((x) => x.clickupId === f.cuId && !x.spaceId && x.name === f.name.slice(0, 80))) || looseLists.some((id) => ls.some((x) => x.clickupId === id && x.folderId == null));
+}
+
+function upsertFolder(orgId: number, cuId: string, name: string, color: string, counts: Counts, spaceId: number | null = null) {
   const have = byClickup(db.work.folders.all(orgId), cuId);
-  if (have) return db.work.folders.update(orgId, have.id, { name: name.slice(0, 80) })!;
+  // A folder someone already filed in a Space stays where they put it.
+  if (have) return db.work.folders.update(orgId, have.id, { name: name.slice(0, 80), ...(spaceId && !have.spaceId ? { spaceId } : {}) })!;
   counts.folders++;
-  return db.work.folders.insert({ organizationId: orgId, name: name.slice(0, 80), color, clickupId: cuId, sort: db.work.folders.all(orgId).length });
+  return db.work.folders.insert({ organizationId: orgId, name: name.slice(0, 80), color, clickupId: cuId, spaceId, sort: db.work.folders.all(orgId).length });
 }
 
 function upsertList(orgId: number, cuId: string, name: string, folderId: number | null, description: string, statuses: StatusDef[], fields: FieldDef[], counts: Counts) {
@@ -475,8 +505,14 @@ async function runCsv(orgId: number, importId: number, rows: CsvRow[], picks: Pi
     // Folders and lists in this Space, in the order they first appear.
     const toHere = picks.filter((p) => p.orgId === pick.orgId && p.mode === "projects");
     const named = toHere.find((p) => org.name.toLowerCase().includes(p.name.toLowerCase().replace(/,? inc\.?$/, "").trim()) || p.name.toLowerCase().includes(org.name.toLowerCase().replace(/,? inc\.?$/, "").trim()));
-    const main = pick.mode === "projects" && (named ?? toHere[0])?.spaceId === pick.spaceId;
-    const folderName = (n: string) => (main ? n : `${pick.name}: ${n}`);
+    const top = (r: CsvRow) => j<string[]>(r["Folder Name/Path"], [])[0] ?? "";
+    const csvListId = (r: CsvRow) => (r["Home Location ID"] && r["Home Location ID"] !== "null" ? r["Home Location ID"] : `csv:${pick.spaceId}:${top(r)}/${r["List Name"]}`);
+    const csvFolders = Array.from(new Set(mine.map(top).filter(Boolean))).map((f) => ({ cuId: `csv:${pick.spaceId}:${f}`, name: f }));
+    const own = named ?? (toHere[0]?.spaceId === pick.spaceId && firstIsOwn(pick.orgId, csvFolders, Array.from(new Set(mine.filter((r) => !top(r)).map(csvListId)))) ? toHere[0] : undefined);
+    const main = pick.mode === "projects" && own?.spaceId === pick.spaceId;
+    // Another Space brought into Projects becomes a Space here, and its folders keep their own names.
+    const space = pick.mode === "projects" && !main ? spaceFor(pick.orgId, pick.name, by.name) : null;
+    const folderName = (n: string) => (main || space ? n : `${pick.name}: ${n}`);
     const folderIds = new Map<string, number | null>();
     const listIds = new Map<string, PjList>();
     let fi = 0;
@@ -485,8 +521,8 @@ async function runCsv(orgId: number, importId: number, rows: CsvRow[], picks: Pi
       const listKey = `${folder}/${r["List Name"]}`;
       if (listIds.has(listKey)) continue;
       if (!folderIds.has(folder)) {
-        if (folder) folderIds.set(folder, upsertFolder(pick.orgId, `csv:${pick.spaceId}:${folder}`, folderName(folder), FOLDER_COLORS[fi++ % FOLDER_COLORS.length], counts).id);
-        else folderIds.set(folder, main ? null : upsertFolder(pick.orgId, `space-${pick.spaceId}`, pick.name, FOLDER_COLORS[fi++ % FOLDER_COLORS.length], counts).id);
+        if (folder) folderIds.set(folder, upsertFolder(pick.orgId, `csv:${pick.spaceId}:${folder}`, folderName(folder), FOLDER_COLORS[fi++ % FOLDER_COLORS.length], counts, space?.id ?? null).id);
+        else folderIds.set(folder, main ? null : upsertFolder(pick.orgId, `space-${pick.spaceId}`, pick.name, FOLDER_COLORS[fi++ % FOLDER_COLORS.length], counts, space?.id ?? null).id);
       }
       const inList = mine.filter((x) => (j<string[]>(x["Folder Name/Path"], [])[0] ?? "") === folder && x["List Name"] === r["List Name"]);
       const listCuId = r["Home Location ID"] && r["Home Location ID"] !== "null" ? r["Home Location ID"] : `csv:${pick.spaceId}:${listKey}`;

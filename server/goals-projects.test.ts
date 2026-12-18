@@ -260,6 +260,68 @@ describe("Moving from ClickUp", () => {
     expect(db.work.lists.all(orgId)).toHaveLength(4);
     expect(db.work.comments.where(orgId, "taskId", t1.id).filter((c) => c.kind === "comment")).toHaveLength(1);
   });
+  it("a second ClickUp Space brought into Projects becomes a private Space with its folders under their own names; running it again adds nothing", async () => {
+    const { orgId, owner } = await makeWorkspace("pj-import-spaces");
+    const mate = await makeUser("mate@pj-import-spaces.test", "user", "Dana Ruiz");
+    await db.addOrganizationMember({ organizationId: orgId, userId: mate.id, role: "member" });
+    const integrations = await import("./integrations");
+    vi.spyOn(integrations, "clickupSettings").mockResolvedValue({ teamId: "1", teamName: "Workspace", userId: 1, userEmail: null, spaces: [], spaceId: null, spaceName: null });
+    const api: Record<string, unknown> = {
+      "/space/10/folder?archived=false": { folders: [{ id: "100", name: "Launches", lists: [{ id: "1000", name: "Spring" }] }] },
+      "/space/10/list?archived=false": { lists: [] },
+      "/space/30/folder?archived=false": { folders: [{ id: "300", name: "Home", lists: [{ id: "3000", name: "Errands" }] }] },
+      "/space/30/list?archived=false": { lists: [{ id: "3001", name: "Someday" }] },
+    };
+    for (const id of ["1000", "3000", "3001"]) {
+      api[`/list/${id}`] = { content: "", statuses: [] };
+      api[`/list/${id}/field`] = { fields: [] };
+      api[`/list/${id}/task?include_closed=true&subtasks=true&archived=false&page=0`] = { last_page: true, tasks: [{ id: `t${id}`, name: `Task in ${id}`, status: { status: "to do" } }] };
+    }
+    vi.spyOn(integrations, "clickup").mockImplementation(async (_org: number, path: string) => {
+      if (path.startsWith("/task/") && path.endsWith("/comment")) return { comments: [] };
+      if (path.startsWith("/task/")) return { id: path.split("/")[2].split("?")[0], name: "Task", status: { status: "to do" } };
+      if (!(path in api)) throw new Error(`404: ${path}`);
+      return api[path];
+    });
+    const me = caller(owner);
+    const run = async () => {
+      const r = await me.pj.startImport({ organizationId: orgId, picks: [{ spaceId: "10", name: "pj-import-spaces", orgId, mode: "projects" }, { spaceId: "30", name: "Personal", orgId, mode: "projects" }] });
+      await waitFor(() => db.work.imports.get(orgId, r.id)?.status !== "running");
+      return db.work.imports.get(orgId, r.id)!;
+    };
+    expect((await run()).status).toBe("done");
+    const spaces = db.work.spaces.all(orgId);
+    expect(spaces.map((s) => [s.name, s.private])).toEqual([["Personal", true]]);
+    const folders = db.work.folders.all(orgId);
+    // The workspace's own Space keeps its folder; the other Space's folder and its loose lists sit under the new Space, with no "Personal: " in front.
+    expect(folders.map((f) => [f.name, f.spaceId]).sort()).toEqual([["Home", spaces[0].id], ["Launches", null], ["Personal", spaces[0].id]].sort());
+    expect(db.work.tasks.all(orgId)).toHaveLength(3);
+    // A teammate who is not on the private Space sees none of it.
+    const theirs = await caller(mate).pj.tree({ organizationId: orgId });
+    expect(theirs.spaces).toHaveLength(0);
+    expect(theirs.folders.map((f) => f.name)).toEqual(["Launches"]);
+    // The owner sees all of it.
+    const mine = await me.pj.tree({ organizationId: orgId });
+    expect(mine.spaces.map((s) => s.name)).toEqual(["Personal"]);
+    expect(mine.folders.map((f) => f.name).sort()).toEqual(["Home", "Launches", "Personal"]);
+    // A folder someone filed in a Space stays there, and nothing doubles.
+    db.work.folders.update(orgId, folders.find((f) => f.name === "Launches")!.id, { spaceId: spaces[0].id });
+    expect((await run()).status).toBe("done");
+    expect(db.work.spaces.all(orgId)).toHaveLength(1);
+    expect(db.work.folders.all(orgId)).toHaveLength(3);
+    expect(db.work.tasks.all(orgId)).toHaveLength(3);
+    expect(db.work.folders.all(orgId).find((f) => f.name === "Launches")!.spaceId).toBe(spaces[0].id);
+    // A Space brought in by itself later, into a workspace that already has work, is a Space too: it does not land among the workspace's own folders.
+    api["/space/40/folder?archived=false"] = { folders: [{ id: "400", name: "Chapter", lists: [] }] };
+    api["/space/40/list?archived=false"] = { lists: [] };
+    const later = await me.pj.startImport({ organizationId: orgId, picks: [{ spaceId: "40", name: "Sorority", orgId, mode: "projects" }] });
+    await waitFor(() => db.work.imports.get(orgId, later.id)?.status !== "running");
+    expect(db.work.imports.get(orgId, later.id)!.status).toBe("done");
+    const sorority = db.work.spaces.all(orgId).find((x) => x.name === "Sorority")!;
+    expect(sorority.private).toBe(true);
+    expect(db.work.folders.all(orgId).find((f) => f.name === "Chapter")!.spaceId).toBe(sorority.id);
+  });
+
   it("imports from ClickUp connected in another of the owner's workspaces, and says so when none has it", async () => {
     const { orgId: here, owner } = await makeWorkspace("pj-import-here");
     const other = await caller((await db.getUserByEmail("staff@leaddash.io"))!).organizations.create({ name: "Workspace with ClickUp", slug: "pj-import-there", plan: "growth", state: "Oklahoma", ownerEmail: owner.email });
