@@ -113,13 +113,43 @@ function CardFields({ orgId, t, onSaved }: { orgId: number; t: Row; onSaved: () 
  * with a daily task that needs a link or file biggest and asking for it right
  * on the card, and how many are done (Option B, 2026-12-18).
  */
-function MyDay({ orgId, d, onOpenTask, doneStatus, openStatus, canEdit }: { orgId: number; d: HomeOut; onOpenTask: (id: number) => void; doneStatus: (listId: number) => { name: string } | null; openStatus: (listId: number) => { name: string } | null; canEdit: (listId: number) => boolean }) {
+function MyDay({ orgId, d, onOpenTask, onPick, doneStatus, openStatus, canEdit }: { orgId: number; d: HomeOut; onOpenTask: (id: number) => void; onPick: (w: Where) => void; doneStatus: (listId: number) => { name: string } | null; openStatus: (listId: number) => { name: string } | null; canEdit: (listId: number) => boolean }) {
   const utils = trpc.useUtils();
   const refresh = () => Promise.all([utils.pj.home.invalidate(), utils.pj.view.invalidate(), utils.pj.task.invalidate()]);
   const up = trpc.pj.update.useMutation({ onSuccess: refresh });
-  const rank = (t: Row) => (t.closed ? 2 : t.required.length ? 0 : 1);
-  const cards = [...d.todayTasks].sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? "").localeCompare(b.dueDate ?? "") || a.id - b.id);
-  const done = cards.filter((t) => t.closed).length;
+  const rank = (t: Row) => (t.closed ? 2 : t.required.length || t.goal ? 0 : 1);
+  const all = [...d.todayTasks].sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? "").localeCompare(b.dueDate ?? "") || a.id - b.id);
+  const done = all.filter((t) => t.closed).length;
+  // Goals counted from the same activity list (Facebook comments and posts) share one card.
+  const groups = new Map<number, Row[]>();
+  for (const t of all) if (t.goal?.type === "activity" && t.goal.listId && !t.closed) groups.set(t.goal.listId, [...(groups.get(t.goal.listId) ?? []), t]);
+  const grouped = new Set(Array.from(groups.values()).flat().map((t) => t.id));
+  const cards = all.filter((t) => !grouped.has(t.id));
+  const groupCard = (listId: number, ts: Row[]) => {
+    const first = ts[0].name.split(" ")[0];
+    const shared = ts.every((t) => t.name.split(" ")[0] === first) && ts.length > 1;
+    const label = (t: Row) => (shared ? t.name.split(" ").slice(1).join(" ") : ts.length === 1 ? "Today" : t.name);
+    const title = shared ? `${first} ${ts.map(label).join(" and ")}` : ts.map((t) => t.name).join(" and ");
+    const lefts = ts.map((t) => t.goal?.left).filter(Boolean);
+    return (
+      <article key={`g${listId}`} className="gp-md-card big">
+        <span className="gp-md-meta">{ts[0].repeat ? `⟳ ${repeatShort(ts[0].repeat)}` : ts[0].listName}</span>
+        <span className="gp-md-name ld-hl">{title}</span>
+        {ts.map((t) => (
+          <div key={t.id} className="gp-md-goal">
+            <span>{label(t)}</span>
+            <span className="gp-md-gbar"><i className={t.goal!.have >= t.goal!.need ? "met" : ""} style={{ width: `${Math.min(100, Math.round((t.goal!.have / t.goal!.need) * 100))}%` }} /></span>
+            <span>{t.goal!.have} of {t.goal!.need}{t.goal!.have >= t.goal!.need ? " ✓" : ""}</span>
+          </div>
+        ))}
+        {lefts.length > 0 && <span className="gp-md-left">{lefts.join(" ")}</span>}
+        <div className="gp-md-acts">
+          <button type="button" className="ld-btn p gp-md-btn" onClick={() => onPick({ scope: "activity", listId, log: true })}>Log a Post</button>
+          <button type="button" className="ld-btn gp-md-btn" onClick={() => onPick({ scope: "activity", listId })}>Open List</button>
+        </div>
+      </article>
+    );
+  };
   return (
     <section className="gp-md" aria-label="My Day">
       <div className="gp-md-h">
@@ -127,22 +157,24 @@ function MyDay({ orgId, d, onOpenTask, doneStatus, openStatus, canEdit }: { orgI
           <span className="ld-small gp-md-crumb">My Day</span>
           <h1 className="ld-hl gp-md-date">{fmtDay(d.today)}</h1>
         </div>
-        {cards.length > 0 && (
+        {all.length > 0 && (
           <div className="gp-md-prog">
-            <b>{done} of {cards.length} Done</b>
-            <span className="gp-md-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / cards.length) * 100)}%` }} /></span>
+            <b>{done} of {all.length} Done</b>
+            <span className="gp-md-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / all.length) * 100)}%` }} /></span>
           </div>
         )}
       </div>
-      {!cards.length ? (
+      {!all.length ? (
         <div className="gp-hcard"><div className="gp-hempty">Nothing due today.</div></div>
       ) : (
         <div className="gp-md-grid">
+          {Array.from(groups.entries()).map(([listId, ts]) => groupCard(listId, ts))}
           {cards.map((t) => {
             const late = !t.closed && t.dueDate && t.dueDate < d.today;
             const fin = doneStatus(t.listId);
             const back = openStatus(t.listId);
-            const big = !t.closed && t.required.length > 0;
+            const big = !t.closed && (t.required.length > 0 || !!t.goal);
+            const counting = !t.closed && t.goal;
             const meta = [t.repeat ? `⟳ ${repeatShort(t.repeat)}` : t.listName, late ? `Late, due ${fmtShort(t.dueDate!)}` : t.time && !t.closed ? t.time.text : ""].filter(Boolean).join(" · ");
             return (
               <article key={t.id} className={`gp-md-card ${big ? "big" : ""} ${t.closed ? "done" : ""}`}>
@@ -153,7 +185,15 @@ function MyDay({ orgId, d, onOpenTask, doneStatus, openStatus, canEdit }: { orgI
                 ) : big ? (
                   <>
                     <CardFields key={`${t.id}:${JSON.stringify(t.fields)}`} orgId={orgId} t={t} onSaved={refresh} />
+                    {counting && (
+                      <div className="gp-md-goal">
+                        <span>Today</span>
+                        <span className="gp-md-gbar"><i className={t.goal!.have >= t.goal!.need ? "met" : ""} style={{ width: `${Math.min(100, Math.round((t.goal!.have / t.goal!.need) * 100))}%` }} /></span>
+                        <span>{t.goal!.have} of {t.goal!.need}</span>
+                      </div>
+                    )}
                     {t.missing.length > 0 && <span className="gp-md-need">Add the {t.missing.join(" or ")} to complete this task.</span>}
+                    {counting && t.goal!.left && <span className="gp-md-left">{t.goal!.left}</span>}
                   </>
                 ) : null}
                 {big && t.last && (
@@ -167,7 +207,7 @@ function MyDay({ orgId, d, onOpenTask, doneStatus, openStatus, canEdit }: { orgI
                     </>
                   ) : (
                     <>
-                      <button type="button" className="ld-btn p gp-md-btn" disabled={!fin || !canEdit(t.listId) || t.missing.length > 0 || up.isPending} onClick={() => fin && up.mutate({ organizationId: orgId, id: t.id, patch: { status: fin.name } })}>Mark Complete</button>
+                      <button type="button" className="ld-btn p gp-md-btn" disabled={!fin || !canEdit(t.listId) || t.missing.length > 0 || !!t.goal?.left || up.isPending} onClick={() => fin && up.mutate({ organizationId: orgId, id: t.id, patch: { status: fin.name } })}>Mark Complete</button>
                       <button type="button" className="ld-btn gp-md-btn" onClick={() => onOpenTask(t.id)}>Open</button>
                     </>
                   )}
@@ -246,7 +286,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
   const week = weekAll ? d.week : d.week.slice(0, 5);
   return (
     <div className="gp-homewrap">
-    <MyDay orgId={orgId} d={d} onOpenTask={onOpenTask} doneStatus={doneStatus} openStatus={openStatus} canEdit={canEdit} />
+    <MyDay orgId={orgId} d={d} onOpenTask={onOpenTask} onPick={onPick} doneStatus={doneStatus} openStatus={openStatus} canEdit={canEdit} />
     <div className="gp-home">
       <div className="gp-home-l">
         {need.length > 0 && (
@@ -255,7 +295,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
               <b>Needs attention <span className="ld-muted">{d.attentionTotal}</span></b>
               <span className="ld-small ld-muted">Your tasks with no date, past due, or moved 3 times</span>
             </div>
-            {need.map((t) => row({ ...t, closed: false, closedAt: null, repeat: null, fields: {}, required: [], missing: [], last: null }, t))}
+            {need.map((t) => row({ ...t, closed: false, closedAt: null, repeat: null, fields: {}, required: [], missing: [], last: null, goal: null }, t))}
             {fixable.length > 0 && (
               <div className="gp-hsug">
                 <span style={{ minWidth: 0 }}>

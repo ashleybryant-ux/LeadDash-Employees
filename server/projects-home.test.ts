@@ -37,7 +37,7 @@ describe("Projects Home, needs attention, and many tasks at once", () => {
     expect(h.undated).toBe(1);
     // Home is the owner's own work: their task with no date needs them; the late task nobody owns is on All tasks, not here.
     expect(h.attention.map((t) => [t.name, t.why])).toEqual([["Approve the outline", "No date"]]);
-    const all = attention(orgId, { kind: "member", userId: owner.id, role: "owner", name: "Owner pj-home" }, today(), ab);
+    const all = await attention(orgId, { kind: "member", userId: owner.id, role: "owner", name: "Owner pj-home" }, today(), ab);
     expect(all.tasks.map((t) => [t.name, t.why])).toEqual([
       ["Book the booth", "No owner, Overdue"],
       ["Approve the outline", "No date"],

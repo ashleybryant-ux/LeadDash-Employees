@@ -80,11 +80,13 @@ export function suggestFor(t: PjTask, reasons: Reason[], siblings: PjTask[], tod
   return { say: parts.join(", "), patch };
 }
 
-export type Attention = ReturnType<typeof attention>["tasks"][number];
+export type Attention = Awaited<ReturnType<typeof attention>>["tasks"][number];
 
 /** Open tasks that need a person: no owner, no date, or a date that has passed. Subtasks are their parent's business. */
-export function attention(orgId: number, v: Viewer, today: string, fallback: Assignee | null) {
-  const vis = visibleLists(orgId, v);
+export async function attention(orgId: number, v: Viewer, today: string, fallback: Assignee | null) {
+  // Activity lists (Facebook Activity) hold records, not work: they never need attention.
+  const records = (await import("./pjActivity")).activityListIds(orgId);
+  const vis = visibleLists(orgId, v).filter((x) => !records.has(x.list.id));
   const lists = new Map(vis.map((x) => [x.list.id, x]));
   const all = db.work.tasks.all(orgId);
   const folders = new Map(db.work.folders.all(orgId).map((f) => [f.id, f]));
@@ -129,7 +131,7 @@ export async function fixAttention(orgId: number, v: Viewer, ids: number[] | nul
   const actor: Actor = nora ? { type: "employee", id: nora.id, name: nora.name } : by;
   let fixed = 0;
   const said: string[] = [];
-  for (const a of attention(orgId, v, today, fallback).tasks) {
+  for (const a of (await attention(orgId, v, today, fallback)).tasks) {
     if (ids && !ids.includes(a.id)) continue;
     if (!a.suggestion) continue;
     await updateTask(orgId, a.id, a.suggestion.patch, actor, { quiet: true });
@@ -161,10 +163,12 @@ const fmtWhen = (d: Date | string | null | undefined) => (d ? new Date(d).toISOS
  */
 export async function home(orgId: number, v: Viewer) {
   mustMember(v);
-  const tz = await zoneOf(orgId);
+  // Home is the person's own day: in their own time zone when their device has reported one (2026-12-18).
+  const tz = (v.kind === "member" ? (await db.getUserById(v.userId))?.timezone : null) || (await zoneOf(orgId));
   const today = todayYmd(tz);
   const me: Assignee | null = v.kind === "member" ? { type: "user", id: v.userId, name: v.name } : null;
-  const vis = visibleLists(orgId, v);
+  const records = (await import("./pjActivity")).activityListIds(orgId);
+  const vis = visibleLists(orgId, v).filter((x) => !records.has(x.list.id));
   const visIds = new Set(vis.map((x) => x.list.id));
   const folders = new Map(db.work.folders.all(orgId).map((f) => [f.id, f]));
   const all = db.work.tasks.all(orgId).filter((t) => visIds.has(t.listId));
@@ -203,12 +207,15 @@ export async function home(orgId: number, v: Viewer) {
       fields: parse<Record<string, unknown>>(t.fields, {}),
       /** What My Day asks for on the card: the required fields, and the earlier one's link. */
       required: defs.filter((f) => r!.required!.includes(f.id)),
-      missing: missingRequired(r, parse<Record<string, unknown>>(t.fields, {}), defs),
+      // A count goal says how many are left instead of asking for its Count field.
+      missing: r?.goal?.type === "count" ? [] : missingRequired(r, parse<Record<string, unknown>>(t.fields, {}), defs),
       last: defs.length ? lastOf(t, defs.filter((f) => r!.required!.includes(f.id))) : null,
+      /** A count goal's progress today ("6 of 10 comments"), and where its entries are logged. */
+      goal: progress.get(t.id) ?? null,
     };
   };
   const byDue = (a: PjTask, b: PjTask) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.id - b.id;
-  const all8 = attention(orgId, v, today, me);
+  const all8 = await attention(orgId, v, today, me);
   // A task whose time moved three times needs the person too.
   const movedIds = new Set(mine.filter((t) => (times.get(t.id)?.moves ?? 0) >= 3).map((t) => t.id));
   const needTasks = all8.tasks
@@ -230,6 +237,14 @@ export async function home(orgId: number, v: Viewer) {
   // A task with a time today is today's work whatever its due date.
   const timedToday = (t: PjTask) => times.get(t.id)?.day === today;
   const todayRows = [...dated.filter((t) => (t.dueDate! <= today || timedToday(t)) && !shownNeed.has(t.id)), ...mine.filter((t) => !t.dueDate && timedToday(t) && !shownNeed.has(t.id)), ...doneToday];
+  // Count goals on today's cards: how far each has come.
+  const progress = new Map<number, { type: string; have: number; need: number; unit: string; listId: number | null; left: string | null }>();
+  for (const t of todayRows) {
+    const r = t.repeat ? parse<Repeat | null>(t.repeat, null) : null;
+    if (!r?.goal || (r.goal.type !== "count" && r.goal.type !== "activity")) continue;
+    const p = await daily.goalProgress(orgId, t, r);
+    if (p) progress.set(t.id, { type: r.goal.type, have: p.have, need: p.need, unit: p.unit, listId: r.goal.source?.listId ?? null, left: t.closedAt ? null : await daily.goalLeft(orgId, t, r) });
+  }
   const weekRows = dated.filter((t) => t.dueDate! > today && t.dueDate! <= weekEnd && !timedToday(t));
   const laterRows = dated.filter((t) => t.dueDate! > weekEnd && !timedToday(t));
   // What each employee did last, and whether it is on something now.
@@ -354,7 +369,7 @@ export function reorder(orgId: number, v: Viewer, ids: number[]) {
 
 /** For the morning check: how many tasks need a person, in a line for the chat. */
 export async function attentionLine(orgId: number) {
-  const n = attention(orgId, { kind: "system" }, todayYmd(await zoneOf(orgId)), null).total;
+  const n = (await attention(orgId, { kind: "system" }, todayYmd(await zoneOf(orgId)), null)).total;
   if (!n) return "";
   return `${n} task${n === 1 ? "" : "s"} in Projects need${n === 1 ? "s" : ""} a person: no date, no owner, or overdue. Home shows them with my suggested fixes.`;
 }

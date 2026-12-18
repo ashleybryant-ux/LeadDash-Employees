@@ -92,9 +92,9 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
   const shownNav = (navQ.data?.shown ?? ["home", "mine", "everything", "docs", "portfolios", "dash"]) as NavKey[];
   const moreNav = (navQ.data?.more ?? NAV.map((n) => n.key).filter((k) => !shownNav.includes(k) && k !== "all")) as NavKey[];
   const navWhere = (k: NavKey): Where | null =>
-    k === "home" ? { scope: "home" } : k === "mine" ? { scope: "mine" } : k === "all" ? { scope: "all" } : k === "everything" ? { scope: "everything" } : k === "docs" ? { scope: "docs" } : k === "portfolios" ? { scope: "portfolios" } : k === "dash" ? { scope: "dash" } : k === "time" ? { scope: "time" } : k === "templates" ? { scope: "templates" } : k === "boards" ? { scope: "docs", tab: "boards" } : k === "forms" ? { scope: "docs", tab: "forms" } : k === "import" ? { scope: "import" } : null;
+    k === "home" ? { scope: "home" } : k === "mine" ? { scope: "mine" } : k === "all" ? { scope: "all" } : k === "team" ? { scope: "team" } : k === "everything" ? { scope: "everything" } : k === "docs" ? { scope: "docs" } : k === "portfolios" ? { scope: "portfolios" } : k === "dash" ? { scope: "dash" } : k === "time" ? { scope: "time" } : k === "templates" ? { scope: "templates" } : k === "boards" ? { scope: "docs", tab: "boards" } : k === "forms" ? { scope: "docs", tab: "forms" } : k === "import" ? { scope: "import" } : null;
   const navOn = (k: NavKey) =>
-    k === "home" ? where.scope === "home" : k === "mine" ? where.scope === "mine" : k === "all" ? where.scope === "all" : k === "everything" ? where.scope === "everything" : k === "docs" ? where.scope === "docs" && !where.tab : k === "portfolios" ? where.scope === "portfolios" || where.scope === "portfolio" : k === "dash" ? where.scope === "dash" : k === "time" ? where.scope === "time" : k === "templates" ? where.scope === "templates" : k === "boards" ? where.scope === "docs" && where.tab === "boards" : k === "forms" ? where.scope === "docs" && where.tab === "forms" : k === "import" ? where.scope === "import" : false;
+    k === "home" ? where.scope === "home" : k === "mine" ? where.scope === "mine" : k === "all" ? where.scope === "all" : k === "team" ? where.scope === "team" : k === "everything" ? where.scope === "everything" : k === "docs" ? where.scope === "docs" && !where.tab : k === "portfolios" ? where.scope === "portfolios" || where.scope === "portfolio" : k === "dash" ? where.scope === "dash" : k === "time" ? where.scope === "time" : k === "templates" ? where.scope === "templates" : k === "boards" ? where.scope === "docs" && where.tab === "boards" : k === "forms" ? where.scope === "docs" && where.tab === "forms" : k === "import" ? where.scope === "import" : false;
   const goNav = (k: NavKey) => {
     setMore(false);
     if (k === "goals") { go("/goals"); return; }
@@ -213,7 +213,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
   const saveDoc = trpc.pj.saveDoc.useMutation({ onSuccess: async (d) => { await done(); onPick({ scope: "doc", id: d.id }); } });
   const saveBoard = trpc.pj.saveBoard.useMutation({ onSuccess: async (b) => { await done(); onPick({ scope: "board", id: b.id }); } });
   const saveForm = trpc.pj.saveForm.useMutation({ onSuccess: async (f) => { await done(); onPick({ scope: "form", id: f.id }); } });
-  const on = (w: Where) => JSON.stringify(w) === JSON.stringify(where) || (w.scope === "list" && where.scope === "list" && w.listId === where.listId) || (w.scope === "dash" && where.scope === "dash") || (w.scope === "folder" && where.scope === "folder" && w.folderId === where.folderId);
+  const on = (w: Where) => JSON.stringify(w) === JSON.stringify(where) || (w.scope === "list" && (where.scope === "list" || where.scope === "activity") && w.listId === where.listId) || (w.scope === "dash" && where.scope === "dash") || (w.scope === "folder" && where.scope === "folder" && w.folderId === where.folderId);
   const submit = () => {
     if (!form || !form.name.trim()) return;
     const folderId = form.folderId ?? null;

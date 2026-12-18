@@ -26,6 +26,9 @@ export function TemplatesPage({ orgId, onPick, onOpenTask, refresh }: { orgId: n
   const remove = trpc.pj.removeTemplate.useMutation({ onSuccess: () => { setEditing(null); void q.refetch(); } });
   const shown = (q.data ?? []).filter((t) => !kind || t.kind === kind);
   const tp = q.data?.find((t) => t.id === using);
+  const [tab, setTab] = React.useState<"starter" | "saved">("starter");
+  const [fb, setFb] = React.useState(false);
+  const fbLists = trpc.pj.fbLists.useQuery({ organizationId: orgId });
   return (
     <>
       <div className="gp-head" style={{ paddingBottom: 14 }}>
@@ -33,6 +36,42 @@ export function TemplatesPage({ orgId, onPick, onOpenTask, refresh }: { orgId: n
           <span className="gp-ttl" style={{ fontSize: 18 }}>Templates</span>
         </div>
       </div>
+      <div className="tp-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "starter"} className={tab === "starter" ? "on" : ""} onClick={() => setTab("starter")}>Starter Templates</button>
+        <button type="button" role="tab" aria-selected={tab === "saved"} className={tab === "saved" ? "on" : ""} onClick={() => setTab("saved")}>Saved by Your Team</button>
+      </div>
+      {tab === "starter" ? (
+        <div className="gp-canvas" style={{ display: "block" }}>
+          <div className="tp-grid">
+            <div className="tp-card hl">
+              <span className="tp-meta">List · Form · Dashboard · Daily Goals</span>
+              <b className="ld-hl tp-name">Facebook Activity</b>
+              <ul>
+                <li>One row per post or comment</li>
+                <li>Group, original post, link, exact words, replies, leads</li>
+                <li>Screenshots of comments, each with a note</li>
+                <li>Daily goals for comments and posts</li>
+                <li>Dashboard of what's working</li>
+              </ul>
+              <span className="tp-acts">
+                <button type="button" className="ld-btn p" onClick={() => setFb(true)}>Use Template</button>
+                {(fbLists.data ?? []).length > 0 && <button type="button" className="ld-btn" onClick={() => onPick({ scope: "activity", listId: fbLists.data![0].listId })}>Open</button>}
+              </span>
+            </div>
+            <div className="tp-card">
+              <span className="tp-meta">Repeating Tasks · Goals</span>
+              <b className="ld-hl tp-name">Daily Responsibilities</b>
+              <ul>
+                <li>Repeating weekday tasks per person</li>
+                <li>A link, file, count or checkbox to complete</li>
+                <li>8:00 AM notice and an optional reminder</li>
+              </ul>
+              <span className="tp-acts"><button type="button" className="ld-btn p" onClick={() => onPick({ scope: "team" })}>Set Up</button></span>
+            </div>
+          </div>
+        </div>
+      ) : (
+      <>
       <div className="gp-tool">
         <span className="gp-tool-l">
           {(["", "list", "task", "doc"] as const).map((k) => (
@@ -75,6 +114,9 @@ export function TemplatesPage({ orgId, onPick, onOpenTask, refresh }: { orgId: n
         </div>
         {q.data && !shown.length && <div className="gp-gl gp-empty">No templates yet. Open a task or a list and pick "Save as a template" from its ··· menu.</div>}
       </div>
+      </>
+      )}
+      {fb && <UseFacebook orgId={orgId} onClose={() => setFb(false)} onMade={(listId) => { setFb(false); void fbLists.refetch(); void refresh(); onPick({ scope: "activity", listId }); }} />}
       {tp && (
         <UseTemplate
           orgId={orgId}
@@ -245,6 +287,55 @@ export function UseTaskTemplate({ orgId, listId, lists, onClose, onMade }: { org
             </>
           )}
           <ErrorLine error={use.error} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const TIMES = Array.from({ length: 35 }, (_, i) => {
+  const m = 5 * 60 + i * 30;
+  const h = Math.floor(m / 60);
+  return { v: `${pad(h)}:${pad(m % 60)}`, label: `${h % 12 || 12}:${pad(m % 60)} ${h < 12 ? "AM" : "PM"}` };
+});
+
+/** Use Facebook Activity: who posts, daily goals, the reminder and what you hear about. */
+function UseFacebook({ orgId, onClose, onMade }: { orgId: number; onClose: () => void; onMade: (listId: number) => void }) {
+  const team = trpc.pj.team.useQuery();
+  const people = team.data?.workspaces.find((w) => w.orgId === orgId)?.people ?? [];
+  const [f, setF] = React.useState({ userId: 0, comments: "10", posts: "1", remindAt: "15:00", dueBy: "17:00", tell: "missed" as "none" | "missed" | "done" | "both" });
+  const make = trpc.pj.fbInstall.useMutation({ onSuccess: (r) => onMade(r.listId) });
+  const who = f.userId || people[0]?.id || 0;
+  return (
+    <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Use Facebook Activity" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="rs-modal">
+        <h2 className="ld-hl">Use Facebook Activity</h2>
+        {!team.isLoading && !people.length && <p className="ld-small">Only owners and admins can use this template.</p>}
+        <div className="rs-r2"><label htmlFor="fb-who">Who posts</label>
+          <select id="fb-who" className="ld-in" value={who} onChange={(e) => setF({ ...f, userId: Number(e.target.value) })}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        </div>
+        <div className="rs-r2"><span className="rs-lbl">Daily goals</span>
+          <span className="ld-row" style={{ flexWrap: "wrap" }}>
+            <input className="ld-in xs" style={{ width: 64 }} aria-label="Comments a Day" inputMode="numeric" value={f.comments} onChange={(e) => setF({ ...f, comments: e.target.value.replace(/\D/g, "") })} /> comments
+            <input className="ld-in xs" style={{ width: 64 }} aria-label="Posts a Day" inputMode="numeric" value={f.posts} onChange={(e) => setF({ ...f, posts: e.target.value.replace(/\D/g, "") })} /> posts, weekdays
+          </span>
+        </div>
+        <div className="rs-r2"><span className="rs-lbl">Groups</span><span className="ld-small">Typed when each post is logged. Groups used before come up as you type.</span></div>
+        <div className="rs-r2"><label htmlFor="fb-due">Goal by</label><select id="fb-due" className="ld-in" style={{ width: 150 }} value={f.dueBy} onChange={(e) => setF({ ...f, dueBy: e.target.value })}>{TIMES.map((t) => <option key={t.v} value={t.v}>{t.label}</option>)}</select></div>
+        <div className="rs-r2"><label htmlFor="fb-rem">Reminder</label><select id="fb-rem" className="ld-in" style={{ width: 150 }} value={f.remindAt} onChange={(e) => setF({ ...f, remindAt: e.target.value })}><option value="">None</option>{TIMES.map((t) => <option key={t.v} value={t.v}>{t.label}</option>)}</select></div>
+        <div className="rs-r2"><label htmlFor="fb-tell">Tell me</label>
+          <select id="fb-tell" className="ld-in" style={{ width: 260 }} value={f.tell} onChange={(e) => setF({ ...f, tell: e.target.value as typeof f.tell })}>
+            <option value="missed">When a day misses its goal</option>
+            <option value="done">Each time a goal is met</option>
+            <option value="both">Both</option>
+            <option value="none">No</option>
+          </select>
+        </div>
+        <div className="tp-makes"><b>This makes:</b> a Facebook Activity list with its fields, the Log a Post form, a dashboard, and daily comment and post goals on Team Responsibilities.</div>
+        <ErrorLine error={make.error || team.error} />
+        <div className="rs-mfoot">
+          <button type="button" className="ld-btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="ld-btn p" disabled={!who || make.isPending} onClick={() => make.mutate({ organizationId: orgId, userId: who, comments: Number(f.comments) || 0, posts: Number(f.posts) || 0, remindAt: f.remindAt || null, dueBy: f.dueBy, tell: f.tell })}>{make.isPending ? "Creating" : "Create"}</button>
         </div>
       </div>
     </div>

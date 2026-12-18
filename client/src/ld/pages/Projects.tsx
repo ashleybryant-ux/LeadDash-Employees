@@ -18,6 +18,8 @@ import { ImportPage } from "../projects/ImportPage";
 import { ListSettings } from "../projects/ListSettings";
 import { ShareList } from "../projects/Share";
 import { SaveTemplate, TemplatesPage, UseTaskTemplate } from "../projects/Templates";
+import { TeamRespPage } from "../projects/TeamResp";
+import { ActivityPage } from "../projects/Activity";
 import { TimesheetPage } from "../projects/Timesheet";
 import { DocPage } from "../projects/Docs";
 import { BoardPage } from "../projects/Whiteboard";
@@ -71,7 +73,9 @@ export type Where =
   | { scope: "templates" }
   | { scope: "portfolios" }
   | { scope: "portfolio"; id: number }
-  | { scope: "sidebar" };
+  | { scope: "sidebar" }
+  | { scope: "team" }
+  | { scope: "activity"; listId: number; log?: boolean };
 export type PjCtx = {
   orgId: number;
   data: ViewOut;
@@ -107,7 +111,7 @@ export type PjCtx = {
   portfolioId?: number | null;
 };
 
-const PAGES = ["doc", "board", "form", "dash", "time", "templates", "docs", "portfolios", "portfolio", "sidebar"] as const;
+const PAGES = ["doc", "board", "form", "dash", "time", "templates", "docs", "portfolios", "portfolio", "sidebar", "team"] as const;
 function readUrl(): { where: Where; view: View; savedId: number | null; task: number | null; hadView: boolean } {
   const p = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
   const list = Number(p.get("list"));
@@ -115,7 +119,10 @@ function readUrl(): { where: Where; view: View; savedId: number | null; task: nu
   const view = (VIEW_KEYS.includes(p.get("view") as View) ? p.get("view") : "list") as View;
   const page = p.get("page") as (typeof PAGES)[number] | null;
   const id = Number(p.get("id")) || undefined;
-  const where: Where = p.get("import")
+  const activity = Number(p.get("activity"));
+  const where: Where = activity
+    ? { scope: "activity", listId: activity, log: p.get("log") === "1" }
+    : p.get("import")
     ? { scope: "import" }
     : page === "doc" || page === "board" || page === "form" || page === "portfolio"
       ? { scope: page, id: id ?? 0 }
@@ -123,7 +130,7 @@ function readUrl(): { where: Where; view: View; savedId: number | null; task: nu
         ? { scope: "dash", id }
         : page === "docs"
           ? { scope: "docs", tab: p.get("tab") === "boards" || p.get("tab") === "forms" ? (p.get("tab") as "boards" | "forms") : undefined }
-        : page === "time" || page === "templates" || page === "portfolios" || page === "sidebar"
+        : page === "time" || page === "templates" || page === "portfolios" || page === "sidebar" || page === "team"
           ? { scope: page }
           : list
             ? { scope: "list", listId: list }
@@ -179,6 +186,8 @@ export default function Projects() {
   const guest = !!(currentOrg as { guest?: boolean } | null)?.guest;
   const tree = trpc.pj.tree.useQuery({ organizationId: currentOrgId }, { enabled: currentOrgId > 0 });
   const meQ = trpc.pj.me.useQuery({ organizationId: currentOrgId }, { enabled: currentOrgId > 0 });
+  const fbLists = trpc.pj.fbLists.useQuery({ organizationId: currentOrgId }, { enabled: currentOrgId > 0 });
+  const activityIds = new Set((fbLists.data ?? []).map((l) => l.listId));
   const home = where.scope === "home";
   const isFolder = where.scope === "folder";
   const folderId = isFolder ? where.folderId : null;
@@ -213,6 +222,7 @@ export default function Projects() {
     }
     if (where.scope === "mine" || where.scope === "everything" || where.scope === "all") p.set("scope", where.scope);
     if (where.scope === "import") p.set("import", "1");
+    if (where.scope === "activity") p.set("activity", String(where.listId));
     if ((PAGES as readonly string[]).includes(where.scope)) {
       p.set("page", where.scope);
       if ("id" in where && where.id) p.set("id", String(where.id));
@@ -362,7 +372,9 @@ export default function Projects() {
     setSelected(new Set());
     setCur({ kind: "list", savedId: null });
   }, [currentOrgId, where]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (w: Where) => {
+  const pick = (w0: Where) => {
+    // An activity list (Facebook Activity) opens on its own page; "Open as List" passes asList.
+    const w: Where = w0.scope === "list" && !(w0 as { asList?: boolean }).asList && activityIds.has(w0.listId) ? { scope: "activity", listId: w0.listId } : w0;
     setWhere(w);
     setTaskId(null);
     setSelected(new Set());
@@ -684,6 +696,10 @@ export default function Projects() {
           <PortfolioPage orgId={currentOrgId} id={where.id} onPick={pick} onOpenTask={(id) => { setTaskId(id); setTaskFull(true); }} />
         ) : where.scope === "sidebar" ? (
           <SidebarPage orgId={currentOrgId} onDone={() => pick({ scope: "home" })} />
+        ) : where.scope === "team" ? (
+          <div className="gp-canvas" style={{ display: "block" }}><TeamRespPage /></div>
+        ) : where.scope === "activity" ? (
+          <div className="gp-canvas" style={{ display: "block" }}><ActivityPage key={where.listId} orgId={currentOrgId} listId={where.listId} startLog={where.log} onOpenList={() => pick({ scope: "list", listId: where.listId, asList: true } as Where)} /></div>
         ) : (
           <TemplatesPage orgId={currentOrgId} onPick={pick} onOpenTask={setTaskId} refresh={refresh} />
         )}

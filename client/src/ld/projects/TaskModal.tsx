@@ -158,7 +158,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
       </div>
         <span className="ld-row">
           {canEdit && doneStatus && t.status !== doneStatus.name && (
-            <button type="button" className="ld-btn sm" disabled={up.isPending || d.missing.length > 0} title={d.missing.length ? `Add the ${d.missing.join(" or ")} first` : undefined} onClick={() => up.mutate({ organizationId: orgId, id: t.id, patch: { status: doneStatus.name } })}>Mark Done</button>
+            <button type="button" className="ld-btn sm" disabled={up.isPending || d.missing.length > 0 || !!d.goalLeft} title={d.missing.length ? `Add the ${d.missing.join(" or ")} first` : undefined} onClick={() => up.mutate({ organizationId: orgId, id: t.id, patch: { status: doneStatus.name } })}>Mark Done</button>
           )}
           {meW && canComment && (
             <button type="button" className="ld-btn sm" aria-pressed={watching} onClick={() => up.mutate({ organizationId: orgId, id: t.id, patch: { watchers: watching ? t.watchers.filter((w) => !(w.type === "user" && w.id === meW.id)) : [...t.watchers, meW] } })}>
@@ -188,6 +188,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
       <h2 className="gp-tt">{t.name}</h2>
       {d.completed && <div className="gp-tdone"><span className="gp-tdone-ck">✓</span>Completed{d.completed.by ? ` by ${d.completed.by}` : ""} on {fmtDone(d.completed.at)}{t.dueDate ? (doneDay(d.completed.at) <= t.dueDate ? " (on time)" : " (late)") : ""}</div>}
       {!t.closed && d.missing.length > 0 && <div className="gp-tneed">Add the {d.missing.join(" or ")} before this task can be completed.</div>}
+      {!t.closed && !d.missing.length && d.goalLeft && <div className="gp-tneed">{d.goalLeft}</div>}
       <Recording orgId={orgId} d={d} />
       <div className="gp-tf2">
         <span>Assignees</span>

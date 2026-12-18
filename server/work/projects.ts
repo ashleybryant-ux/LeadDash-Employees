@@ -55,6 +55,26 @@ export type Repeat = {
   remindAt?: string;
   /** Who else hears about it: the workspace's owners and admins, when a day is missed, each time it's completed, or both. */
   tell?: "none" | "missed" | "done" | "both";
+  /** The same responsibility on every day it repeats (Team Responsibilities); kept on each new one. */
+  sid?: string;
+  /** A daily responsibility's goal: what completes it, and how many. */
+  goal?: Goal;
+  /** "HH:MM" in the assignee's time zone: when the day's goal is due. */
+  dueBy?: string;
+};
+
+/**
+ * What completes a daily responsibility: a checkbox, a count typed on the card,
+ * a link, a file or a few words (each in its required field), or a count of
+ * entries logged in an activity list (Facebook Activity comments or posts).
+ */
+export const GOAL_TYPES = ["check", "count", "link", "file", "text", "activity"] as const;
+export type Goal = { type: (typeof GOAL_TYPES)[number]; count?: number; source?: { listId: number; value: string } };
+const cleanGoal = (g: Goal | undefined): Goal | undefined => {
+  if (!g || !GOAL_TYPES.includes(g.type)) return undefined;
+  const count = Math.max(1, Math.min(1000, Math.round(Number(g.count) || 1)));
+  if (g.type === "activity") return g.source?.listId && g.source.value ? { type: "activity", count, source: { listId: Number(g.source.listId), value: String(g.source.value).slice(0, 40) } } : undefined;
+  return g.type === "count" ? { type: "count", count } : { type: g.type, count: 1 };
 };
 
 export const TELLS = ["none", "missed", "done", "both"] as const;
@@ -435,8 +455,9 @@ export async function detail(orgId: number, v: Viewer, id: number) {
     completed: t.closedAt ? { at: t.closedAt, by: [...comments].reverse().find((x) => x.kind === "activity" && x.body.endsWith(` to ${t.status}`))?.authorName ?? null } : null,
     /** A repeating task's days: this month's counts and the earlier ones. */
     series: t.repeat ? await (await import("./pjDaily")).seriesSummary(orgId, t) : null,
-    /** The required fields still empty ([] when it can be completed). */
-    missing: missingRequired(t.repeat ? parse<Repeat | null>(t.repeat, null) : null, parse<Record<string, unknown>>(t.fields, {}), fieldsOf(orgId, list)),
+    /** The required fields still empty ([] when it can be completed); a count goal says what's left in goalLeft instead. */
+    goalLeft: t.repeat && !t.closedAt && parse<Repeat | null>(t.repeat, null)?.goal ? await (await import("./pjDaily")).goalLeft(orgId, t, parse<Repeat>(t.repeat, {} as Repeat)) : null,
+    missing: parse<Repeat | null>(t.repeat, null)?.goal?.type === "count" ? [] : missingRequired(t.repeat ? parse<Repeat | null>(t.repeat, null) : null, parse<Record<string, unknown>>(t.fields, {}), fieldsOf(orgId, list)),
     parent: parent ? { id: parent.id, name: parent.name } : null,
     list: { id: list.id, name: list.name, folderName: folder?.name ?? null, statuses: statusesOf(list), fields: fieldsOf(orgId, list) },
     level,
@@ -508,6 +529,9 @@ const cleanRepeat = (r: Repeat | null | undefined): string => {
     ...(hhmm(r.notifyAt) ? { notifyAt: r.notifyAt } : {}),
     ...(hhmm(r.remindAt) ? { remindAt: r.remindAt } : {}),
     ...(r.tell && r.tell !== "none" && TELLS.includes(r.tell) ? { tell: r.tell } : {}),
+    ...(r.sid && /^[\w-]{4,40}$/.test(r.sid) ? { sid: r.sid } : {}),
+    ...(cleanGoal(r.goal) ? { goal: cleanGoal(r.goal) } : {}),
+    ...(hhmm(r.dueBy) ? { dueBy: r.dueBy } : {}),
   });
 };
 
@@ -590,8 +614,10 @@ export async function updateTask(orgId: number, id: number, patch: TaskInput, by
   if (set.closedAt && !t.closedAt && t.repeat) {
     const r = parse<Repeat | null>(patch.repeat !== undefined ? cleanRepeat(patch.repeat) : t.repeat, null);
     const vals = patch.fields ?? parse<Record<string, unknown>>(t.fields, {});
-    const missing = missingRequired(r, vals, fieldsOf(orgId, list));
+    const missing = r?.goal?.type === "count" ? [] : missingRequired(r, vals, fieldsOf(orgId, list));
     if (missing.length) throw new TRPCError({ code: "BAD_REQUEST", message: `Add the ${orText(missing)} before completing this task.` });
+    const left = r?.goal ? await (await import("./pjDaily")).goalLeft(orgId, { ...t, fields: JSON.stringify(vals) }, r) : null;
+    if (left) throw new TRPCError({ code: "BAD_REQUEST", message: left });
   }
   if (patch.priority !== undefined && patch.priority !== t.priority) {
     set.priority = patch.priority;

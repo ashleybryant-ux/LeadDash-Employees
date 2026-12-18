@@ -2690,6 +2690,61 @@ export const appRouter = router({
       (await import("./work/pjAccess")).mustTaskLevel(input.organizationId, v, input.taskId, "comment");
       return (await import("./work/projects")).comment(input.organizationId, input.taskId, input.body, pjActor(ctx), input.fileIds);
     }),
+    /** Team Responsibilities: every person's daily responsibilities across the workspaces this person runs. */
+    team: protectedProcedure.query(async ({ ctx }) => (await import("./work/pjResp")).overview(ctx.user.id)),
+    saveTeam: protectedProcedure
+      .input(
+        z.object({
+          rows: z
+            .array(
+              z.object({
+                orgId: z.number().int(),
+                taskId: z.number().int().nullable(),
+                remove: z.boolean().optional(),
+                name: z.string().max(300),
+                userId: z.number().int(),
+                goalType: z.enum(["check", "count", "link", "file", "text", "activity"]),
+                count: z.number().int().min(1).max(1000),
+                source: z.object({ listId: z.number().int(), value: z.enum(["Comment", "Post", "Reply"]) }).nullable().optional(),
+                days: z.array(z.number().int().min(0).max(6)).max(7),
+                dueBy: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+                remindAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
+                tell: z.enum(["none", "missed", "done", "both"]),
+              })
+            )
+            .max(200),
+        })
+      )
+      .mutation(async ({ ctx, input }) => (await import("./work/pjResp")).saveRows(ctx.user.id, input.rows, pjActor(ctx))),
+    /** Facebook Activity: the starter template, its page, logging an entry, and its screenshots. */
+    fbInstall: protectedProcedure
+      .input(orgInput.extend({ userId: z.number().int(), comments: z.number().int().min(0).max(200), posts: z.number().int().min(0).max(50), remindAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(), dueBy: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), tell: z.enum(["none", "missed", "done", "both"]) }))
+      .mutation(async ({ ctx, input }) => {
+        const v = await pjViewer(ctx, input.organizationId);
+        const { organizationId, ...rest } = input;
+        return (await import("./work/pjActivity")).installFacebook(organizationId, v, pjActor(ctx), rest);
+      }),
+    fbPage: protectedProcedure.input(orgInput.extend({ listId: z.number().int(), range: z.enum(["week", "month", "90"]).default("month") })).query(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjActivity")).activityPage(input.organizationId, v, input.listId, input.range);
+    }),
+    fbLists: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
+      await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjActivity")).activityLists(input.organizationId).map((l) => ({ listId: l.listId, name: l.name }));
+    }),
+    fbLog: protectedProcedure
+      .input(orgInput.extend({ listId: z.number().int(), group: z.string().max(120), type: z.enum(["Comment", "Post", "Reply"]), origBy: z.string().max(120).optional(), orig: z.string().max(4000).optional(), link: z.string().max(1000), said: z.string().max(4000), shots: z.array(z.object({ id: z.number().int(), name: z.string().max(300), url: z.string().max(2000), kind: z.string().max(40), note: z.string().max(200).optional() })).max(12).default([]) }))
+      .mutation(async ({ ctx, input }) => {
+        const v = await pjViewer(ctx, input.organizationId);
+        const { organizationId, listId, ...rest } = input;
+        return (await import("./work/pjActivity")).logEntry(organizationId, v, pjActor(ctx), listId, rest);
+      }),
+    fbShots: protectedProcedure
+      .input(orgInput.extend({ taskId: z.number().int(), shots: z.array(z.object({ id: z.number().int(), name: z.string().max(300), url: z.string().max(2000), kind: z.string().max(40), note: z.string().max(200).optional() })).max(12) }))
+      .mutation(async ({ ctx, input }) => {
+        const v = await pjViewer(ctx, input.organizationId);
+        return (await import("./work/pjActivity")).setShots(input.organizationId, v, pjActor(ctx), input.taskId, input.shots);
+      }),
     feedback: protectedProcedure.input(orgInput.extend({ taskId: z.number().int(), body: z.string().max(4000) })).mutation(async ({ ctx, input }) => {
       const v = await pjViewer(ctx, input.organizationId);
       return (await import("./work/pjDaily")).sendFeedback(input.organizationId, v, input.taskId, input.body, pjActor(ctx));
