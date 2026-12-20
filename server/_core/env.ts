@@ -92,6 +92,17 @@ export const ENV = {
   elevenLabsModel: process.env.ELEVENLABS_MODEL || "eleven_flash_v2_5",
   /** Shared with the LeadDash EHR server: signs the sign-in pass a practice opens this app with, and the roster calls the EHR's agency screen makes. */
   ehrLinkSecret: process.env.EHR_LINK_SECRET || "",
+  /** LeadDash EHR's API server: Content Studio's ChatGPT and Claude sign-in happens there, and connections are checked there. Read each time so tests can set it. */
+  get ehrApiUrl() {
+    return (process.env.EHR_API_URL || "https://api.health.leaddash.io").trim().replace(/\/+$/, "");
+  },
+  /** Content Studio video storage (S3). Without a bucket, uploads say storage is not set up. Read each time so tests can set them. */
+  get studioBucket() {
+    return (process.env.CONTENT_STUDIO_BUCKET || "").trim();
+  },
+  get studioRegion() {
+    return (process.env.CONTENT_STUDIO_REGION || process.env.AWS_REGION || "us-east-1").trim();
+  },
   /** OpenAI key: images, voices when ElevenLabs is not set, and web search when SEARCH_PROVIDER=openai. */
   openAiKey: process.env.OPENAI_API_KEY || "",
   /** LeadDash voices: the Kokoro speech server on this box (OpenAI-style /v1/audio/speech), e.g. http://127.0.0.1:8880/v1. Read each time so tests can set it. */

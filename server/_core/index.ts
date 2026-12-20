@@ -78,6 +78,9 @@ async function startServer() {
   (await import("../nudges")).registerNudges(app);
   // The Claude and ChatGPT connector.
   (await import("../mcp")).registerMcp(app);
+  // Content Studio, drawn in LeadDash EHR: its calls with a pass the EHR signed, and its own ChatGPT and Claude connector.
+  (await import("../studio/routes")).registerStudio(app);
+  (await import("../studio/connector")).registerStudioConnector(app);
 
   // Sign-in protection: at most 30 sign-in calls per 15 minutes per address, and
   // no batching of sign-in calls (one request cannot carry many code guesses).

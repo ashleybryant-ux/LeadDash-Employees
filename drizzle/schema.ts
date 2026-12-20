@@ -4255,3 +4255,48 @@ export const pjChat = sqliteTable(
   },
   (t) => [index("pj_chat_list_idx").on(t.organizationId, t.listId)]
 );
+
+// ==========================================
+// Content Studio, drawn in LeadDash EHR (2026-12-20)
+// ==========================================
+
+/** One row a practice, keyed by its LeadDash EHR location id: settings, scripts and videos as JSON. Marketing content only, never client information. */
+export const studioPractices = sqliteTable("studio_practices", {
+  locationId: text("locationId").primaryKey(),
+  data: text("data").notNull(),
+  updatedAt: integer("updatedAt", { mode: "timestamp" }).notNull(),
+});
+
+/** A ChatGPT or Claude that registered with the Content Studio connector (OAuth client): name, return addresses, hashed secret. */
+export const studioClients = sqliteTable("studio_clients", {
+  id: text("id").primaryKey(),
+  data: text("data").notNull(),
+  createdAt: createdAt(),
+});
+
+/** One a member and app: a member's ChatGPT or Claude connected to their practice's Content Studio. */
+export const studioConnections = sqliteTable(
+  "studio_connections",
+  {
+    id: text("id").primaryKey(),
+    locationId: text("locationId").notNull(),
+    /** The member's staff id in LeadDash EHR. */
+    userId: text("userId").notNull(),
+    app: text("app").notNull(),
+    data: text("data").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("studio_connections_loc_idx").on(t.locationId), index("studio_connections_user_idx").on(t.locationId, t.userId)]
+);
+
+/** Refresh tokens for those connections, hashed. */
+export const studioRefresh = sqliteTable(
+  "studio_refresh",
+  {
+    hash: text("hash").primaryKey(),
+    connectionId: text("connectionId").notNull(),
+    exp: integer("exp").notNull(),
+    usedAt: integer("usedAt"),
+  },
+  (t) => [index("studio_refresh_conn_idx").on(t.connectionId)]
+);
