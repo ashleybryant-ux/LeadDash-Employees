@@ -24,6 +24,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 const API_URL = '';
 /** The member's Content Studio session (account.ts on the server), kept in this browser. */
 export const SESSION_KEY = 'ld-studio-session';
+const THEME_KEY = 'ld-studio-theme';
 const PROMPTER_LINK = 'leaddash-prompter://import';
 
 /* Line icons, drawn here so the page needs no icon library. */
@@ -54,6 +55,8 @@ const ICON: Record<string, string> = {
   plug: 'M8 2v5M16 2v5M5 7h14v3a7 7 0 0 1-7 7v5M12 17a7 7 0 0 1-7-7',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   out: 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h10',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10z',
 };
 const KIND_ICON: Record<string, string> = { ad: 'megaphone', webinar: 'slides', course: 'cap', social: 'phone', booking: 'calendar', email: 'mail' };
 function Icon({ n, s = 17 }: { n: string; s?: number }) {
@@ -220,6 +223,9 @@ export default function ContentStudio({ member, onSignOut }: { member?: { name: 
   const [problem, setProblem] = useState('');
   const [tab, setTab] = useState<Tab>('write');
   const [editId, setEditId] = useState<string>('');
+  /* Light or dark, the member's choice, kept in this browser. Light unless they pick Dark. */
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => { try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
+  const pickTheme = (t: 'light' | 'dark') => { setTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch { /* storage blocked */ } };
   const load = useCallback(async () => {
     try { const d = await request('/studio/api'); setData(d); setProblem(''); }
     catch (e: any) { setProblem(e.message); }
@@ -232,7 +238,7 @@ export default function ContentStudio({ member, onSignOut }: { member?: { name: 
   const name = (member && (member.name || member.email)) || '';
   const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'LD';
   return (
-    <div className="cs">
+    <div className={'cs' + (theme === 'dark' ? ' dark' : '')}>
       <style>{CSS}</style>
       <div className="cs-shell">
         <aside className="cs-side">
@@ -242,6 +248,9 @@ export default function ContentStudio({ member, onSignOut }: { member?: { name: 
             {nav.map(([k, l, i]) => <button key={k} className={'cs-nav' + (tab === k ? ' on' : '')} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}><Icon n={i} />{l}</button>)}
           </nav>
           <div className="cs-sidefoot">
+            <div className="cs-theme" role="group" aria-label="Look">
+              {(['light', 'dark'] as const).map((t) => <button key={t} className={theme === t ? 'on' : ''} aria-pressed={theme === t} onClick={() => pickTheme(t)}><Icon n={t === 'light' ? 'sun' : 'moon'} s={14} />{t === 'light' ? 'Light' : 'Dark'}</button>)}
+            </div>
             <div className="cs-plan"><Icon n="sparkle" s={15} />Growth plan</div>
             {member && <div className="cs-account"><span className="cs-avatar">{initials}</span><div><b>{member.name || member.email}</b><small>{member.email}</small></div></div>}
             {onSignOut && <button className="cs-signout" onClick={onSignOut}><Icon n="out" s={15} />Sign out</button>}
@@ -909,7 +918,7 @@ function SettingsTab({ data, reload }: { data: Data; reload: () => void }) {
 const CSS = `
 .cs{--ink:#0b1f17;--text:#1c2f28;--soft:#2f4a40;--paper:#ffffff;--bg:#f5f7f5;--line:#d7e1db;--line2:#e7ede9;--brand:#14573f;--brand2:#0f4532;--tint:#e8f3ec;--bt:#14573f;--orange:#e8732a;--red:#b42318;--amber:#c97a12;
   color:var(--text);font:14px/1.5 Inter,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);min-height:100vh}
-@media (prefers-color-scheme: dark){.cs{--ink:#ffffff;--text:#f2f8f5;--soft:#d3e4dc;--paper:#14241f;--bg:#0c1814;--line:#2f4a40;--line2:#22382f;--brand:#1f8a63;--brand2:#25a073;--tint:#183a2d;--bt:#8ff0c2;--red:#ff6b5e;--amber:#f2b13c}}
+.cs.dark{--ink:#ffffff;--text:#f2f8f5;--soft:#d3e4dc;--paper:#14241f;--bg:#0c1814;--line:#2f4a40;--line2:#22382f;--brand:#1f8a63;--brand2:#25a073;--tint:#183a2d;--bt:#8ff0c2;--red:#ff6b5e;--amber:#f2b13c}
 .cs *{box-sizing:border-box}
 .cs p{margin:0}
 .cs h1{font-size:26px;line-height:1.2;letter-spacing:-.6px;font-weight:750;margin:0;color:var(--ink)}
@@ -925,6 +934,9 @@ const CSS = `
 .cs-nav:hover{background:#1a5440;color:#fff}
 .cs-nav.on{background:#236b52;color:#fff;box-shadow:inset 3px 0 #f08a45}
 .cs-sidefoot{margin-top:auto;border-top:1px solid #2f6553;padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.cs-theme{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#0a2c21;border:1px solid #2f6553;border-radius:10px;padding:3px}
+.cs-theme button{display:flex;align-items:center;justify-content:center;gap:6px;height:30px;border:0;border-radius:7px;background:transparent;color:#e6f3ec;font:600 12.5px inherit;font-family:inherit;cursor:pointer}
+.cs-theme button.on{background:#fff;color:#0f3d2e}
 .cs-plan{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#ffd2b3;padding:0 6px}
 .cs-account{display:flex;align-items:center;gap:10px;padding:2px 6px;min-width:0}
 .cs-account div{min-width:0}
