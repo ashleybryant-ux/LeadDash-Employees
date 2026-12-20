@@ -4257,10 +4257,10 @@ export const pjChat = sqliteTable(
 );
 
 // ==========================================
-// Content Studio, drawn in LeadDash EHR (2026-12-20)
+// Content Studio for LeadDash Growth members (2026-12-20), at /studio
 // ==========================================
 
-/** One row a practice, keyed by its LeadDash EHR location id: settings, scripts and videos as JSON. Marketing content only, never client information. */
+/** One row a member's Content Studio (key "ld-<platform contact id>"): settings, scripts and videos as JSON. Marketing content only, never client information. */
 export const studioPractices = sqliteTable("studio_practices", {
   locationId: text("locationId").primaryKey(),
   data: text("data").notNull(),
@@ -4280,7 +4280,7 @@ export const studioConnections = sqliteTable(
   {
     id: text("id").primaryKey(),
     locationId: text("locationId").notNull(),
-    /** The member's staff id in LeadDash EHR. */
+    /** The member's Content Studio key, the same as locationId. */
     userId: text("userId").notNull(),
     app: text("app").notNull(),
     data: text("data").notNull(),

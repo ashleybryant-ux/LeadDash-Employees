@@ -5,6 +5,9 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { appRouter } from "../routers";
 import { authenticateRequest, createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+
+/** Who may show Content Studio's page in a frame: the LeadDash platform (white-label and app hosts) and this app. */
+const STUDIO_FRAMES = "frame-ancestors 'self' https://*.leaddash.io https://*.gohighlevel.com https://*.leadconnectorhq.com https://*.msgsndr.com";
 import { ENV } from "./env";
 import { getDb, getOrganizationMembership, guestDocSharesForUser, guestSharesForUser, publicFileByToken, purgeExpiredAuthRecords } from "../db";
 import fs from "node:fs";
@@ -55,6 +58,8 @@ async function startServer() {
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     // Pages can't be framed by other sites. Stored files may be framed by this app itself, for the preview window.
     if (_req.path.startsWith("/files/")) res.setHeader("Content-Security-Policy", "frame-ancestors 'self'");
+    // Content Studio opens inside the LeadDash platform's menu, so the platform may frame its page (2026-12-20).
+    else if (_req.path === "/studio" || _req.path.startsWith("/studio/")) res.setHeader("Content-Security-Policy", STUDIO_FRAMES);
     else res.setHeader("X-Frame-Options", "DENY");
     next();
   });
@@ -78,7 +83,7 @@ async function startServer() {
   (await import("../nudges")).registerNudges(app);
   // The Claude and ChatGPT connector.
   (await import("../mcp")).registerMcp(app);
-  // Content Studio, drawn in LeadDash EHR: its calls with a pass the EHR signed, and its own ChatGPT and Claude connector.
+  // Content Studio for LeadDash Growth members (/studio): its screen's calls and its own ChatGPT and Claude connector.
   (await import("../studio/routes")).registerStudio(app);
   (await import("../studio/connector")).registerStudioConnector(app);
 

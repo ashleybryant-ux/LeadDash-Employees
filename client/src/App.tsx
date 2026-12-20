@@ -207,7 +207,19 @@ function NewVersionBar() {
   );
 }
 
+const StudioApp = React.lazy(() => import("./ld/studio/StudioApp"));
+
 export default function App() {
+  /* Content Studio (/studio) is for LeadDash Growth members, with its own sign-in: not the Employees app. */
+  if (window.location.pathname === "/studio" || window.location.pathname.startsWith("/studio/")) {
+    return (
+      <ErrorBoundary>
+        <React.Suspense fallback={<Spinner />}>
+          <StudioApp />
+        </React.Suspense>
+      </ErrorBoundary>
+    );
+  }
   return (
     <ErrorBoundary>
       <ThemeProvider defaultTheme="light">

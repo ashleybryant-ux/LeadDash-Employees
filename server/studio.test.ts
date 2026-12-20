@@ -2,46 +2,57 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import express from "express";
 import crypto from "node:crypto";
 import type { Server } from "node:http";
+import { eq } from "drizzle-orm";
 import { ENV } from "./_core/env";
+import { getDb } from "./db";
+import { studioConnections } from "../drizzle/schema";
 import * as R from "./studio/rules";
 import * as S from "./studio/store";
+import * as A from "./studio/account";
 import { registerStudio, sweep } from "./studio/routes";
 import { registerStudioConnector, redirectOk, pkceOk, metadataClientId, TOOLS, type Check } from "./studio/connector";
 
 /**
- * Content Studio on this server, for LeadDash EHR (2026-12-20): the EHR's
- * signed calls, one practice never reaching another's scripts or videos, the
- * ChatGPT and Claude connector start to finish (sign-in at LeadDash EHR),
- * the hourly check with LeadDash EHR, refresh tokens, disconnecting and the
- * 30-day sweep. Made-up practices only.
+ * Content Studio on this server (2026-12-20), for LeadDash Growth members,
+ * with nothing on the LeadDash EHR server: who may sign in (the "growth
+ * customer" tag), the email code, one member never reaching another's
+ * scripts, videos or connections, the ChatGPT and Claude connector start to
+ * finish, the hourly Growth check, refresh tokens, disconnecting and the
+ * 30-day sweep. Made-up people only.
  */
 
-const SECRET = "studio-test-secret";
-(ENV as { ehrLinkSecret: string }).ehrLinkSecret = SECRET;
-const now = () => Math.floor(Date.now() / 1000);
-const studioPass = (loc: string, id: string, admin = false) => S.signPass({ use: "studio", loc, user: { id, email: `${id}@example.test`, name: `Person ${id}` }, admin, iat: now(), exp: now() + 300 }, SECRET);
+/* The LeadDash platform, played here: who has the Growth tag. */
+const members: Record<string, A.Member> = {
+  "owner.a@example.test": { key: "ld-contactA", email: "owner.a@example.test", name: "Owner A", contactId: "contactA" },
+  "owner.b@example.test": { key: "ld-contactB", email: "owner.b@example.test", name: "Owner B", contactId: "contactB" },
+};
+let gone = new Set<string>();
+const lookup = async (email: string) => (gone.has(email) ? null : members[String(email).toLowerCase()] || null);
+const mails: { to: string; subject: string; text: string }[] = [];
+const mail = async (to: string, subject: string, text: string) => { mails.push({ to, subject, text }); };
+let answer: Check | null = { on: true };
+const asked: string[] = [];
 
 let server: Server;
 let base = "";
-let answer: Check | null = { on: true, signedOut: false };
-const asked: string[] = [];
 beforeAll(async () => {
   const app = express();
   app.use(express.json({ limit: "16mb" }));
   app.use(express.urlencoded({ extended: true }));
-  registerStudio(app);
-  registerStudioConnector(app, { ask: async (c) => { asked.push(c.id); return answer; } });
+  registerStudio(app, { lookup, mail });
+  registerStudioConnector(app, { lookup, ask: async (c) => { asked.push(c.id); return answer; } });
   await new Promise<void>((r) => (server = app.listen(0, "127.0.0.1", () => r())));
   base = `http://127.0.0.1:${(server.address() as any).port}`;
 });
 afterAll(() => server?.close());
 
-const call = async (pass: string, name: string, body: unknown = {}) => {
-  const r = await fetch(`${base}/api/ehr-studio/${name}`, { method: "POST", headers: { "x-ehr-studio": pass, "content-type": "application/json" }, body: JSON.stringify(body) });
-  return { status: r.status, body: (await r.json()) as any };
+const session = (email: string) => A.sessionFor(members[email]);
+const api = async (method: string, path: string, token: string, body?: unknown) => {
+  const r = await fetch(`${base}/studio/api${path}`, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, body: (await r.json().catch(() => null)) as any };
 };
-const post = async (path: string, body: Record<string, string>, headers: Record<string, string> = {}) => {
-  const r = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(body).toString() });
+const form = async (path: string, body: Record<string, string>) => {
+  const r = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body).toString() });
   return { status: r.status, body: (await r.json().catch(() => null)) as any };
 };
 const rpc = async (token: string, method: string, params: unknown = {}, id: number | null = 1) => {
@@ -53,25 +64,23 @@ const tool = async (token: string, name: string, args: unknown = {}) => (await r
 const verifier = crypto.randomBytes(40).toString("base64url");
 const challengeOf = crypto.createHash("sha256").update(verifier).digest("base64url");
 
-/** Connect one member, the way ChatGPT or Claude does, with LeadDash EHR's Allow played by signing its pass here. */
-async function connect(loc: string, userId: string, name: string, redirect: string) {
+/** Connect one member, the way ChatGPT or Claude does. */
+async function connect(email: string, name: string, redirect: string) {
   const reg = await fetch(`${base}/studio/oauth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: name, redirect_uris: [redirect], token_endpoint_auth_method: "none" }) });
   expect(reg.status).toBe(201);
   const cid = ((await reg.json()) as any).client_id;
   const go = await fetch(`${base}/studio/oauth/authorize?response_type=code&client_id=${cid}&redirect_uri=${encodeURIComponent(redirect)}&code_challenge=${challengeOf}&code_challenge_method=S256&state=st1`, { redirect: "manual" });
   expect(go.status).toBe(302);
-  const ehr = new URL(go.headers.get("location")!);
-  expect(ehr.origin + ehr.pathname).toBe(`${ENV.ehrApiUrl}/api/content-studio-connect/sign-in`);
-  const ask = S.readPass<any>(ehr.searchParams.get("ask")!, "studio-ask", SECRET);
-  expect(ask.redirect_uri).toBe(redirect);
-  const member = S.signPass({ use: "studio-member", jti: crypto.randomUUID(), ask, loc, user: { id: userId, name: `Person ${userId}`, email: `${userId}@example.test` }, iat: now(), exp: now() + 300 }, SECRET);
-  const back = await fetch(`${base}/studio/oauth/return?m=${encodeURIComponent(member)}`, { redirect: "manual" });
-  expect(back.status).toBe(302);
-  const to = new URL(back.headers.get("location")!);
+  const page = new URL(go.headers.get("location")!);
+  expect(page.origin + page.pathname).toBe(`${ENV.appUrl}/studio/connect`);
+  const ask = page.searchParams.get("ask")!;
+  expect((await api("POST", "/connect/ask", "", { ask })).body.app).toBe(name);
+  expect((await api("POST", "/connect/allow", "", { ask })).status).toBe(401);
+  const allow = await api("POST", "/connect/allow", session(email), { ask });
+  expect(allow.status).toBe(200);
+  const to = new URL(allow.body.redirect);
   expect(to.searchParams.get("state")).toBe("st1");
-  const again = await fetch(`${base}/studio/oauth/return?m=${encodeURIComponent(member)}`, { redirect: "manual" });
-  expect(again.status).toBe(400);
-  const tok = await post("/studio/oauth/token", { grant_type: "authorization_code", code: to.searchParams.get("code")!, redirect_uri: redirect, client_id: cid, code_verifier: verifier });
+  const tok = await form("/studio/oauth/token", { grant_type: "authorization_code", code: to.searchParams.get("code")!, redirect_uri: redirect, client_id: cid, code_verifier: verifier });
   expect(tok.status).toBe(200);
   return { cid, code: to.searchParams.get("code")!, tokens: tok.body };
 }
@@ -99,42 +108,79 @@ describe("Content Studio rules", () => {
   });
 });
 
-describe("Content Studio calls from LeadDash EHR", () => {
-  it("refuses a pass it did not get from LeadDash EHR", async () => {
-    expect((await call("nope", "screen")).status).toBe(401);
-    const forged = S.signPass({ use: "studio", loc: "locA", user: { id: "u1" }, iat: now(), exp: now() + 300 }, "wrong");
-    expect((await call(forged, "screen")).status).toBe(401);
-    const chat = S.signPass({ use: "chat", loc: "locA", user: { id: "u1" }, iat: now(), exp: now() + 300 }, SECRET);
-    expect((await call(chat, "screen")).status).toBe(401);
+describe("who may use Content Studio", () => {
+  it("is a contact with the growth customer tag, asked of the LeadDash platform", async () => {
+    (ENV as { playbookPlatformToken: string }).playbookPlatformToken = "pit-test";
+    const seen: string[] = [];
+    const platform = (contact: any) => (async (url: any) => { seen.push(String(url)); return new Response(JSON.stringify({ contact })); }) as typeof fetch;
+    const tagged = await A.lookupMember("Pat@Example.test", platform({ id: "c1", email: "pat@example.test", firstName: "Pat", tags: ["Growth Customer", "x"] }));
+    expect(tagged).toEqual({ key: "ld-c1", email: "pat@example.test", name: "Pat", contactId: "c1" });
+    expect(seen[0]).toContain("/contacts/search/duplicate?locationId=");
+    expect(seen[0]).toContain("email=pat%40example.test");
+    expect(await A.lookupMember("pat@example.test", platform({ id: "c1", email: "pat@example.test", tags: ["prospect"] }))).toBeNull();
+    expect(await A.lookupMember("pat@example.test", platform({ id: "c2", email: "someone@else.test", tags: ["growth customer"] }))).toBeNull();
+    expect(await A.lookupMember("pat@example.test", platform(null))).toBeNull();
+    expect(await A.lookupMember("not an email", platform(null))).toBeNull();
+    expect((await A.lookupMember("staff@leaddash.io", platform(null)))?.key).toMatch(/^ld-staff-/);
+    await expect(A.lookupMember("pat@example.test", (async () => new Response("no", { status: 500 })) as typeof fetch)).rejects.toThrow();
   });
-  it("keeps each practice's scripts, settings and connections to itself", async () => {
-    const a = studioPass("locA", "u1");
-    const saved = await call(a, "scriptSave", { title: "Ad", kind: "ad", script: "Hello.", locationId: "locB" });
-    expect(saved.body.result.script.source).toBe("screen");
-    expect((await call(a, "screen")).body.result.scripts.length).toBe(1);
-    expect((await call(studioPass("locB", "u1"), "screen")).body.result.scripts.length).toBe(0);
-    expect((await call(studioPass("locB", "u9"), "scriptUpdate", { id: saved.body.result.script.id, title: "taken" })).status).toBe(404);
-    expect((await call(a, "settings", { emailReminders: false })).status).toBe(403);
-    expect((await call(studioPass("locA", "u2", true), "settings", { emailReminders: false })).status).toBe(200);
-    expect((await call(a, "screen")).body.result.settings.emailReminders).toBe(false);
-    expect((await call(a, "videoStart", { name: "x", type: "video/mp4", size: 10 })).body.code).toBe("NO_STORAGE");
-    expect((await call(a, "nope")).status).toBe(404);
+
+  it("signs in with an emailed code, says the same thing to anyone, and gives one use", async () => {
+    expect((await api("POST", "/sign-in/code", "", { email: "stranger@example.test" })).status).toBe(200);
+    expect(mails.length).toBe(0);
+    expect((await api("POST", "/sign-in/code", "", { email: "owner.a@example.test" })).status).toBe(200);
+    const code = /code is (\d{6})/.exec(mails[0].text)![1];
+    expect((await api("POST", "/sign-in/verify", "", { email: "owner.a@example.test", code: code === "000000" ? "111111" : "000000" })).status).toBe(400);
+    const ok = await api("POST", "/sign-in/verify", "", { email: "owner.a@example.test", code });
+    expect(ok.status).toBe(200);
+    expect((await api("GET", "/me", ok.body.session)).body.name).toBe("Owner A");
+    expect((await api("POST", "/sign-in/verify", "", { email: "owner.a@example.test", code })).status).toBe(400);
+    expect((await api("GET", "/me", "forged.token.here")).status).toBe(401);
+    const otherKey = S.signPass({ use: "studio-session", key: "ld-contactB", email: "owner.b@example.test", iat: 1, exp: 9e9 }, "not-this-servers-key");
+    expect((await api("GET", "", otherKey)).status).toBe(401);
+  });
+});
+
+describe("Content Studio screen calls", () => {
+  it("keeps each member's scripts and settings to themselves", async () => {
+    const a = session("owner.a@example.test");
+    const b = session("owner.b@example.test");
+    const saved = await api("POST", "/scripts", a, { title: "Ad", kind: "ad", script: "Hello.", loc: "ld-contactB" });
+    expect(saved.body.script.source).toBe("screen");
+    expect((await api("GET", "", a)).body.scripts.length).toBe(1);
+    expect((await api("GET", "", b)).body.scripts.length).toBe(0);
+    expect((await api("PUT", `/scripts/${saved.body.script.id}`, b, { title: "taken" })).status).toBe(404);
+    expect((await api("PUT", "/settings", a, { emailReminders: false })).status).toBe(200);
+    expect((await api("GET", "", a)).body.settings.emailReminders).toBe(false);
+    expect((await api("GET", "", b)).body.settings.emailReminders).toBe(true);
+    expect((await api("POST", "/videos/start", a, { name: "x", type: "video/mp4", size: 10 })).body.code).toBe("NO_STORAGE");
+    expect((await api("GET", "", "")).status).toBe(401);
+  });
+  it("signs out a member who left Growth", async () => {
+    const b = session("owner.b@example.test");
+    A.forgetChecks();
+    gone = new Set(["owner.b@example.test"]);
+    expect((await api("GET", "", b)).status).toBe(403);
+    gone = new Set();
+    A.forgetChecks();
+    expect((await api("GET", "", b)).status).toBe(200);
   });
 });
 
 describe("the Content Studio connector", () => {
-  it("signs in through LeadDash EHR, saves and reads scripts, and stays in one practice", async () => {
-    const meta = await (await fetch(`${base}/.well-known/oauth-protected-resource/studio/mcp`)).json() as any;
+  it("signs in on this server, saves and reads scripts, and stays with one member", async () => {
+    const meta = (await (await fetch(`${base}/.well-known/oauth-protected-resource/studio/mcp`)).json()) as any;
     expect(meta.resource).toBe(`${ENV.appUrl}/studio/mcp`);
-    const as = await (await fetch(`${base}/.well-known/oauth-authorization-server/studio`)).json() as any;
+    const as = (await (await fetch(`${base}/.well-known/oauth-authorization-server/studio`)).json()) as any;
     expect(as.token_endpoint).toBe(`${ENV.appUrl}/studio/oauth/token`);
     const none = await rpc("", "tools/list");
     expect(none.status).toBe(401);
     expect(none.headers.get("www-authenticate")).toContain("/.well-known/oauth-protected-resource/studio/mcp");
+    expect((await api("POST", "/connect/ask", "", { ask: "made.up.pass" })).status).toBe(400);
 
-    const gpt = await connect("locC", "u1", "ChatGPT", "https://chatgpt.com/connector_platform_oauth_redirect");
-    const cla = await connect("locD", "u9", "Claude", "https://claude.ai/api/mcp/auth_callback");
-    expect((await post("/studio/oauth/token", { grant_type: "authorization_code", code: gpt.code, client_id: gpt.cid, code_verifier: verifier })).status).toBe(400);
+    const gpt = await connect("owner.a@example.test", "ChatGPT", "https://chatgpt.com/connector_platform_oauth_redirect");
+    const cla = await connect("owner.b@example.test", "Claude", "https://claude.ai/api/mcp/auth_callback");
+    expect((await form("/studio/oauth/token", { grant_type: "authorization_code", code: gpt.code, client_id: gpt.cid, code_verifier: verifier })).status).toBe(400);
 
     const init = await rpc(gpt.tokens.access_token, "initialize", { protocolVersion: "2025-06-18" });
     expect(init.body.result.serverInfo.name).toBe("leaddash-content-studio");
@@ -144,69 +190,74 @@ describe("the Content Studio connector", () => {
     const saved = await tool(gpt.tokens.access_token, "save_script", { title: "Couples ad \u2014 v1", kind: "ad", hooks: ["Same fight?"], script: "Hi \u2014 there." });
     expect(saved.isError).toBeUndefined();
     const id = saved.structuredContent.script.id;
-    expect(S.entry("locC").scripts[0].savedBy).toBe("Person u1 in ChatGPT");
-    expect(S.entry("locC").scripts[0].title).toBe("Couples ad, v1");
+    const kept = S.entry("ld-contactA").scripts.find((x) => x.id === id)!;
+    expect(kept.savedBy).toBe("Owner A in ChatGPT");
+    expect(kept.title).toBe("Couples ad, v1");
     expect((await tool(gpt.tokens.access_token, "update_script", { id, script: "New." })).isError).toBeUndefined();
-    expect(S.entry("locC").scripts[0].hooks).toEqual(["Same fight?"]);
+    expect(S.entry("ld-contactA").scripts.find((x) => x.id === id)!.hooks).toEqual(["Same fight?"]);
     expect((await tool(cla.tokens.access_token, "get_script", { id })).isError).toBe(true);
     expect((await tool(cla.tokens.access_token, "list_scripts")).structuredContent.scripts.length).toBe(0);
 
-    S.change("locC", (e) => { e.videos = [{ id: "v1", name: "Take 1", type: "video/mp4", size: 5, key: "k", status: "ready", durationSec: 65, uploadedAt: new Date().toISOString(), words: [{ word: "Hello", start: 0, end: 0.4 }, { word: "um,", start: 0.5, end: 0.7 }, { word: "friends.", start: 0.8, end: 1.2 }] }]; });
+    S.change("ld-contactA", (e) => { e.videos = [{ id: "v1", name: "Take 1", type: "video/mp4", size: 5, key: "k", status: "ready", durationSec: 65, uploadedAt: new Date().toISOString(), words: [{ word: "Hello", start: 0, end: 0.4 }, { word: "um,", start: 0.5, end: 0.7 }, { word: "friends.", start: 0.8, end: 1.2 }] }]; });
     expect((await tool(gpt.tokens.access_token, "get_video_transcript", { id: "v1" })).structuredContent.transcript).toBe("Hello friends.");
     expect((await tool(cla.tokens.access_token, "get_video_transcript", { id: "v1" })).isError).toBe(true);
 
-    /* the screen shows the member their own connection; another member sees nothing; an administrator sees all */
-    expect((await call(studioPass("locC", "u1"), "screen")).body.result.connections.length).toBe(1);
-    expect((await call(studioPass("locC", "u2"), "screen")).body.result.connections.length).toBe(0);
-    expect((await call(studioPass("locC", "u2", true), "screen")).body.result.connections.length).toBe(1);
+    /* the screen shows each member only their own connections */
+    expect((await api("GET", "", session("owner.a@example.test"))).body.connections.map((c: any) => c.appLabel)).toEqual(["ChatGPT"]);
 
-    /* refresh rotates; tokens are kept hashed */
-    const r1 = await post("/studio/oauth/token", { grant_type: "refresh_token", refresh_token: gpt.tokens.refresh_token, client_id: gpt.cid });
+    /* refresh rotates; another client cannot use it */
+    const r1 = await form("/studio/oauth/token", { grant_type: "refresh_token", refresh_token: gpt.tokens.refresh_token, client_id: gpt.cid });
     expect(r1.status).toBe(200);
     expect(r1.body.refresh_token).not.toBe(gpt.tokens.refresh_token);
-    expect((await post("/studio/oauth/token", { grant_type: "refresh_token", refresh_token: r1.body.refresh_token, client_id: cla.cid })).status).toBe(400);
+    expect(S.refreshStored(r1.body.refresh_token)).toBe(true);
+    expect((await form("/studio/oauth/token", { grant_type: "refresh_token", refresh_token: r1.body.refresh_token, client_id: cla.cid })).status).toBe(400);
 
-    /* disconnecting from another practice's screen does nothing; from its own, it ends it at once */
-    const connId = S.forPractice("locC")[0].id;
-    expect((await call(studioPass("locD", "u9", true), "disconnect", { id: connId })).status).toBe(404);
-    expect((await call(studioPass("locC", "u1"), "disconnect", { id: connId })).status).toBe(200);
+    /* another member cannot disconnect it; its member can, and it ends at once */
+    const connId = S.forPractice("ld-contactA")[0].id;
+    expect((await api("DELETE", `/connections/${connId}`, session("owner.b@example.test"))).status).toBe(404);
+    expect((await api("DELETE", `/connections/${connId}`, session("owner.a@example.test"))).status).toBe(200);
     expect((await rpc(r1.body.access_token, "tools/list")).status).toBe(401);
-    expect((await post("/studio/oauth/token", { grant_type: "refresh_token", refresh_token: r1.body.refresh_token, client_id: gpt.cid })).status).toBe(400);
+    expect((await form("/studio/oauth/token", { grant_type: "refresh_token", refresh_token: r1.body.refresh_token, client_id: gpt.cid })).status).toBe(400);
+
+    /* Cancel goes back to ChatGPT with access_denied; an unregistered return address never gets the page */
+    const reg = (await (await fetch(`${base}/studio/oauth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "ChatGPT", redirect_uris: ["https://chatgpt.com/cb"], token_endpoint_auth_method: "none" }) })).json()) as any;
+    const go = await fetch(`${base}/studio/oauth/authorize?response_type=code&client_id=${reg.client_id}&redirect_uri=${encodeURIComponent("https://chatgpt.com/cb")}&code_challenge=${challengeOf}&code_challenge_method=S256&state=s2`, { redirect: "manual" });
+    const ask = new URL(go.headers.get("location")!).searchParams.get("ask")!;
+    const deny = await api("POST", "/connect/allow", "", { ask, deny: true });
+    expect(deny.body.redirect).toContain("error=access_denied");
+    expect(deny.body.redirect).toContain("state=s2");
+    const wrong = await fetch(`${base}/studio/oauth/authorize?response_type=code&client_id=${reg.client_id}&redirect_uri=${encodeURIComponent("https://evil.example/cb")}&code_challenge=${challengeOf}&code_challenge_method=S256`, { redirect: "manual" });
+    expect(wrong.status).toBe(400);
   });
 
-  it("asks LeadDash EHR once an hour, and stops when the practice is off or the member was signed out", async () => {
-    const c = await connect("locE", "u3", "Claude", "https://claude.ai/api/mcp/auth_callback");
-    const id = S.forPractice("locE")[0].id;
+  it("checks the member is still on Growth once an hour", async () => {
+    const c = await connect("owner.b@example.test", "Claude", "https://claude.ai/api/mcp/auth_callback");
+    const id = S.forPractice("ld-contactB").find((x) => x.app === "claude")!.id;
     expect((await tool(c.tokens.access_token, "list_scripts")).isError).toBeUndefined();
     expect(asked.includes(id)).toBe(false);
-    /* two hours on: the practice is off, the tools refuse */
-    const fresh = await connect("locF", "u4", "Claude", "https://claude.ai/api/mcp/auth_callback");
-    const fid = S.forPractice("locF")[0].id;
-    const stale = { ...S.find(fid)!, checkedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString() };
-    (await import("./db")).getDb().update((await import("../drizzle/schema")).studioConnections).set({ data: JSON.stringify(stale) }).where((await import("drizzle-orm")).eq((await import("../drizzle/schema")).studioConnections.id, fid)).run();
-    answer = { on: false, signedOut: false };
-    expect((await tool(fresh.tokens.access_token, "list_scripts")).isError).toBe(true);
-    expect(asked.includes(fid)).toBe(true);
-    answer = { on: true, signedOut: true };
-    expect((await rpc(fresh.tokens.access_token, "tools/call", { name: "list_scripts", arguments: {} })).status).toBe(401);
-    expect(S.find(fid)).toBeNull();
-    answer = { on: true, signedOut: false };
+    const stale = { ...S.find(id)!, checkedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString() };
+    getDb().update(studioConnections).set({ data: JSON.stringify(stale) }).where(eq(studioConnections.id, id)).run();
+    answer = { on: false };
+    expect((await tool(c.tokens.access_token, "list_scripts")).isError).toBe(true);
+    expect(asked.includes(id)).toBe(true);
+    answer = { on: true };
+    expect((await tool(c.tokens.access_token, "list_scripts")).isError).toBeUndefined();
   });
 });
 
 describe("the 30-day sweep", () => {
   it("sends the 7-day reminder once and deletes at 30 days", async () => {
     const sent: string[] = [];
-    const mail = async (to: string, subject: string) => { sent.push(`${to}|${subject}`); };
-    S.change("locS", (e) => {
+    const m = async (to: string, subject: string) => { sent.push(`${to}|${subject}`); };
+    S.change("ld-sweep", (e) => {
       e.videos = [
         { id: "a", name: "Old", type: "video/mp4", size: 1, key: "a", status: "ready", uploadedAt: new Date(Date.now() - 24 * 864e5).toISOString(), byEmail: "m@example.test", remindersSent: [] },
         { id: "b", name: "Gone", type: "video/mp4", size: 1, key: "b", status: "ready", uploadedAt: new Date(Date.now() - 31 * 864e5).toISOString(), byEmail: "m@example.test" },
       ];
     });
-    await sweep(Date.now(), mail);
-    await sweep(Date.now(), mail);
+    await sweep(Date.now(), m);
+    await sweep(Date.now(), m);
     expect(sent).toEqual(['m@example.test|Your video "Old" is deleted in 7 days']);
-    expect(S.entry("locS").videos.map((v) => v.id)).toEqual(["a"]);
+    expect(S.entry("ld-sweep").videos.map((v) => v.id)).toEqual(["a"]);
   });
 });

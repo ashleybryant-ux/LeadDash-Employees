@@ -3,38 +3,37 @@ import express, { type Express, type Request, type Response } from "express";
 import { ENV } from "../_core/env";
 import * as R from "./rules";
 import * as S from "./store";
+import * as A from "./account";
 
 /**
  * Content Studio's ChatGPT and Claude connector (2026-12-20).
  *
- * Members of a LeadDash EHR practice with Content Studio write with the
- * ChatGPT or Claude they already pay for. They add the connector once:
+ * LeadDash Growth members write with the ChatGPT or Claude they already pay
+ * for. They add the connector once:
  *   https://employees.leaddash.io/studio/mcp
- * and sign in with their LeadDash EHR email and code. This is a different
- * connector from the Employees app's own secret link (mcp.ts): it reaches one
- * practice's Content Studio and nothing else.
+ * and sign in with the same email and code as Content Studio (account.ts).
+ * This is a different connector from the Employees app's own secret link
+ * (mcp.ts): it reaches one member's Content Studio and nothing else. All of
+ * it runs on this server; nothing is on the LeadDash EHR server.
  *
  * SIGNING IN (OAuth 2.1 with PKCE and dynamic registration)
  *   /studio/oauth/register   ChatGPT or Claude registers itself
- *   /studio/oauth/authorize  checks the request, then sends the member to
- *                            LeadDash EHR's sign-in page with a signed pass
- *                            (use "studio-ask", 15 minutes)
- *   LeadDash EHR             email, practice, code, then Allow; checks the
- *                            practice has Content Studio and sends the member
- *                            back with a signed pass (use "studio-member", 5
- *                            minutes, once) naming the practice and person
- *   /studio/oauth/return     makes the connection and the one-time code
+ *   /studio/oauth/authorize  checks the request, then opens the sign-in page
+ *                            /studio/connect with a signed request (use
+ *                            "studio-ask", 15 minutes)
+ *   /studio/connect          the member signs in (email, code) and presses
+ *                            Allow (/studio/api/connect/allow), which makes the
+ *                            connection and the one-time code
  *   /studio/oauth/token      code (with PKCE) or refresh token for tokens
  * The access token opens /studio/mcp and nothing else, for one hour.
  *
- * EVERY CALL checks the connection still exists (members and practice
- * administrators disconnect in Content Studio, Settings). At most once an
- * hour it also asks LeadDash EHR (use "studio-check") whether the practice
- * still has Content Studio and the member has not been signed out everywhere
- * since connecting. The practice and the member always come from the token.
+ * EVERY CALL checks the connection still exists (members disconnect in
+ * Content Studio, Settings). At most once an hour it also checks the member
+ * is still on Growth (the "growth customer" tag); a member who left gets a
+ * refusal until they are back on Growth.
  *
- * WHAT A CONNECTION CAN DO: the tools below, at the member's own practice.
- * It cannot delete anything.
+ * WHAT A CONNECTION CAN DO: the tools below, in the member's own Content
+ * Studio. It cannot delete anything.
  */
 
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -44,16 +43,17 @@ const SCOPE = "content";
 export const base = () => ENV.appUrl.replace(/\/+$/, "");
 export const issuer = () => `${base()}/studio`;
 export const connectorUrl = () => `${base()}/studio/mcp`;
-const studioLink = () => "https://ehr.leaddash.io/content-studio";
+const studioLink = () => `${base()}/studio`;
 
 /* ---------------- access tokens ---------------- */
-const accessKey = () => crypto.createHash("sha256").update(`leaddash-studio-access:${ENV.ehrLinkSecret}`).digest("hex");
+const accessKey = () => A.studioKey("access");
+const askKey = () => A.studioKey("ask");
 export function accessToken(c: S.Connection) {
   const now = Math.floor(Date.now() / 1000);
   return S.signPass({ use: "studio-access", cid: c.id, sub: c.userId, loc: c.locationId, aud: connectorUrl(), iat: now, exp: now + ACCESS_SECONDS }, accessKey());
 }
 export function readAccess(token: string) {
-  if (!ENV.ehrLinkSecret) return null;
+  if (!ENV.secretsKey) return null;
   const t = S.readPass<{ cid: string; sub: string; loc: string; aud: string }>(token, "studio-access", accessKey());
   return t && t.aud === connectorUrl() ? t : null;
 }
@@ -185,7 +185,7 @@ export function runTool(name: string, args: any, who: Who) {
       if (!String(a.script || "").trim() && !s.hooks.length) return bad("Nothing to save: give the script or the hooks.");
       const saved: R.Script = { ...s, id: S.uid("scr"), savedAt: new Date().toISOString(), savedBy: by, source: who.app };
       S.change(loc, (e) => { e.scripts = [saved, ...e.scripts].slice(0, 500); });
-      return ok(`Saved "${saved.title}" to Content Studio. To record it, open Content Studio in LeadDash EHR (${studioLink()}), choose the script under Saved scripts and press Copy to teleprompter.`, { script: brief(saved), link: studioLink() });
+      return ok(`Saved "${saved.title}" to Content Studio. To record it, open Content Studio (${studioLink()}), choose the script under Saved scripts and press Copy to teleprompter.`, { script: brief(saved), link: studioLink() });
     }
     case "list_scripts": {
       const q = R.text(a.search, 100).toLowerCase();
@@ -264,25 +264,21 @@ export function handle(msg: any, who: Who) {
   }
 }
 
-/* ---------------- asking LeadDash EHR about a connection ---------------- */
-export type Check = { on: boolean; signedOut: boolean };
-/** Is the practice still on Content Studio, and is the member still signed in? null if LeadDash EHR did not answer. */
-export async function askEhr(c: S.Connection): Promise<Check | null> {
-  const now = Math.floor(Date.now() / 1000);
-  const pass = S.signPass({ use: "studio-check", loc: c.locationId, user: c.userId, since: c.connectedAt, iat: now, exp: now + 60 });
+/* ---------------- still on Growth? ---------------- */
+export type Check = { on: boolean };
+/** Is the member still on Growth? null if the LeadDash platform did not answer. */
+export async function askPlatform(c: S.Connection, lookup: typeof A.lookupMember = A.lookupMember): Promise<Check | null> {
   try {
-    const r = await fetch(`${ENV.ehrApiUrl}/api/content-studio-connect/check`, { method: "POST", headers: { "x-studio-check": pass, "content-type": "application/json" }, body: "{}", signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;
-    const d = (await r.json()) as any;
-    return d && typeof d.on === "boolean" ? { on: d.on, signedOut: !!d.signedOut } : null;
+    const m = await lookup(c.userEmail);
+    return { on: !!m && m.key === c.locationId };
   } catch {
     return null;
   }
 }
 
 /* ---------------- the routes ---------------- */
-export function registerStudioConnector(app: Express, deps: { ask?: (c: S.Connection) => Promise<Check | null> } = {}) {
-  const ask = deps.ask || askEhr;
+export function registerStudioConnector(app: Express, deps: { ask?: (c: S.Connection) => Promise<Check | null>; lookup?: typeof A.lookupMember } = {}) {
+  const ask = deps.ask || ((c: S.Connection) => askPlatform(c, deps.lookup));
   const open = (res: Response) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id");
@@ -366,7 +362,7 @@ export function registerStudioConnector(app: Express, deps: { ask?: (c: S.Connec
     }
   }
 
-  /* authorize: check, then on to LeadDash EHR's sign-in page */
+  /* authorize: check, then on to the sign-in page */
   app.get("/studio/oauth/authorize", async (req, res) => {
     const q = req.query as Record<string, string>;
     const client = await clientFor(String(q.client_id || ""));
@@ -376,31 +372,39 @@ export function registerStudioConnector(app: Express, deps: { ask?: (c: S.Connec
     const fail = (error: string, d: string) => res.redirect(302, backTo(redirectUri, { error, error_description: d, state: q.state }));
     if (q.response_type !== "code") return fail("unsupported_response_type", "Only code is supported.");
     if (q.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43,128}$/.test(String(q.code_challenge || ""))) return fail("invalid_request", "PKCE with S256 is required.");
-    if (!ENV.ehrLinkSecret) return fail("temporarily_unavailable", "The connector is not set up yet.");
+    if (!ENV.secretsKey) return fail("temporarily_unavailable", "The connector is not set up yet.");
     const now = Math.floor(Date.now() / 1000);
     const askPass = S.signPass({
       use: "studio-ask", client_id: client.id, app: S.appLabel(S.appFor(redirectUri, client.name)), redirect_uri: redirectUri,
       code_challenge: String(q.code_challenge), state: String(q.state || "").slice(0, 2000), iat: now, exp: now + 15 * 60,
-    });
+    }, askKey());
     res.setHeader("Cache-Control", "no-store");
-    res.redirect(302, `${ENV.ehrApiUrl}/api/content-studio-connect/sign-in?ask=${encodeURIComponent(askPass)}`);
+    res.redirect(302, `${base()}/studio/connect?ask=${encodeURIComponent(askPass)}`);
   });
 
-  /* back from LeadDash EHR's Allow */
-  const usedPasses = new Map<string, number>();
-  app.get("/studio/oauth/return", (req, res) => {
-    const m = S.readPass<{ jti: string; ask: { client_id: string; redirect_uri: string; code_challenge: string; state: string }; loc: string; user: { id: string; name?: string; email?: string } }>(String(req.query.m || ""), "studio-member");
-    if (!m || !m.jti || !m.ask || !m.loc || !m.user || !m.user.id) return plain(res, "This sign-in ran out", "Go back to ChatGPT or Claude and connect LeadDash again.");
-    if (usedPasses.has(m.jti)) return plain(res, "This sign-in was already used", "Go back to ChatGPT or Claude and connect LeadDash again.");
-    usedPasses.set(m.jti, Date.now());
-    usedPasses.forEach((t, k) => { if (Date.now() - t > 15 * 60 * 1000) usedPasses.delete(k); });
-    const client = S.getClient(m.ask.client_id);
-    if (!client || !client.redirectUris.includes(m.ask.redirect_uri)) return plain(res, "This connection could not start", "Remove LeadDash from your ChatGPT or Claude and add it again.");
-    const app_ = S.appFor(m.ask.redirect_uri, client.name);
-    const conn = S.connect({ locationId: String(m.loc), userId: String(m.user.id), userName: R.text(m.user.name, 120), userEmail: R.text(m.user.email, 200), clientId: client.id, clientName: client.name, app: app_ });
-    const code = S.saveCode({ connId: conn.id, clientId: client.id, redirectUri: m.ask.redirect_uri, challenge: m.ask.code_challenge });
+  /* the sign-in page's question: who is asking (shown on the page) */
+  app.post("/studio/api/connect/ask", express.json({ limit: "20kb" }), (req, res) => {
+    const ask = S.readPass<{ app: string }>(String((req.body && req.body.ask) || ""), "studio-ask", askKey());
+    if (!ask) return res.status(400).json({ success: false, error: "This sign-in ran out. Go back to ChatGPT or Claude and connect LeadDash again." });
+    res.json({ success: true, app: ask.app === "ChatGPT" || ask.app === "Claude" ? ask.app : "your AI app" });
+  });
+  /* Allow, or Cancel, from the signed-in member */
+  app.post("/studio/api/connect/allow", express.json({ limit: "20kb" }), (req, res, next) => {
+    const b = req.body || {};
+    const ask = S.readPass<{ client_id: string; app: string; redirect_uri: string; code_challenge: string; state: string }>(String(b.ask || ""), "studio-ask", askKey());
+    if (!ask || !ask.redirect_uri) return res.status(400).json({ success: false, error: "This sign-in ran out. Go back to ChatGPT or Claude and connect LeadDash again." });
+    if (b.deny) return res.json({ success: true, redirect: backTo(ask.redirect_uri, { error: "access_denied", error_description: "The member cancelled.", state: ask.state }) });
+    (res.locals as any).ask = ask;
+    next();
+  }, A.requireMember(deps.lookup), (req: A.StudioRequest, res: Response) => {
+    const ask = (res.locals as any).ask;
+    const client = S.getClient(ask.client_id);
+    if (!client || !client.redirectUris.includes(ask.redirect_uri)) return res.status(400).json({ success: false, error: "This connection could not start. Remove LeadDash from your ChatGPT or Claude and add it again." });
+    const m = req.member!;
+    const conn = S.connect({ locationId: m.key, userId: m.key, userName: m.name, userEmail: m.email, clientId: client.id, clientName: client.name, app: S.appFor(ask.redirect_uri, client.name) });
+    const code = S.saveCode({ connId: conn.id, clientId: client.id, redirectUri: ask.redirect_uri, challenge: ask.code_challenge });
     res.setHeader("Cache-Control", "no-store");
-    res.redirect(302, backTo(m.ask.redirect_uri, { code, state: m.ask.state, iss: issuer() }));
+    res.json({ success: true, redirect: backTo(ask.redirect_uri, { code, state: ask.state, iss: issuer() }) });
   });
 
   /* tokens */
@@ -462,14 +466,13 @@ export function registerStudioConnector(app: Express, deps: { ask?: (c: S.Connec
     const list: any[] = Array.isArray(body) ? body : [body];
     const working = list.some((m) => m && m.method === "tools/call");
     if (tooMany(`mcp:${conn.id}`, 600)) { open(res); return res.status(429).json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Too many requests. Try again in a few minutes." } }); }
-    /* At most once an hour, ask LeadDash EHR whether this may still work. */
+    /* At most once an hour, check the member is still on Growth. */
     let off = false;
     if (working && Date.now() - Date.parse(conn.checkedAt || "") > 3600 * 1000) {
       const said = await ask(conn);
-      if (said && said.signedOut) { S.remove(conn.id); return challenge(res, "You were signed out of LeadDash EHR. Connect again."); }
       if (said && said.on) S.markChecked(conn.id);
       if (said && !said.on) off = true;
-      /* LeadDash EHR did not answer: keep working for a day from the last good check. */
+      /* The LeadDash platform did not answer: keep working for a day from the last good check. */
       if (!said && Date.now() - Date.parse(conn.checkedAt || "") > 24 * 3600 * 1000) off = true;
       conn = S.find(conn.id) || conn;
     }

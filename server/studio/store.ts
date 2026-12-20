@@ -1,21 +1,21 @@
 import crypto from "node:crypto";
 import { and, eq, lt } from "drizzle-orm";
 import { getDb } from "../db";
-import { ENV } from "../_core/env";
 import { studioClients, studioConnections, studioPractices, studioRefresh } from "../../drizzle/schema";
 import type { Script, Word } from "./rules";
 
 /**
  * Content Studio: the record (2026-12-20).
  *
- * studio_practices  one row a practice (its LeadDash EHR location id): settings,
+ * studio_practices  one row a member's Content Studio (account.ts): settings,
  *                   scripts and videos, as JSON. Nothing about a client.
  * studio_clients    each ChatGPT or Claude that registered with the connector.
  * studio_connections one a member and app.
  * studio_refresh    the connections' refresh tokens, hashed.
  *
- * Signed passes between this server and LeadDash EHR use the secret the two
- * servers already share (EHR_LINK_SECRET), HS256, each with its own `use`.
+ * Signed passes (sessions, connector tokens, the sign-in request) are HS256
+ * with keys made from this server's SECRETS_KEY (account.ts studioKey), each
+ * with its own `use`. Content Studio has nothing on the LeadDash EHR server.
  */
 
 /* ---------------- a practice's Content Studio ---------------- */
@@ -27,9 +27,8 @@ export type Video = {
   edited?: { key: string; type: string; size: number; status: "ready"; at: string } | null;
   pendingEdited?: { key: string; type: string } | null;
   transcript?: { id?: string; status: "working" | "ready" | "error"; at: string } | null;
-  savedToMedia?: string | null;
 };
-export type Settings = { emailReminders?: boolean; saveToMedia?: boolean };
+export type Settings = { emailReminders?: boolean };
 export type Entry = { settings: Settings; scripts: Script[]; videos: Video[] };
 
 const blank = (): Entry => ({ settings: {}, scripts: [], videos: [] });
@@ -59,13 +58,13 @@ export const uid = (prefix: string) => `${prefix}_${crypto.randomBytes(9).toStri
 
 /* ---------------- signed passes ---------------- */
 const b64 = (s: string | Buffer) => Buffer.from(s).toString("base64url");
-export function signPass(payload: Record<string, unknown>, secret = ENV.ehrLinkSecret) {
+export function signPass(payload: Record<string, unknown>, secret: string) {
   const h = b64(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const p = b64(JSON.stringify(payload));
   return `${h}.${p}.${crypto.createHmac("sha256", secret).update(`${h}.${p}`).digest("base64url")}`;
 }
-/** A pass signed with the shared secret, for `use`, not expired. */
-export function readPass<T = any>(token: string, use: string, secret = ENV.ehrLinkSecret, now = Date.now()): T | null {
+/** A pass signed with `secret`, for `use`, not expired. */
+export function readPass<T = any>(token: string, use: string, secret: string, now = Date.now()): T | null {
   if (!secret) return null;
   const parts = String(token || "").split(".");
   if (parts.length !== 3) return null;

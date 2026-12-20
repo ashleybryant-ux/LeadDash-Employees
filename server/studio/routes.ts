@@ -1,32 +1,29 @@
-import type { Express, Request, Response } from "express";
+import express, { type Express, type Response } from "express";
 import { ENV } from "../_core/env";
 import { sendEmail } from "../_core/email";
 import * as R from "./rules";
 import * as S from "./store";
 import { connectorUrl } from "./connector";
+import * as A from "./account";
 
 /**
- * Content Studio for LeadDash EHR (2026-12-20).
+ * Content Studio (2026-12-20): the screen at /studio and its calls.
  *
- * The screen is drawn in LeadDash EHR (Grow, Content Studio). Its scripts,
- * videos, captions and ChatGPT and Claude connections live here. The browser
- * never talks to this server for it: LeadDash EHR's server checks the member's
- * sign-in and that the practice has Content Studio (LeadDash Growth), then
- * calls POST /api/ehr-studio/<name> with a pass it signed with the secret the
- * two servers share (use "studio", five minutes) naming the practice and the
- * member, and whether they administer the practice. The practice is always
- * the pass's; nothing in the body can name another.
+ * For LeadDash Growth members, added to the LeadDash platform menu, and
+ * running on this server only. The member signs in with their email and a
+ * code (account.ts); every /studio/api call carries that session, and the
+ * member's own Content Studio is the only one it reaches.
  *
  * Videos go to the S3 bucket in CONTENT_STUDIO_BUCKET, under
- * content-studio/<practice>/<video>/. The browser uploads and plays through
- * short-lived signed links, so a video never passes through either server.
+ * content-studio/<member>/<video>/. The browser uploads and plays through
+ * short-lived signed links, so a video never passes through this server.
  * Every video is deleted 30 days after upload, with reminder emails 7 and 2
  * days before. Captions come from AssemblyAI (ASSEMBLYAI_API_KEY), from a
  * signed link to the video, with filler words kept so they can be cut; the
  * transcript is deleted at AssemblyAI once the words are back.
  */
 
-type Pass = { use: "studio"; loc: string; practice?: string; user: { id: string; email?: string; name?: string }; admin?: boolean };
+export type Pass = { loc: string; user: { id: string; email?: string; name?: string }; admin?: boolean };
 
 const AAI = "https://api.assemblyai.com/v2";
 const PROMPTER: Record<string, string> = { mac: "prompter/LeadDash-Prompter-Mac-Apple-chip.zip", "mac-intel": "prompter/LeadDash-Prompter-Mac-Intel.zip", windows: "prompter/LeadDash-Prompter-Windows.zip" };
@@ -70,7 +67,7 @@ export function view(v: S.Video) {
     id: v.id, name: v.name, size: v.size || 0, type: v.type, status: v.status, durationSec: v.durationSec || 0, width: v.width || 0, height: v.height || 0,
     uploadedAt: v.uploadedAt || null, by: v.byName || "", deletesAt: v.uploadedAt ? R.deletesAt(v.uploadedAt) : null, daysLeft: v.uploadedAt ? R.daysLeft(v.uploadedAt) : R.KEEP_DAYS,
     edited: v.edited && v.edited.status === "ready" ? { size: v.edited.size || 0, type: v.edited.type, at: v.edited.at } : null,
-    edit: v.edit || null, hasWords: Array.isArray(v.words) && v.words.length > 0, savedToMedia: v.savedToMedia || null, transcript: v.transcript ? v.transcript.status : "",
+    edit: v.edit || null, hasWords: Array.isArray(v.words) && v.words.length > 0, transcript: v.transcript ? v.transcript.status : "",
   };
 }
 export const used = (e: S.Entry) => e.videos.reduce((n, v) => n + (v.status === "ready" ? Number(v.size) || 0 : 0) + (v.edited && v.edited.status === "ready" ? Number(v.edited.size) || 0 : 0), 0);
@@ -90,7 +87,7 @@ export async function call(p: Pass, name: string, body: any) {
         admin: !!p.admin,
         kinds: R.KINDS.map((k) => ({ key: k.key, label: k.label, sub: k.sub, length: k.length })),
         tones: R.TONES.map((t) => ({ key: t.key, label: t.label, words: t.words })),
-        settings: { emailReminders: e.settings.emailReminders !== false, saveToMedia: e.settings.saveToMedia !== false, captionsReady: !!ENV.assemblyAiKey },
+        settings: { emailReminders: e.settings.emailReminders !== false, captionsReady: !!ENV.assemblyAiKey },
         connectorUrl: connectorUrl(),
         connections: S.forPractice(loc).filter((c) => p.admin || c.userId === me).map((c) => S.view(c, me)),
         scripts: e.scripts.slice().sort((x, y) => String(y.savedAt).localeCompare(String(x.savedAt))),
@@ -102,7 +99,6 @@ export async function call(p: Pass, name: string, body: any) {
       if (!p.admin) throw new Fail(403, "Only a practice administrator can change these settings.");
       S.change(loc, (e) => {
         if (typeof b.emailReminders === "boolean") e.settings.emailReminders = b.emailReminders;
-        if (typeof b.saveToMedia === "boolean") e.settings.saveToMedia = b.saveToMedia;
       });
       return { saved: true };
     }
@@ -265,20 +261,6 @@ export async function call(p: Pass, name: string, body: any) {
       if (old && old !== pending.key) await storage.remove(old);
       return { saved: true };
     }
-    /* For the Media library on the LeadDash platform, which LeadDash EHR's server uploads to with the practice's own connection. */
-    case "mediaFile": {
-      needStorage();
-      const v = findVideo(S.entry(loc), b.id);
-      if (!v || v.status !== "ready") throw new Fail(404, "That video is gone.");
-      const edited = !!(v.edited && v.edited.status === "ready");
-      const key = edited ? v.edited!.key : v.key;
-      return { url: await storage.getUrl(key, "", 6 * 3600), name: `${v.name || "Video"}${edited ? " (edited)" : ""}.${key.split(".").pop()}` };
-    }
-    case "mediaSaved": {
-      const at = new Date().toISOString();
-      S.change(loc, (x) => { const t = findVideo(x, b.id); if (t) t.savedToMedia = at; });
-      return { savedAt: at };
-    }
     case "prompter": {
       needStorage();
       const key = PROMPTER[String(b.os || "")];
@@ -313,25 +295,69 @@ export async function sweep(now = Date.now(), mail: (to: string, subject: string
       S.change(loc, (x) => { const t = findVideo(x, v.id); if (t) t.remindersSent = [...(t.remindersSent || []), due]; });
       if (e.settings.emailReminders !== false && v.byEmail) {
         const when = new Date(R.deletesAt(v.uploadedAt) || now).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-        await mail(v.byEmail, `Your video "${v.name}" is deleted in ${due} days`, `Your Content Studio video "${v.name}" will be deleted on ${when}.\n\nDownload it or save it to your Media library before then. Your script stays saved.\n\nLeadDash EHR`)
+        await mail(v.byEmail, `Your video "${v.name}" is deleted in ${due} days`, `Your Content Studio video "${v.name}" will be deleted on ${when}.\n\nDownload it before then. Your script stays saved.\n\nLeadDash`)
           .catch((er: any) => console.error(`[content-studio] reminder not sent: ${er.message}`));
       }
     }
   }
 }
 
-export function registerStudio(app: Express) {
-  app.post("/api/ehr-studio/:name", async (req: Request, res: Response) => {
-    const p = S.readPass<Pass>(String(req.headers["x-ehr-studio"] || ""), "studio");
-    if (!p || !p.loc || !p.user || !p.user.id) return res.status(401).json({ ok: false, error: "That pass was not signed by LeadDash EHR." });
+/** The screen's routes. Each one is a call for the signed-in member, whose own Content Studio is the only one it reaches. */
+export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMember; mail?: typeof sendEmail } = {}) {
+  const door = A.requireMember(deps.lookup);
+  const passOf = (req: A.StudioRequest): Pass => ({ loc: req.member!.key, user: { id: req.member!.key, email: req.member!.email, name: req.member!.name }, admin: true });
+  const answer = async (req: A.StudioRequest, res: Response, name: string, body: unknown) => {
     try {
-      res.json({ ok: true, result: (await call(p, String(req.params.name || ""), req.body)) ?? null });
+      res.json({ success: true, ...((await call(passOf(req), name, body)) as object) });
     } catch (err) {
-      if (err instanceof Fail) return res.status(err.status).json({ ok: false, error: err.message, code: err.code || undefined });
+      if (err instanceof Fail) return res.status(err.status).json({ success: false, error: err.message, code: err.code || undefined });
       console.error("[content-studio] call failed:", err instanceof Error ? err.message : err);
-      res.status(500).json({ ok: false, error: "Content Studio could not do that. Try again." });
+      res.status(500).json({ success: false, error: "Content Studio could not do that. Try again." });
     }
+  };
+  const route = (method: "get" | "post" | "put" | "delete", path: string, name: string, bodyOf: (req: A.StudioRequest) => unknown, limit = "100kb") =>
+    (app as any)[method](`/studio/api${path}`, express.json({ limit }), door, (req: A.StudioRequest, res: Response) => answer(req, res, name, bodyOf(req)));
+  const id = (req: A.StudioRequest) => ({ id: req.params.id });
+  const withId = (req: A.StudioRequest) => ({ ...(req.body || {}), id: req.params.id });
+
+  /* signing in */
+  app.post("/studio/api/sign-in/code", express.json({ limit: "4kb" }), async (req, res) => {
+    const email = String((req.body && req.body.email) || "").trim().toLowerCase();
+    if (A.tooMany(`ip:${req.ip || ""}`, 30) || A.tooMany(`email:${email}`, 5)) return res.status(429).json({ success: false, error: "Too many tries. Try again in 15 minutes." });
+    try {
+      await A.sendCode(email, { lookup: deps.lookup, mail: deps.mail });
+    } catch (e: any) {
+      console.error(`[content-studio] sign-in lookup: ${e.message}`);
+      return res.status(503).json({ success: false, error: "Sign-in is not available right now. Try again in a few minutes." });
+    }
+    res.json({ success: true });
   });
+  app.post("/studio/api/sign-in/verify", express.json({ limit: "4kb" }), (req, res) => {
+    const b = req.body || {};
+    if (A.tooMany(`verify:${req.ip || ""}`, 30)) return res.status(429).json({ success: false, error: "Too many tries. Try again in 15 minutes." });
+    const session = A.verifyCode(String(b.email || ""), String(b.code || ""));
+    if (!session) return res.status(400).json({ success: false, error: "That code did not work. Check it, or send a new one." });
+    res.json({ success: true, session });
+  });
+  app.get("/studio/api/me", door, (req: A.StudioRequest, res) => res.json({ success: true, name: req.member!.name, email: req.member!.email }));
+
+  route("get", "", "screen", () => ({}));
+  route("put", "/settings", "settings", (req) => req.body, "20kb");
+  route("delete", "/connections/:id", "disconnect", id);
+  route("post", "/scripts", "scriptSave", (req) => req.body);
+  route("put", "/scripts/:id", "scriptUpdate", withId);
+  route("delete", "/scripts/:id", "scriptDelete", id);
+  route("post", "/videos/start", "videoStart", (req) => req.body, "10kb");
+  route("post", "/videos/:id/ready", "videoReady", withId, "10kb");
+  route("get", "/videos/:id/url", "videoUrl", (req) => ({ id: req.params.id, which: req.query.which === "edited" ? "edited" : "", download: req.query.download === "1" }));
+  route("delete", "/videos/:id", "videoDelete", id);
+  route("put", "/videos/:id/edit", "videoEdit", withId, "2mb");
+  route("post", "/videos/:id/transcribe", "transcribe", id);
+  route("get", "/videos/:id/words", "words", id);
+  route("post", "/videos/:id/edited/start", "editedStart", withId, "10kb");
+  route("post", "/videos/:id/edited/ready", "editedReady", id);
+  route("get", "/prompter/:os", "prompter", (req) => ({ os: req.params.os }));
+
   if (process.env.NODE_ENV !== "test" && !process.env.VITEST) {
     setInterval(() => { sweep().catch((e) => console.error(`[content-studio] sweep: ${e.message}`)); }, 60 * 60 * 1000).unref();
     setTimeout(() => { sweep().catch((e) => console.error(`[content-studio] sweep: ${e.message}`)); }, 5 * 60 * 1000).unref();
