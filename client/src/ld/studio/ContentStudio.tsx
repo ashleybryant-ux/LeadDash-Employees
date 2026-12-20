@@ -20,6 +20,7 @@
  * out of scripts and videos.
  * ============================================================ */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AiVideoStudio, { SocialPlannerPanel } from './AiVideoStudio';
 
 const API_URL = '';
 /** The member's Content Studio session (account.ts on the server), kept in this browser. */
@@ -57,9 +58,19 @@ const ICON: Record<string, string> = {
   out: 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h10',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   moon: 'M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10z',
+  wand: 'm15 4 5 5M3 21l11-11M14 3l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 13l.7 1.3L21 15l-1.3.7L19 17l-.7-1.3L17 15l1.3-.7z',
+  users: 'M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6M21 20v-2a5 5 0 0 0-3-4',
+  check: 'm5 12 4 4 10-10',
+  play: 'M7 4v16l13-8z',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  image: 'M4 5h16v14H4zM4 15l4-4 5 5M14 13l2-2 4 4M15 9h.01',
+  share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
+  redo: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+  frame: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4',
 };
 const KIND_ICON: Record<string, string> = { ad: 'megaphone', webinar: 'slides', course: 'cap', social: 'phone', booking: 'calendar', email: 'mail' };
-function Icon({ n, s = 17 }: { n: string; s?: number }) {
+export function Icon({ n, s = 17 }: { n: string; s?: number }) {
   return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none' }}><path d={ICON[n] || ''} /></svg>;
 }
 function Heading({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
@@ -76,10 +87,10 @@ type Settings = { emailReminders: boolean; captionsReady: boolean };
 type Conn = { id: string; app: 'chatgpt' | 'claude' | 'other'; appLabel: string; userName: string; mine: boolean; connectedAt: string; lastUsedAt: string | null };
 type Data = { admin: boolean; kinds: Kind[]; tones: Tone[]; settings: Settings; connectorUrl: string; connections: Conn[]; scripts: Script[]; videos: Video[]; storage: { ready: boolean; used: number; cap: number; keepDays: number } };
 type Word = { word: string; start: number; end: number };
-type Tab = 'write' | 'videos' | 'edit' | 'settings';
+type Tab = 'write' | 'ai' | 'videos' | 'edit' | 'settings';
 
 const auth = (): Record<string, string> => { let t = ''; try { t = localStorage.getItem(SESSION_KEY) || ''; } catch { /* storage blocked */ } return t ? { Authorization: `Bearer ${t}` } : {}; };
-async function request(path: string, method = 'GET', body?: unknown): Promise<any> {
+export async function request(path: string, method = 'GET', body?: unknown): Promise<any> {
   const r = await fetch(`${API_URL}${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...auth() },
@@ -221,7 +232,8 @@ async function render(src: string, edit: Edit, words: Word[], duration: number, 
 export default function ContentStudio({ member, onSignOut }: { member?: { name: string; email: string }; onSignOut?: () => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [problem, setProblem] = useState('');
-  const [tab, setTab] = useState<Tab>('write');
+  // Back from the LeadDash platform's Social Planner sign-in, or opened from a member's platform menu: start on Settings or AI Video Studio.
+  const [tab, setTab] = useState<Tab>(() => { try { const q = new URLSearchParams(window.location.search); return q.get('platform') ? 'settings' : q.get('tab') === 'ai' ? 'ai' : 'write'; } catch { return 'write'; } });
   const [editId, setEditId] = useState<string>('');
   /* Light or dark, the member's choice, kept in this browser. Light unless they pick Dark. */
   const [theme, setTheme] = useState<'light' | 'dark'>(() => { try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
@@ -231,9 +243,18 @@ export default function ContentStudio({ member, onSignOut }: { member?: { name: 
     catch (e: any) { setProblem(e.message); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  /* Opened from the member's LeadDash platform menu (?location=<sub-account>): that sub-account is where Social Planner posts go. */
+  useEffect(() => {
+    let loc = '';
+    try { loc = new URLSearchParams(window.location.search).get('location') || ''; } catch { /* no address */ }
+    if (!/^[A-Za-z0-9]{10,40}$/.test(loc)) return;
+    request('/studio/api/ai').then((d) => {
+      if (d.platform && d.platform.ready && (!d.platform.linked || d.platform.linked.locationId !== loc)) return request('/studio/api/ai/platform/link', 'POST', { locationId: loc });
+    }).catch(() => { /* shown on Settings */ });
+  }, []);
   const openEdit = (id: string) => { setEditId(id); setTab('edit'); };
 
-  const nav: [Tab, string, string][] = [['write', 'Write', 'pen'], ['videos', 'Videos', 'film'], ['edit', 'Edit video', 'scissors'], ['settings', 'Settings', 'sliders']];
+  const nav: [Tab, string, string][] = [['write', 'Write', 'pen'], ['ai', 'AI Video Studio', 'wand'], ['videos', 'Videos', 'film'], ['edit', 'Edit video', 'scissors'], ['settings', 'Settings', 'sliders']];
   const mineApps = data ? ['ChatGPT', 'Claude'].filter((l) => data.connections.some((c) => c.mine && c.appLabel === l)) : [];
   const name = (member && (member.name || member.email)) || '';
   const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'LD';
@@ -265,6 +286,7 @@ export default function ContentStudio({ member, onSignOut }: { member?: { name: 
             {!data ? (problem ? <p className="cs-note">{problem}</p> : <p className="cs-loading">Loading...</p>) : (
               <>
                 {tab === 'write' && <WriteTab data={data} reload={load} goSettings={() => setTab('settings')} />}
+                {tab === 'ai' && <AiVideoStudio goSettings={() => setTab('settings')} goVideos={() => { load(); setTab('videos'); }} />}
                 {tab === 'videos' && <VideosTab data={data} reload={load} openEdit={openEdit} goSettings={() => setTab('settings')} />}
                 {tab === 'edit' && <EditTab data={data} reload={load} videoId={editId} pick={setEditId} goVideos={() => setTab('videos')} />}
                 {tab === 'settings' && <SettingsTab data={data} reload={load} />}
@@ -895,6 +917,7 @@ function SettingsTab({ data, reload }: { data: Data; reload: () => void }) {
             </div>
           </section>
         </div>
+        <div className="cs-col">
         <section className="cs-panel">
           <div className="cs-ptop"><Icon n="drive" /><h2>Video storage</h2>{data.admin && (editing
             ? <span className="cs-acts"><button className="cs-btn sm" onClick={() => setEditing(false)}>Cancel</button><button className="cs-btn go sm" disabled={busy} onClick={save}>{busy ? 'Saving...' : 'Save'}</button></span>
@@ -909,6 +932,8 @@ function SettingsTab({ data, reload }: { data: Data; reload: () => void }) {
             </div>
           </div>
         </section>
+        <SocialPlannerPanel />
+        </div>
       </div>
       {how && <ConnectDialog first={how} url={data.connectorUrl} onClose={() => setHow('')} />}
     </>

@@ -29,7 +29,14 @@ export type Video = {
   transcript?: { id?: string; status: "working" | "ready" | "error"; at: string } | null;
 };
 export type Settings = { emailReminders?: boolean };
-export type Entry = { settings: Settings; scripts: Script[]; videos: Video[] };
+/** AI Video Studio (video.ts): the member's hidden video workspace, series, episodes and Social Planner link. */
+export type Ai = {
+  orgId?: number;
+  series?: Record<string, any>;
+  episodes?: Record<string, Record<string, any>>;
+  platform?: { locationId: string; userId: string; name?: string; linkedAt: string } | null;
+};
+export type Entry = { settings: Settings; scripts: Script[]; videos: Video[]; ai?: Ai };
 
 const blank = (): Entry => ({ settings: {}, scripts: [], videos: [] });
 function readRow(locationId: string): Entry {
@@ -37,7 +44,7 @@ function readRow(locationId: string): Entry {
   if (!row) return blank();
   try {
     const d = JSON.parse(row.data) || {};
-    return { settings: d.settings || {}, scripts: d.scripts || [], videos: d.videos || [] };
+    return { settings: d.settings || {}, scripts: d.scripts || [], videos: d.videos || [], ...(d.ai ? { ai: d.ai } : {}) };
   } catch {
     return blank();
   }
@@ -53,7 +60,8 @@ export function change<T>(locationId: string, fn: (e: Entry) => T): T {
     .onConflictDoUpdate({ target: studioPractices.locationId, set: { data, updatedAt: new Date() } }).run();
   return out;
 }
-export const everyPractice = () => getDb().select({ id: studioPractices.locationId }).from(studioPractices).all().map((r) => r.id);
+/** Every member's Content Studio (not the "__...__" rows Content Studio keeps for itself, such as the Social Planner app's tokens). */
+export const everyPractice = () => getDb().select({ id: studioPractices.locationId }).from(studioPractices).all().map((r) => r.id).filter((id) => !/^__.*__$/.test(id));
 export const uid = (prefix: string) => `${prefix}_${crypto.randomBytes(9).toString("base64url")}`;
 
 /* ---------------- signed passes ---------------- */

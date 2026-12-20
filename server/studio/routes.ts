@@ -5,6 +5,8 @@ import * as R from "./rules";
 import * as S from "./store";
 import { connectorUrl } from "./connector";
 import * as A from "./account";
+import * as V from "./video";
+import * as P from "./platform";
 
 /**
  * Content Studio (2026-12-20): the screen at /studio and its calls.
@@ -52,6 +54,7 @@ export const storage = {
     const extra = filename ? { ResponseContentDisposition: `attachment; filename="${String(filename).replace(/[^A-Za-z0-9 ._-]/g, "")}"` } : {};
     return s.presign.getSignedUrl(s.client, new s.sdk.GetObjectCommand({ Bucket: s.bucket, Key: key, ...extra }), { expiresIn: secs });
   },
+  async put(key: string, data: Buffer, type: string) { const s = (await s3())!; await s.client.send(new s.sdk.PutObjectCommand({ Bucket: s.bucket, Key: key, Body: data, ContentType: type })); },
   async sizeOf(key: string) { const s = (await s3())!; try { const h = await s.client.send(new s.sdk.HeadObjectCommand({ Bucket: s.bucket, Key: key })); return Number(h.ContentLength) || 0; } catch { return -1; } },
   async remove(key?: string) { const s = await s3(); if (!s || !key) return; try { await s.client.send(new s.sdk.DeleteObjectCommand({ Bucket: s.bucket, Key: key })); } catch (e: any) { console.error(`[content-studio] delete ${key}: ${e.message}`); } },
 };
@@ -75,6 +78,7 @@ const findVideo = (e: S.Entry, id: unknown) => e.videos.find((v) => v.id === Str
 const needStorage = () => { if (!storage.ready()) throw new Fail(503, "Video storage is not set up yet. LeadDash has been told.", "NO_STORAGE"); };
 
 /* ---------------- the calls ---------------- */
+const whoOf = (p: Pass): V.Who => ({ loc: String(p.loc), name: R.text(p.user.name || "", 120), email: R.text(p.user.email || "", 200), staff: String(p.loc).startsWith("ld-staff-") });
 export async function call(p: Pass, name: string, body: any) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
   const loc = String(p.loc);
@@ -268,7 +272,16 @@ export async function call(p: Pass, name: string, body: any) {
       if ((await storage.sizeOf(key)) <= 0) throw new Fail(404, "The teleprompter download is not up yet. LeadDash has been told.");
       return { url: await storage.getUrl(key, key.split("/").pop(), 3600) };
     }
+    case "aiPlatformLink":
+      return { linked: await V.linkPlatform(whoOf(p), String(b.locationId || "")) };
+    case "aiPlatformUnlink":
+      V.unlinkPlatform(whoOf(p));
+      return { linked: null };
+    case "aiPlatformAuthorize":
+      return { url: V.authorizeLink(whoOf(p)) };
     default:
+      // AI Video Studio (video.ts).
+      if (name.startsWith("ai")) return V.call(whoOf(p), name, b, { ready: storage.ready, put: storage.put, used, cap: R.STORAGE_CAP_BYTES });
       throw new Fail(404, "Content Studio does not know that request.");
   }
 }
@@ -310,7 +323,7 @@ export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMem
     try {
       res.json({ success: true, ...((await call(passOf(req), name, body)) as object) });
     } catch (err) {
-      if (err instanceof Fail) return res.status(err.status).json({ success: false, error: err.message, code: err.code || undefined });
+      if (err instanceof Fail || err instanceof V.Fail) return res.status(err.status).json({ success: false, error: err.message, code: err.code || undefined });
       console.error("[content-studio] call failed:", err instanceof Error ? err.message : err);
       res.status(500).json({ success: false, error: "Content Studio could not do that. Try again." });
     }
@@ -357,6 +370,47 @@ export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMem
   route("post", "/videos/:id/edited/start", "editedStart", withId, "10kb");
   route("post", "/videos/:id/edited/ready", "editedReady", id);
   route("get", "/prompter/:os", "prompter", (req) => ({ os: req.params.os }));
+
+  /* AI Video Studio */
+  route("get", "/ai", "aiScreen", () => ({}));
+  route("put", "/ai/series", "aiSeries", (req) => req.body, "20kb");
+  route("post", "/ai/drafts", "aiDraft", (req) => req.body, "20kb");
+  route("delete", "/ai/drafts/:id", "aiDraftDismiss", id);
+  route("get", "/ai/episodes/:id", "aiEpisode", id);
+  route("delete", "/ai/episodes/:id", "aiDelete", id);
+  route("put", "/ai/episodes/:id/orientation", "aiOrientation", withId, "4kb");
+  route("put", "/ai/episodes/:id/scenes/:scene", "aiSceneSave", (req) => ({ ...(req.body || {}), id: req.params.id, scene: req.params.scene }), "40kb");
+  route("post", "/ai/episodes/:id/scenes/:scene/revise", "aiSceneRevise", (req) => ({ ...(req.body || {}), id: req.params.id, scene: req.params.scene }), "8kb");
+  route("post", "/ai/episodes/:id/scenes/:scene/approve", "aiSceneApprove", (req) => ({ ...(req.body || {}), id: req.params.id, scene: req.params.scene }), "4kb");
+  route("post", "/ai/episodes/:id/shots/:shot/redo", "aiRedoPicture", (req) => ({ id: req.params.id, shot: req.params.shot }));
+  route("put", "/ai/episodes/:id/production", "aiProduction", withId, "4kb");
+  route("post", "/ai/episodes/:id/make", "aiMake", id);
+  route("post", "/ai/episodes/:id/export", "aiExport", withId, "4kb");
+  route("get", "/ai/episodes/:id/accounts", "aiAccounts", id);
+  route("post", "/ai/episodes/:id/schedule", "aiSchedule", withId, "20kb");
+  route("post", "/ai/platform/link", "aiPlatformLink", (req) => req.body, "4kb");
+  route("delete", "/ai/platform/link", "aiPlatformUnlink", () => ({}));
+  route("post", "/ai/platform/authorize", "aiPlatformAuthorize", () => ({}));
+
+  // A picture or clip from the member's own AI Video Studio workspace, by a signed six-hour pass (video.ts mediaUrl).
+  app.get("/studio/media/:pass", (req, res) => {
+    const file = V.mediaFile(req.params.pass);
+    if (!file) return res.status(404).send("Not found");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.sendFile(file);
+  });
+  // The LeadDash platform sends LeadDash staff back here after authorizing Social Planner posting at the agency.
+  app.get("/studio/platform/callback", async (req, res) => {
+    const code = String(req.query.code || "");
+    if (!code || !V.stateOk(String(req.query.state || ""))) return res.redirect("/studio?platform=failed");
+    try {
+      await P.handleCallback(code);
+      res.redirect("/studio?platform=connected");
+    } catch (e: any) {
+      console.error(`[content-studio] Social Planner authorization: ${e.message}`);
+      res.redirect("/studio?platform=failed");
+    }
+  });
 
   if (process.env.NODE_ENV !== "test" && !process.env.VITEST) {
     setInterval(() => { sweep().catch((e) => console.error(`[content-studio] sweep: ${e.message}`)); }, 60 * 60 * 1000).unref();

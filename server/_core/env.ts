@@ -99,6 +99,18 @@ export const ENV = {
   get studioRegion() {
     return (process.env.CONTENT_STUDIO_REGION || process.env.AWS_REGION || "us-east-1").trim();
   },
+  /** AI Video Studio: what a member may spend on making videos each month, in cents (default $50). */
+  get studioAiMonthlyCents() {
+    const n = Number(process.env.STUDIO_AI_MONTHLY_CENTS);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n) : 5000;
+  },
+  /** AI Video Studio's own LeadDash platform app (Social Planner posting), authorized once at the agency. */
+  get studioPlatformClientId() {
+    return (process.env.STUDIO_PLATFORM_CLIENT_ID || "").trim();
+  },
+  get studioPlatformClientSecret() {
+    return (process.env.STUDIO_PLATFORM_CLIENT_SECRET || "").trim();
+  },
   /** OpenAI key: images, voices when ElevenLabs is not set, and web search when SEARCH_PROVIDER=openai. */
   openAiKey: process.env.OPENAI_API_KEY || "",
   /** LeadDash voices: the Kokoro speech server on this box (OpenAI-style /v1/audio/speech), e.g. http://127.0.0.1:8880/v1. Read each time so tests can set it. */
