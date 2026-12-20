@@ -26,6 +26,43 @@ const API_URL = '';
 export const SESSION_KEY = 'ld-studio-session';
 const PROMPTER_LINK = 'leaddash-prompter://import';
 
+/* Line icons, drawn here so the page needs no icon library. */
+const ICON: Record<string, string> = {
+  pen: 'm14 5 5 5M4 20l4-1 13-13-4-4L4 15zM12 20h9',
+  film: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4',
+  scissors: 'M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8.1 8.1 21 21M8.1 15.9 21 3',
+  sliders: 'M3 6h7m4 0h7M3 18h11m4 0h3M12 4v4M16 16v4',
+  chev: 'm9 18 6-6-6-6',
+  sparkle: 'm12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z',
+  clipboard: 'M9 4h6v3H9zM7 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1',
+  file: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6',
+  brief: 'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M10 4v4M16 10v4M8 16v4',
+  shield: 'm12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6zM8 12l3 3 5-6',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  upload: 'M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4',
+  download: 'M12 4v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  drive: 'M3 13h18v7H3zM3 13l3-8h12l3 8M7 16.5h.01M11 16.5h.01',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  camera: 'M3 8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 10l5-3v10l-5-3',
+  monitor: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 16v5M8 21h8',
+  megaphone: 'M3 10h4l12-6v16L7 14H3zM7 14l2 6h3l-2-5',
+  slides: 'M3 4h18v12H3zM12 16v5M8 21l4-5 4 5M7 8h10M7 12h6',
+  cap: 'm2 10 10-5 10 5-10 5zM6 12v5c4 3 8 3 12 0v-5M22 10v6',
+  phone: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2',
+  calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 3v4M8 3v4M3 10h18',
+  mail: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 7l9 7 9-7',
+  plug: 'M8 2v5M16 2v5M5 7h14v3a7 7 0 0 1-7 7v5M12 17a7 7 0 0 1-7-7',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  out: 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h10',
+};
+const KIND_ICON: Record<string, string> = { ad: 'megaphone', webinar: 'slides', course: 'cap', social: 'phone', booking: 'calendar', email: 'mail' };
+function Icon({ n, s = 17 }: { n: string; s?: number }) {
+  return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none' }}><path d={ICON[n] || ''} /></svg>;
+}
+function Heading({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
+  return <div className="cs-heading"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{children && <div className="cs-acts">{children}</div>}</div>;
+}
+
 type Kind = { key: string; label: string; sub: string; length: string };
 type Tone = { key: string; label: string; words: string };
 type Outline = { title: string; detail: string };
@@ -178,7 +215,7 @@ async function render(src: string, edit: Edit, words: Word[], duration: number, 
 }
 
 /* ============================================================ */
-export default function ContentStudio() {
+export default function ContentStudio({ member, onSignOut }: { member?: { name: string; email: string }; onSignOut?: () => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [problem, setProblem] = useState('');
   const [tab, setTab] = useState<Tab>('write');
@@ -190,25 +227,42 @@ export default function ContentStudio() {
   useEffect(() => { load(); }, [load]);
   const openEdit = (id: string) => { setEditId(id); setTab('edit'); };
 
-  if (problem && !data) return <div className="cs"><style>{CSS}</style><h2 className="cs-title">Content Studio</h2><p className="cs-note">{problem}</p></div>;
-  if (!data) return <div className="cs"><style>{CSS}</style><h2 className="cs-title">Content Studio</h2><p>Loading...</p></div>;
-  const tabs: [Tab, string][] = [['write', 'Write'], ['videos', 'Videos'], ['edit', 'Edit'], ['settings', 'Settings']];
-  const mineApps = ['ChatGPT', 'Claude'].filter((l) => data.connections.some((c) => c.mine && c.appLabel === l));
+  const nav: [Tab, string, string][] = [['write', 'Write', 'pen'], ['videos', 'Videos', 'film'], ['edit', 'Edit video', 'scissors'], ['settings', 'Settings', 'sliders']];
+  const mineApps = data ? ['ChatGPT', 'Claude'].filter((l) => data.connections.some((c) => c.mine && c.appLabel === l)) : [];
+  const name = (member && (member.name || member.email)) || '';
+  const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'LD';
   return (
     <div className="cs">
       <style>{CSS}</style>
-      <div className="cs-head">
-        <h2 className="cs-title">Content Studio</h2>
-        <div className={'cs-status' + (mineApps.length ? ' on' : '')}><span />{mineApps.length ? `${mineApps.join(' and ')} connected` : 'ChatGPT and Claude not connected'}</div>
-      </div>
-      <div className="cs-tabs" role="tablist">
-        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'cs-tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
-      </div>
-      <div className="cs-panel">
-        {tab === 'write' && <WriteTab data={data} reload={load} />}
-        {tab === 'videos' && <VideosTab data={data} reload={load} openEdit={openEdit} />}
-        {tab === 'edit' && <EditTab data={data} reload={load} videoId={editId} pick={setEditId} goVideos={() => setTab('videos')} />}
-        {tab === 'settings' && <SettingsTab data={data} reload={load} />}
+      <div className="cs-shell">
+        <aside className="cs-side">
+          <div className="cs-brand"><img src="/brand/leaddash-logo.svg" alt="LeadDash" /></div>
+          <div className="cs-navlabel">Content Studio</div>
+          <nav className="cs-navs" aria-label="Content Studio">
+            {nav.map(([k, l, i]) => <button key={k} className={'cs-nav' + (tab === k ? ' on' : '')} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}><Icon n={i} />{l}</button>)}
+          </nav>
+          <div className="cs-sidefoot">
+            <div className="cs-plan"><Icon n="sparkle" s={15} />Growth plan</div>
+            {member && <div className="cs-account"><span className="cs-avatar">{initials}</span><div><b>{member.name || member.email}</b><small>{member.email}</small></div></div>}
+            {onSignOut && <button className="cs-signout" onClick={onSignOut}><Icon n="out" s={15} />Sign out</button>}
+          </div>
+        </aside>
+        <main className="cs-main">
+          <header className="cs-top">
+            <div className="cs-crumb">Content Studio <Icon n="chev" s={14} /><b>{nav.filter((x) => x[0] === tab)[0][1]}</b></div>
+            {data && <button className={'cs-status' + (mineApps.length ? ' on' : '')} onClick={() => setTab('settings')}><span />{mineApps.length ? `${mineApps.join(' and ')} connected` : 'AI not connected'}<Icon n="chev" s={13} /></button>}
+          </header>
+          <div className="cs-content">
+            {!data ? (problem ? <p className="cs-note">{problem}</p> : <p className="cs-loading">Loading...</p>) : (
+              <>
+                {tab === 'write' && <WriteTab data={data} reload={load} goSettings={() => setTab('settings')} />}
+                {tab === 'videos' && <VideosTab data={data} reload={load} openEdit={openEdit} goSettings={() => setTab('settings')} />}
+                {tab === 'edit' && <EditTab data={data} reload={load} videoId={editId} pick={setEditId} goVideos={() => setTab('videos')} />}
+                {tab === 'settings' && <SettingsTab data={data} reload={load} />}
+              </>
+            )}
+          </div>
+        </main>
       </div>
     </div>
   );
@@ -250,6 +304,21 @@ export function readPasted(raw: string): { hooks: string[]; script: string; outl
   });
   return { hooks, script, outline };
 }
+/* How to connect ChatGPT or Claude, in a lightbox, with the app switch on top. */
+function ConnectDialog({ first, url, onClose }: { first: 'chatgpt' | 'claude'; url: string; onClose: () => void }) {
+  const [app, setApp] = useState<'chatgpt' | 'claude'>(first);
+  return (
+    <div className="cs-lb" role="dialog" aria-modal="true" aria-label="Connect ChatGPT or Claude">
+      <div className="cs-lbdim" onClick={onClose} />
+      <div className="cs-lbbox wide">
+        <h3>Connect your AI</h3>
+        <div className="cs-ptabs flat">{APPS.map((a) => <button key={a.key} className={'cs-ptab' + (app === a.key ? ' on' : '')} onClick={() => setApp(a.key)}>{a.label}</button>)}</div>
+        <ConnectSteps app={app} url={url} />
+        <div className="cs-acts end"><button className="cs-btn" onClick={onClose}>Close</button></div>
+      </div>
+    </div>
+  );
+}
 function ConnectSteps({ app, url }: { app: 'chatgpt' | 'claude'; url: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => { setCopied(await copyText(url)); setTimeout(() => setCopied(false), 2000); };
@@ -274,7 +343,7 @@ function ConnectSteps({ app, url }: { app: 'chatgpt' | 'claude'; url: string }) 
     </ol>
   );
 }
-function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
+function WriteTab({ data, reload, goSettings }: { data: Data; reload: () => void; goSettings: () => void }) {
   const [kind, setKind] = useState('ad');
   const [tone, setTone] = useState('warm');
   const [topic, setTopic] = useState('');
@@ -295,7 +364,6 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
   const [pasted, setPasted] = useState('');
   const [flash, setFlash] = useState('');
   const newest = useRef<string>(data.scripts[0] ? data.scripts[0].id : '');
-  const connected = (k: string) => data.connections.some((c) => c.mine && c.app === k);
   const theKind = data.kinds.filter((k) => k.key === kind)[0];
   const theTone = data.tones.filter((t) => t.key === tone)[0];
 
@@ -345,91 +413,103 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
   };
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(''), 4000); return () => clearTimeout(t); }, [flash]);
   const kindLabel = theKind ? theKind.label : '';
-  const fromLabel = (s: Script) => (s.source === 'claude' ? ', from Claude' : s.source === 'chatgpt' ? ', from ChatGPT' : '');
+
+  const anyConnected = data.connections.some((c) => c.mine);
+  const fromApp = (s: Script) => (s.source === 'claude' ? 'Claude' : s.source === 'chatgpt' ? 'ChatGPT' : '');
 
   return (
-    <div className="cs-write">
-      <section className="cs-card cs-form">
-        <div className="cs-lab">Write with</div>
-        <div className="cs-apps">
-          {APPS.map((a) => (
-            <div key={a.key} className="cs-app">
-              <b>{a.label}</b>
-              <span className={connected(a.key) ? 'ok' : ''}>{connected(a.key) ? 'Connected' : 'Not connected'}</span>
-              <button className="cs-btn sm" onClick={() => setHow(how === a.key ? '' : a.key)}>{how === a.key ? 'Hide steps' : 'How to connect'}</button>
+    <>
+      <Heading title="Create your next script" sub="Write it with your ChatGPT or Claude, then record it with the teleprompter.">
+        <button className="cs-btn" onClick={() => { setProblem(''); setPasteOpen(true); }}><Icon n="clipboard" />Paste script</button>
+      </Heading>
+      <div className="cs-write">
+        <section className="cs-panel cs-form">
+          <div className="cs-ptop"><Icon n="brief" /><h2>Content brief</h2></div>
+          <div className="cs-pad">
+            <div className="cs-lab">Content type</div>
+            <div className="cs-tiles">
+              {data.kinds.map((k) => <button key={k.key} className={'cs-tile' + (kind === k.key ? ' on' : '')} aria-pressed={kind === k.key} onClick={() => setKind(k.key)}><Icon n={KIND_ICON[k.key] || 'file'} /><span>{k.label}<small>{k.sub}</small></span></button>)}
             </div>
-          ))}
-        </div>
-        {how && <ConnectSteps app={how} url={data.connectorUrl} />}
-        <div className="cs-lab">What is it for?</div>
-        <div className="cs-tiles">
-          {data.kinds.map((k) => <button key={k.key} className={'cs-tile' + (kind === k.key ? ' on' : '')} aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>{k.label}<span>{k.sub}</span></button>)}
-        </div>
-        <label className="cs-lab" htmlFor="cs-topic">What do you want it to say?</label>
-        <textarea id="cs-topic" className="cs-area" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Couples counseling at our practice. Help couples who keep having the same fight book a first session." />
-        <label className="cs-lab" htmlFor="cs-aud">Who is it for?</label>
-        <input id="cs-aud" className="cs-in" value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="Couples in their 30s and 40s" />
-        <div className="cs-lab">Tone</div>
-        <div className="cs-segs">
-          {data.tones.map((t) => <button key={t.key} className={'cs-seg' + (tone === t.key ? ' on' : '')} aria-pressed={tone === t.key} onClick={() => setTone(t.key)}>{t.label}</button>)}
-        </div>
-        <p className="cs-small">Keep client names and details out of scripts and videos.</p>
-        <div className="cs-two">
-          {APPS.map((a) => <button key={a.key} className="cs-btn go" disabled={topic.trim().length < 8} onClick={() => writeIn(a)}>Write in {a.label}</button>)}
-        </div>
-        <button className="cs-btn full" onClick={() => { setProblem(''); setPasteOpen(true); }}>Paste a script</button>
-      </section>
+            <label className="cs-lab" htmlFor="cs-topic">What's your message?</label>
+            <textarea id="cs-topic" className="cs-area" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Couples counseling at our practice. Help couples who keep having the same fight book a first session." />
+            <label className="cs-lab" htmlFor="cs-aud">Who is it for?</label>
+            <input id="cs-aud" className="cs-in" value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="Couples in their 30s and 40s" />
+            <div className="cs-lab">Tone</div>
+            <div className="cs-segs">
+              {data.tones.map((t) => <button key={t.key} className={'cs-seg' + (tone === t.key ? ' on' : '')} aria-pressed={tone === t.key} onClick={() => setTone(t.key)}>{t.label}</button>)}
+            </div>
+            <p className="cs-privacy"><Icon n="shield" s={15} />Keep client names and details out of your content.</p>
+            <div className="cs-two">
+              {APPS.map((a) => <button key={a.key} className="cs-btn go" disabled={topic.trim().length < 8} onClick={() => writeIn(a)}><Icon n="sparkle" s={15} />Write in {a.label}</button>)}
+            </div>
+          </div>
+        </section>
 
-      <section className="cs-results">
-        <div className="cs-reshead">
-          <div className="cs-ftabs">
-            {(['hooks', 'script', 'outline'] as const).map((k) => <button key={k} className={'cs-ftab' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{k === 'hooks' ? 'Hooks' : k === 'script' ? 'Script' : 'Outline'}</button>)}
-          </div>
-          {data.scripts.length > 0 && (
-            <label className="cs-saved">Saved scripts
-              <select className="cs-in" value={savedId} onChange={(e) => openSaved(e.target.value)}>
-                <option value="">Choose one</option>
-                {data.scripts.map((s) => <option key={s.id} value={s.id}>{s.title} ({day(s.savedAt)}{fromLabel(s)})</option>)}
+        <section className="cs-panel cs-results">
+          <div className="cs-ptop">
+            <Icon n="file" /><h2>Script workspace</h2>
+            {data.scripts.length > 0 && (
+              <select className="cs-in cs-pick" aria-label="Saved scripts" value={savedId} onChange={(e) => openSaved(e.target.value)}>
+                <option value="">Saved scripts ({data.scripts.length})</option>
+                {data.scripts.map((s) => <option key={s.id} value={s.id}>{s.title} ({day(s.savedAt)}{fromApp(s) ? `, ${fromApp(s)}` : ''})</option>)}
               </select>
-            </label>
-          )}
-        </div>
-        <div className="cs-card cs-resbody">
-          {problem && <p className="cs-note">{problem}</p>}
-          {!hooks.length && !script && <p className="cs-empty">Press Write in ChatGPT or Write in Claude. Scripts you save there show up here, or press Paste a script.</p>}
-          {view === 'hooks' && hooks.length > 0 && hooks.map((h, i) => (
-            <div key={i} className="cs-hook">
-              <span className="cs-num">{i + 1}</span>
-              <p>{h}</p>
-              <button className="cs-btn line" onClick={() => useHook(h)}>Use hook</button>
-            </div>
-          ))}
-          {view === 'script' && script && (
-            <>
-              <div className="cs-rowhead">
-                <span className="cs-meta">{kindLabel} · about {wordsIn(script)} words</span>
-                {!editing ? <button className="cs-btn" onClick={() => { setDraft(script); setEditing(true); }}>Edit</button>
-                  : <span className="cs-acts"><button className="cs-btn" onClick={() => setEditing(false)}>Cancel</button><button className="cs-btn go" onClick={() => { setScript(draft); setEditing(false); }}>Save</button></span>}
-              </div>
-              {editing ? <textarea className="cs-area tall" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Script" />
-                : <div className="cs-script">{script.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div>}
-            </>
-          )}
-          {view === 'outline' && outline.length > 0 && outline.map((o, i) => (
-            <div key={i} className="cs-out"><span className="cs-outn">{String(i + 1).padStart(2, '0')}</span><div><b>{o.title}</b><p>{o.detail}</p></div></div>
-          ))}
-          {view !== 'hooks' && !(view === 'script' ? script : outline.length) && (hooks.length > 0 || script) && <p className="cs-empty">{view === 'script' ? 'No script yet. Choose Use hook to start one, or Edit to write it.' : 'No outline came with this script.'}</p>}
-        </div>
-        {(hooks.length > 0 || script) && (
-          <div className="cs-foot">
-            <label className="cs-inline">Name<input className="cs-in" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-            {savedId && <button className="cs-btn danger" onClick={removeSaved}>Delete</button>}
-            <button className="cs-btn" disabled={busy === 'save'} onClick={save}>{busy === 'save' ? 'Saving...' : 'Save script'}</button>
-            <button className="cs-btn go wide" disabled={!script} onClick={() => setCopyOpen(true)}>Copy to teleprompter</button>
+            )}
           </div>
-        )}
-        {flash && <p className="cs-flash">{flash}</p>}
-      </section>
+          <div className="cs-ptabs" role="tablist">
+            {(['hooks', 'script', 'outline'] as const).map((k) => <button key={k} role="tab" aria-selected={view === k} className={'cs-ptab' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{k === 'hooks' ? 'Hooks' : k === 'script' ? 'Script' : 'Outline'}</button>)}
+          </div>
+          <div className="cs-draft">
+            {problem && <p className="cs-note">{problem}</p>}
+            {!hooks.length && !script && (
+              <div className="cs-emptybox">
+                <span className="cs-emptyicon"><Icon n="pen" s={28} /></span>
+                <h2>Your script shows up here</h2>
+                <p>Press Write in ChatGPT or Write in Claude. Scripts you save there appear here on their own.</p>
+                <button className="cs-btn" onClick={() => { setProblem(''); setPasteOpen(true); }}><Icon n="clipboard" />Paste script</button>
+              </div>
+            )}
+            {view === 'hooks' && hooks.length > 0 && <div className="cs-rowhead"><h3>Opening hooks</h3><span className="cs-meta">{hooks.length} to choose from</span></div>}
+            {view === 'hooks' && hooks.length > 0 && hooks.map((h, i) => (
+              <div key={i} className="cs-hook">
+                <span className="cs-num">{i + 1}</span>
+                <p>{h}</p>
+                <button className="cs-btn sm" onClick={() => useHook(h)}>Use hook</button>
+              </div>
+            ))}
+            {view === 'script' && script && (
+              <>
+                <div className="cs-rowhead">
+                  <div><h3>{title || 'Script'}</h3><span className="cs-meta">{kindLabel} · about {wordsIn(script)} words</span></div>
+                  {!editing ? <button className="cs-btn sm" onClick={() => { setDraft(script); setEditing(true); }}>Edit</button>
+                    : <span className="cs-acts"><button className="cs-btn sm" onClick={() => setEditing(false)}>Cancel</button><button className="cs-btn go sm" onClick={() => { setScript(draft); setEditing(false); }}>Save</button></span>}
+                </div>
+                {editing ? <textarea className="cs-area tall" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Script" />
+                  : <div className="cs-script">{script.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div>}
+              </>
+            )}
+            {view === 'outline' && outline.length > 0 && <div className="cs-rowhead"><h3>Video outline</h3></div>}
+            {view === 'outline' && outline.length > 0 && outline.map((o, i) => (
+              <div key={i} className="cs-out"><span className="cs-outn">{String(i + 1).padStart(2, '0')}</span><div><b>{o.title}</b><p>{o.detail}</p></div></div>
+            ))}
+            {view !== 'hooks' && !(view === 'script' ? script : outline.length) && (hooks.length > 0 || script) && <p className="cs-empty">{view === 'script' ? 'No script yet. Choose Use hook to start one, or Edit to write it.' : 'No outline came with this script.'}</p>}
+          </div>
+          {(hooks.length > 0 || script) && (
+            <div className="cs-foot">
+              <label className="cs-inline">Name<input className="cs-in" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+              <span className="cs-acts">
+                {savedId && <button className="cs-btn danger" onClick={removeSaved}>Delete</button>}
+                <button className="cs-btn" disabled={busy === 'save'} onClick={save}>{busy === 'save' ? 'Saving...' : 'Save script'}</button>
+                <button className="cs-btn go wide" disabled={!script} onClick={() => setCopyOpen(true)}><Icon n="monitor" s={15} />Copy to teleprompter</button>
+              </span>
+            </div>
+          )}
+          {flash && <p className="cs-flash">{flash}</p>}
+        </section>
+      </div>
+      {!anyConnected && (
+        <div className="cs-callout"><Icon n="link" />Connect ChatGPT or Claude so the scripts they write save here.<button className="cs-btn sm" onClick={() => setHow('claude')}>How to connect</button><button className="cs-btn sm" onClick={goSettings}>Settings</button></div>
+      )}
+      {how && <ConnectDialog first={how} url={data.connectorUrl} onClose={() => setHow('')} />}
       {copyOpen && <CopyModal text={script} label={`${kindLabel} · about ${wordsIn(script)} words`} onClose={() => setCopyOpen(false)} />}
       {pasteOpen && (
         <div className="cs-lb" role="dialog" aria-modal="true" aria-label="Paste a script">
@@ -442,7 +522,7 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -482,14 +562,14 @@ function CopyModal({ text, label, onClose }: { text: string; label: string; onCl
             <button className="cs-btn line" onClick={() => prompterDownload('windows')}>Windows</button>
           </span>
         </div>
-        <button className="cs-link center" onClick={onClose}>Cancel</button>
+        <button className="cs-btn full" onClick={onClose}>Cancel</button>
       </div>
     </div>
   );
 }
 
 /* ---------------- Videos ---------------- */
-function VideosTab({ data, reload, openEdit }: { data: Data; reload: () => void; openEdit: (id: string) => void }) {
+function VideosTab({ data, reload, openEdit, goSettings }: { data: Data; reload: () => void; openEdit: (id: string) => void; goSettings: () => void }) {
   const file = useRef<HTMLInputElement>(null);
   const [pct, setPct] = useState<number | null>(null);
   const [problem, setProblem] = useState('');
@@ -519,22 +599,32 @@ function VideosTab({ data, reload, openEdit }: { data: Data; reload: () => void;
   };
   const s = data.storage;
   return (
-    <div>
-      <div className="cs-rowhead">
-        <h3>Videos</h3>
-        <span>
-          <input ref={file} type="file" accept="video/mp4,video/quicktime,video/webm,video/x-m4v" hidden onChange={(e) => pick(e.target.files ? e.target.files[0] : undefined)} />
-          <button className="cs-btn go wide" disabled={pct !== null || !s.ready} onClick={() => file.current && file.current.click()}>{pct !== null ? `Uploading ${pct}%` : 'Upload video'}</button>
-        </span>
-      </div>
-      {!s.ready && <p className="cs-note">Video storage is not set up yet, so uploads are off for now.</p>}
+    <>
+      <input ref={file} type="file" accept="video/mp4,video/quicktime,video/webm,video/x-m4v" hidden onChange={(e) => pick(e.target.files ? e.target.files[0] : undefined)} />
+      <Heading title="Video library" sub={`Videos are kept ${s.keepDays} days, with reminders 7 and 2 days before.`}>
+        <button className="cs-btn go wide" disabled={pct !== null || !s.ready} onClick={() => file.current && file.current.click()}><Icon n="upload" s={15} />{pct !== null ? `Uploading ${pct}%` : 'Upload video'}</button>
+      </Heading>
+      {!s.ready && <p className="cs-warn">Video storage is not set up yet, so uploads are off for now.</p>}
       {problem && <p className="cs-note">{problem}</p>}
       <div className="cs-stats">
-        <div className="cs-stat dark"><span>Storage used</span><b>{gb(s.used)} <small>of {gb(s.cap)} GB</small></b><i><em style={{ width: `${Math.min(100, (s.used / s.cap) * 100)}%` }} /></i></div>
-        <div className="cs-stat"><span>Videos</span><b>{data.videos.length}</b></div>
-        <div className="cs-stat"><span>Kept for</span><b>{s.keepDays} days</b></div>
+        <div className="cs-panel cs-stat"><span><Icon n="drive" s={15} />Storage used</span><b>{gb(s.used)} <small>of {gb(s.cap)} GB</small></b><i><em style={{ width: `${Math.min(100, (s.used / s.cap) * 100)}%` }} /></i></div>
+        <div className="cs-panel cs-stat"><span><Icon n="film" s={15} />Videos</span><b>{data.videos.length}</b></div>
+        <div className="cs-panel cs-stat"><span><Icon n="clock" s={15} />Kept for</span><b>{s.keepDays} days</b></div>
       </div>
-      {!data.videos.length ? <p className="cs-empty">No videos yet. Record with the teleprompter, then upload the video here.</p> : (
+      {!data.videos.length ? (
+        <section className="cs-panel">
+          <div className="cs-ptop"><h2>All videos</h2></div>
+          <div className="cs-emptybox">
+            <span className="cs-emptyicon"><Icon n="camera" s={28} /></span>
+            <h2>Your first video starts here</h2>
+            <p>Record with the LeadDash teleprompter, then upload the video here.</p>
+            <span className="cs-acts">
+              <button className="cs-btn go" disabled={pct !== null || !s.ready} onClick={() => file.current && file.current.click()}><Icon n="upload" s={15} />Upload video</button>
+              <button className="cs-btn" onClick={goSettings}><Icon n="monitor" s={15} />Get teleprompter</button>
+            </span>
+          </div>
+        </section>
+      ) : (
         <div className="cs-grid">
           {data.videos.map((v) => (
             <article key={v.id} className="cs-vid">
@@ -547,14 +637,14 @@ function VideosTab({ data, reload, openEdit }: { data: Data; reload: () => void;
                 <div className="cs-vacts">
                   <button className="cs-btn go" onClick={() => openEdit(v.id)}>Edit</button>
                   <button className="cs-btn" onClick={() => download(v)}>Download</button>
-                  <button className="cs-btn icon" aria-label={`Delete ${v.name}`} onClick={() => remove(v)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
+                  <button className="cs-btn icon danger" aria-label={`Delete ${v.name}`} onClick={() => remove(v)}><Icon n="trash" s={16} /></button>
                 </div>
               </div>
             </article>
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -651,17 +741,25 @@ function EditTab({ data, reload, videoId, pick, goVideos }: { data: Data; reload
 
   if (!video) {
     return (
-      <div>
-        <h3>Edit video</h3>
-        {!data.videos.length ? <p className="cs-empty">Upload a video first. <button className="cs-link" onClick={goVideos}>Go to Videos</button></p> : (
-          <label className="cs-inline">Choose a video
-            <select className="cs-in" value="" onChange={(e) => pick(e.target.value)}>
-              <option value="">Choose one</option>
-              {data.videos.map((v) => <option key={v.id} value={v.id}>{v.name} ({day(v.uploadedAt)})</option>)}
-            </select>
-          </label>
-        )}
-      </div>
+      <>
+        <Heading title="Edit video" sub="Trim it, cut filler words and pauses, add captions and your logo.">
+          <button className="cs-btn" onClick={goVideos}><Icon n="film" s={15} />Video library</button>
+        </Heading>
+        <section className="cs-panel">
+          <div className="cs-stagebox">
+            <span className="cs-emptyicon dark"><Icon n="camera" s={28} /></span>
+            <h2>{data.videos.length ? 'Choose a video to edit' : 'No video yet'}</h2>
+            {!data.videos.length ? (
+              <><p>Upload a recording first.</p><button className="cs-btn go" onClick={goVideos}><Icon n="upload" s={15} />Go to Videos</button></>
+            ) : (
+              <select className="cs-in cs-pick" aria-label="Choose a video" value="" onChange={(e) => pick(e.target.value)}>
+                <option value="">Choose one</option>
+                {data.videos.map((v) => <option key={v.id} value={v.id}>{v.name} ({day(v.uploadedAt)})</option>)}
+              </select>
+            )}
+          </div>
+        </section>
+      </>
     );
   }
   const capText = lineAt(lines, now);
@@ -671,15 +769,15 @@ function EditTab({ data, reload, videoId, pick, goVideos }: { data: Data; reload
   );
   const pctOf = (t: number) => (duration ? `${(t / duration) * 100}%` : '0%');
   return (
-    <div>
-      <div className="cs-rowhead">
+    <>
+      <div className="cs-heading">
         <div>
-          <h3>{video.name}</h3>
-          <span className="cs-meta">{clock(duration)} · Recorded {day(video.uploadedAt)} · <b style={{ color: countdownColor(video.daysLeft) }}>Deletes in {video.daysLeft} days</b></span>
+          <h1>{video.name}</h1>
+          <p>{clock(duration)} · Recorded {day(video.uploadedAt)} · <b style={{ color: countdownColor(video.daysLeft) }}>Deletes in {video.daysLeft} days</b></p>
         </div>
         <span className="cs-acts">
           <button className="cs-btn" onClick={() => pick('')}>Other video</button>
-          <button className="cs-btn" onClick={download}>Download</button>
+          <button className="cs-btn" onClick={download}><Icon n="download" s={15} />Download</button>
           <button className="cs-btn go wide" disabled={pct !== null || !src} onClick={saveVideo}>{pct !== null ? `Rendering ${pct}%` : 'Save edited video'}</button>
         </span>
       </div>
@@ -730,7 +828,7 @@ function EditTab({ data, reload, videoId, pick, goVideos }: { data: Data; reload
           <div className="cs-card"><b>Size</b>{seg('size', [['wide', '16:9'], ['tall', '9:16'], ['square', '1:1']])}</div>
         </aside>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -742,6 +840,7 @@ function SettingsTab({ data, reload }: { data: Data; reload: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [copied, setCopied] = useState(false);
+  const [how, setHow] = useState<'' | 'chatgpt' | 'claude'>('');
   const start = () => { setEmailReminders(st.emailReminders); setProblem(''); setEditing(true); };
   const save = async () => {
     setBusy(true); setProblem('');
@@ -753,160 +852,206 @@ function SettingsTab({ data, reload }: { data: Data; reload: () => void }) {
     try { await request(`/studio/api/connections/${c.id}`, 'DELETE'); reload(); } catch (e: any) { setProblem(e.message); }
   };
   const copy = async () => { setCopied(await copyText(data.connectorUrl)); setTimeout(() => setCopied(false), 2000); };
+  const mine = (k: string) => data.connections.filter((c) => c.mine && c.app === k)[0];
   return (
-    <div className="cs-settings">
+    <>
+      <Heading title="Settings" sub="AI connections, video storage and the teleprompter." />
       {problem && <p className="cs-note">{problem}</p>}
-      <section className="cs-card">
-        <h3>ChatGPT and Claude</h3>
-        <div><span className="cs-lab">Connector link</span>
-          <div className="cs-linkbox"><input className="cs-in" readOnly value={data.connectorUrl} aria-label="Connector link" onFocus={(e) => e.target.select()} /><button className="cs-btn sm" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button></div>
+      <div className="cs-settings">
+        <div className="cs-col">
+          <section className="cs-panel">
+            <div className="cs-ptop"><Icon n="plug" /><h2>AI connections</h2></div>
+            <div className="cs-pad">
+              {APPS.map((a) => {
+                const c = mine(a.key);
+                return (
+                  <div key={a.key} className="cs-provider">
+                    <span className="cs-picon"><Icon n="sparkle" /></span>
+                    <div><b>{a.label}</b><span className={'cs-dot' + (c ? ' on' : '')}>{c ? `Connected ${day(c.connectedAt)}` : 'Not connected'}</span></div>
+                    {c ? <button className="cs-btn sm danger" onClick={() => disconnect(c)}>Disconnect</button> : <button className="cs-btn sm" onClick={() => setHow(a.key)}>Connect</button>}
+                  </div>
+                );
+              })}
+              <label className="cs-lab" htmlFor="cs-link">Connector link</label>
+              <div className="cs-linkbox"><input id="cs-link" className="cs-in" readOnly value={data.connectorUrl} onFocus={(e) => e.target.select()} /><button className="cs-btn sm" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button></div>
+              <p className="cs-privacy"><Icon n="shield" s={15} />A connection reaches Content Studio only: scripts, video names and transcripts.</p>
+            </div>
+          </section>
+          <section className="cs-panel">
+            <div className="cs-ptop"><Icon n="monitor" /><h2>Teleprompter app</h2></div>
+            <div className="cs-pad cs-dls">
+              <button className="cs-btn" onClick={() => prompterDownload('mac')}>Mac (Apple chip)<Icon n="download" s={15} /></button>
+              <button className="cs-btn" onClick={() => prompterDownload('mac-intel')}>Mac (Intel)<Icon n="download" s={15} /></button>
+              <button className="cs-btn" onClick={() => prompterDownload('windows')}>Windows<Icon n="download" s={15} /></button>
+            </div>
+          </section>
         </div>
-        {!data.connections.length ? <p className="cs-small">{data.admin ? 'No one at the practice has connected ChatGPT or Claude yet.' : 'You have not connected ChatGPT or Claude yet. The steps are on the Write tab.'}</p> : (
-          <div className="cs-conns">
-            {data.connections.map((c) => (
-              <div key={c.id} className="cs-conn">
-                <b>{c.appLabel}</b>
-                <span>{c.userName}{c.mine ? ' (you)' : ''}</span>
-                <span className="cs-when">Connected {day(c.connectedAt)} · {c.lastUsedAt ? `Last used ${day(c.lastUsedAt)}` : 'Not used yet'}</span>
-                <button className="cs-btn danger" onClick={() => disconnect(c)}>Disconnect</button>
-              </div>
-            ))}
+        <section className="cs-panel">
+          <div className="cs-ptop"><Icon n="drive" /><h2>Video storage</h2>{data.admin && (editing
+            ? <span className="cs-acts"><button className="cs-btn sm" onClick={() => setEditing(false)}>Cancel</button><button className="cs-btn go sm" disabled={busy} onClick={save}>{busy ? 'Saving...' : 'Save'}</button></span>
+            : <button className="cs-btn sm" onClick={start}>Edit</button>)}</div>
+          <div className="cs-pad">
+            <div className="cs-big">{gb(data.storage.used)} <small>of {gb(data.storage.cap)} GB</small></div>
+            <i className="cs-track"><em style={{ width: `${Math.min(100, (data.storage.used / data.storage.cap) * 100)}%` }} /></i>
+            <div className="cs-rows">
+              <div><span>Videos kept for</span><b>{data.storage.keepDays} days</b></div>
+              <div><span>Reminders</span><b>7 and 2 days before</b></div>
+              <div><span>Reminder by email</span>{editing ? <input type="checkbox" className="cs-box" aria-label="Reminder by email" checked={emailReminders} onChange={(e) => setEmailReminders(e.target.checked)} /> : <b className={st.emailReminders ? 'ok' : ''}>{st.emailReminders ? 'On' : 'Off'}</b>}</div>
+            </div>
           </div>
-        )}
-        <p className="cs-small">A connection reaches Content Studio only: scripts, video names and transcripts. It cannot see anything else in your LeadDash accounts.</p>
-      </section>
-      <section className="cs-card">
-        <div className="cs-rowhead"><h3>Video storage</h3>{!data.admin ? null : editing
-          ? <span className="cs-acts"><button className="cs-btn" onClick={() => setEditing(false)}>Cancel</button><button className="cs-btn go" disabled={busy} onClick={save}>{busy ? 'Saving...' : 'Save'}</button></span>
-          : <button className="cs-btn" onClick={start}>Edit</button>}</div>
-        {!editing ? (
-          <div className="cs-kv">
-            <span>Videos kept for</span><b>{data.storage.keepDays} days</b>
-            <span>Reminders</span><b>7 days and 2 days before</b>
-            <span>Reminder by email</span><b>{st.emailReminders ? 'On' : 'Off'}</b>
-            <span>Storage used</span><b>{gb(data.storage.used)} of {gb(data.storage.cap)} GB</b>
-          </div>
-        ) : (
-          <div className="cs-kv">
-            <span>Videos kept for</span><b>{data.storage.keepDays} days</b>
-            <label htmlFor="cs-rem">Reminder by email</label><input id="cs-rem" type="checkbox" className="cs-box" checked={emailReminders} onChange={(e) => setEmailReminders(e.target.checked)} />
-          </div>
-        )}
-      </section>
-      <section className="cs-card">
-        <h3>Teleprompter app</h3>
-        <div className="cs-acts wrap">
-          <button className="cs-btn go dl" onClick={() => prompterDownload('mac')}>Mac (Apple chip)</button>
-          <button className="cs-btn go dl" onClick={() => prompterDownload('mac-intel')}>Mac (Intel)</button>
-          <button className="cs-btn go dl" onClick={() => prompterDownload('windows')}>Windows</button>
-        </div>
-      </section>
-    </div>
+        </section>
+      </div>
+      {how && <ConnectDialog first={how} url={data.connectorUrl} onClose={() => setHow('')} />}
+    </>
   );
 }
 
 const CSS = `
-.cs{color:#000;font-size:14px;max-width:1240px}
+.cs{--ink:#0b1f17;--text:#1c2f28;--soft:#2f4a40;--paper:#ffffff;--bg:#f5f7f5;--line:#d7e1db;--line2:#e7ede9;--brand:#14573f;--brand2:#0f4532;--tint:#e8f3ec;--bt:#14573f;--orange:#e8732a;--red:#b42318;--amber:#c97a12;
+  color:var(--text);font:14px/1.5 Inter,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);min-height:100vh}
+@media (prefers-color-scheme: dark){.cs{--ink:#ffffff;--text:#f2f8f5;--soft:#d3e4dc;--paper:#14241f;--bg:#0c1814;--line:#2f4a40;--line2:#22382f;--brand:#1f8a63;--brand2:#25a073;--tint:#183a2d;--bt:#8ff0c2;--red:#ff6b5e;--amber:#f2b13c}}
 .cs *{box-sizing:border-box}
 .cs p{margin:0}
-.cs h3{font-size:17px;font-weight:700;margin:0;color:#0b1f17}
-.cs-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
-.cs-title{font-size:24px;font-weight:700;margin:0;color:#0b1f17}
-.cs-status{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#000}
-.cs-status span{width:8px;height:8px;border-radius:50%;background:#b91c1c}
-.cs-status.on{color:#14573f}.cs-status.on span{background:#16a34a}
-.cs-tabs{display:flex;gap:6px;padding-left:10px}
-.cs-tab{height:42px;padding:0 22px;border-radius:12px 12px 0 0;border:1px solid #d5dcd8;border-bottom:0;background:#eef2f1;color:#000;font-weight:700;font-size:14px;cursor:pointer}
-.cs-tab.on{background:#0b1f17;color:#fff;border-color:#0b1f17}
-.cs-panel{border-top:3px solid #0b1f17;padding-top:18px}
-.cs-card{background:#fff;border:1px solid #d5dcd8;border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
-.cs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;min-width:124px;padding:0 14px;border-radius:10px;border:1px solid #c9d3ce;background:#fff;color:#000;font-weight:700;font-size:13.5px;cursor:pointer;white-space:nowrap;flex:none;font-family:inherit}
-.cs-btn:hover{border-color:#0b1f17}
-.cs-btn.go{background:#14573f;border-color:#14573f;color:#fff}
-.cs-btn.go:hover{background:#0f4532}
-.cs-btn.line{border-color:#14573f;color:#14573f;min-width:110px}
-.cs-btn.danger{border-color:#b91c1c;color:#b91c1c}
-.cs-btn.wide{min-width:190px}.cs-btn.dl{min-width:150px}.cs-btn.full{width:100%;height:46px;font-size:15px}
-.cs-btn.sm{height:32px;min-width:96px;font-size:12.5px}
+.cs h1{font-size:26px;line-height:1.2;letter-spacing:-.6px;font-weight:750;margin:0;color:var(--ink)}
+.cs h2{font-size:16px;font-weight:700;letter-spacing:-.2px;margin:0;color:var(--ink)}
+.cs h3{font-size:15px;font-weight:700;margin:0;color:var(--ink)}
+.cs-shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.cs-side{background:#0f3d2e;color:#fff;padding:18px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh}
+.cs-brand{background:#fff;border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:center}
+.cs-brand img{display:block;width:100%;max-width:170px;height:auto}
+.cs-navlabel{font-size:12px;font-weight:700;color:#cfe6da;padding:0 10px;margin-bottom:-10px}
+.cs-navs{display:grid;gap:4px}
+.cs-nav{display:flex;align-items:center;gap:11px;width:100%;padding:11px 12px;border-radius:10px;border:0;background:transparent;color:#e6f3ec;font:600 14px inherit;font-family:inherit;cursor:pointer;text-align:left}
+.cs-nav:hover{background:#1a5440;color:#fff}
+.cs-nav.on{background:#236b52;color:#fff;box-shadow:inset 3px 0 #f08a45}
+.cs-sidefoot{margin-top:auto;border-top:1px solid #2f6553;padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.cs-plan{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#ffd2b3;padding:0 6px}
+.cs-account{display:flex;align-items:center;gap:10px;padding:2px 6px;min-width:0}
+.cs-account div{min-width:0}
+.cs-account b{display:block;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-account small{display:block;font-size:11.5px;color:#d6e9df;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-avatar{width:34px;height:34px;flex:none;border-radius:50%;background:#f3e6d0;color:#0f3d2e;display:grid;place-items:center;font-weight:800;font-size:13px}
+.cs-signout{display:flex;align-items:center;gap:8px;justify-content:center;height:36px;border-radius:9px;border:1px solid #3c7461;background:transparent;color:#fff;font:600 13px inherit;font-family:inherit;cursor:pointer}
+.cs-signout:hover{background:#1a5440}
+.cs-main{min-width:0;display:flex;flex-direction:column}
+.cs-top{height:62px;background:var(--paper);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 28px;position:sticky;top:0;z-index:5}
+.cs-crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--soft)}
+.cs-crumb b{color:var(--ink)}
+.cs-status{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:600 12.5px inherit;font-family:inherit;cursor:pointer}
+.cs-status span{width:8px;height:8px;border-radius:50%;background:var(--amber)}
+.cs-status.on span{background:#22a06b}
+.cs-content{padding:30px 32px 40px;max-width:1400px;width:100%}
+.cs-loading{font-weight:600}
+.cs-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 20px;flex-wrap:wrap}
+.cs-heading p{margin-top:6px!important;color:var(--soft);font-size:14px}
+.cs-panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(16,61,46,.05);min-width:0}
+.cs-ptop{display:flex;align-items:center;gap:9px;padding:14px 18px;border-bottom:1px solid var(--line2);color:var(--bt)}
+.cs-ptop h2{flex:1}
+.cs-pad{padding:18px;display:flex;flex-direction:column;gap:10px}
+.cs-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.cs-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;min-width:110px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-weight:650;font-size:13.5px;cursor:pointer;white-space:nowrap;flex:none;font-family:inherit}
+.cs-btn:hover{border-color:var(--brand);color:var(--brand)}
+.cs-btn.go{background:var(--brand);border-color:var(--brand);color:#fff}
+.cs-btn.go:hover{background:var(--brand2);border-color:var(--brand2);color:#fff}
+.cs-btn.line{border-color:var(--brand);color:var(--brand)}
+.cs-btn.danger{color:var(--red);border-color:var(--line)}
+.cs-btn.danger:hover{border-color:var(--red);color:var(--red)}
+.cs-btn.wide{min-width:190px}.cs-btn.full{width:100%;height:44px}
+.cs-btn.sm{height:32px;min-width:96px;font-size:12.5px;padding:0 11px}
 .cs-btn.icon{min-width:38px;width:38px;padding:0}
 .cs-btn.file{cursor:pointer}
-.cs-btn:disabled{background:#dfe5e2;border-color:#dfe5e2;color:#000;cursor:default}
-.cs-link{background:none;border:0;padding:0;color:#14573f;font-weight:700;text-decoration:underline;cursor:pointer;font-size:inherit}
-.cs-link.center{align-self:center;color:#000}
-.cs-lab{font-size:13px;font-weight:700;color:#000}
-.cs-in{height:38px;border:1px solid #b9c5bf;border-radius:10px;padding:0 12px;font-size:14px;color:#000;background:#fff;font-family:inherit;width:100%}
+.cs-btn:disabled{opacity:.5;cursor:not-allowed}
+.cs-link{background:none;border:0;padding:0;color:var(--bt);font-weight:700;cursor:pointer;font-size:inherit}
+.cs-lab{font-size:13px;font-weight:700;color:var(--ink);margin-top:4px}
+.cs-in{height:38px;border:1px solid var(--line);border-radius:9px;padding:0 12px;font-size:14px;color:var(--ink);background:var(--paper);font-family:inherit;width:100%}
+.cs-in:focus,.cs-area:focus{outline:2px solid #3fa57c;outline-offset:1px;border-color:transparent}
 .cs-in.sm{height:32px;width:96px}
-.cs-area{min-height:84px;border:1px solid #b9c5bf;border-radius:10px;padding:10px 12px;font:14px/1.5 inherit;color:#000;resize:vertical;width:100%;font-family:inherit}
+.cs-pick{width:auto;max-width:280px;height:34px;font-size:13px}
+.cs-area{min-height:90px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:14px;line-height:1.5;color:var(--ink);background:var(--paper);resize:vertical;width:100%;font-family:inherit}
 .cs-area.tall{min-height:320px}
-.cs-small{font-size:12.5px;color:#000}
-.cs-note{background:#fde3e3;border:1px solid #eaa7a7;border-radius:10px;padding:10px 14px;font-weight:600;margin:0 0 12px!important}
-.cs-warn{background:#fff4e5;border:1px solid #f0c27b;border-radius:10px;padding:10px 12px;font-weight:600}
-.cs-flash{color:#14573f;font-weight:700;margin-top:8px!important}
-.cs-flash.inline{margin:0 0 10px!important}
+.cs-small{font-size:12.5px;color:var(--text)}
+.cs-privacy{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--soft);margin:2px 0!important}
+.cs-note{background:#fde3e3;color:#7a1410;border:1px solid #eaa7a7;border-radius:10px;padding:10px 14px;font-weight:600;margin:0 0 14px!important}
+.cs-warn{background:#fff4e5;color:#6b3d00;border:1px solid #f0c27b;border-radius:10px;padding:10px 14px;font-weight:600;margin:0 0 14px!important}
+.cs-flash{color:var(--bt);font-weight:700;padding:0 18px 14px}
+.cs-flash.inline{padding:0;margin:0 0 10px!important}
 .cs-empty{font-size:14px;padding:6px 0}
 .cs-empty.light{color:#fff}
-.cs-meta{font-size:13px;font-weight:600;color:#14573f}
+.cs-meta{font-size:12.5px;font-weight:600;color:var(--soft)}
 .cs-rowhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;flex-wrap:wrap}
 .cs-rowhead.small{margin:0;font-size:12.5px;font-weight:600}
-.cs-acts{display:inline-flex;gap:8px;flex-wrap:wrap}
-.cs-acts.wrap{flex-wrap:wrap}
-.cs-inline{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}
-.cs-inline .cs-in{width:240px}
-.cs-write{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
-.cs-form{width:380px;flex:none}
+.cs-acts{display:inline-flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cs-acts.wrap{flex-wrap:wrap}.cs-acts.end{justify-content:flex-end}
+.cs-inline{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:var(--ink)}
+.cs-inline .cs-in{width:230px;height:34px}
+.cs-write{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:18px;align-items:start}
 .cs-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.cs-tile{height:68px;border-radius:12px;border:1px solid #c9d3ce;background:#fff;color:#000;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:0 12px;font:700 14px inherit;font-family:inherit;text-align:left}
-.cs-tile span{font-size:12px;font-weight:500}
-.cs-tile.on{background:#14573f;border-color:#14573f;color:#fff}
+.cs-tile{min-height:54px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:9px;padding:8px 10px;font:650 13.5px inherit;font-family:inherit;text-align:left;line-height:1.2}
+.cs-tile svg{color:var(--soft)}
+.cs-tile small{display:block;font-size:11.5px;font-weight:500;color:var(--soft);margin-top:3px}
+.cs-tile:hover{border-color:var(--brand)}
+.cs-tile.on{border-color:var(--bt);background:var(--tint);color:var(--bt);box-shadow:inset 0 0 0 1px var(--brand)}
+.cs-tile.on svg,.cs-tile.on small{color:var(--bt)}
 .cs-segs{display:flex;gap:6px}
-.cs-seg{flex:1;height:36px;border-radius:10px;border:1px solid #c9d3ce;background:#fff;color:#000;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;padding:0 6px}
-.cs-seg.on{background:#14573f;border-color:#14573f;color:#fff}
-.cs-results{flex:1;min-width:420px}
-.cs-reshead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-.cs-ftabs{display:flex;gap:6px;padding-left:12px}
-.cs-ftab{height:40px;padding:0 20px;border-radius:12px 12px 0 0;border:1px solid #d5dcd8;border-bottom:0;background:#eef2f1;color:#000;font-weight:700;cursor:pointer;font-family:inherit}
-.cs-ftab.on{background:#fff;color:#14573f}
-.cs-saved{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:6px}
-.cs-saved .cs-in{width:260px;height:34px}
-.cs-resbody{min-height:420px;border-top-left-radius:0}
-.cs-hook{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #d5dcd8;border-radius:12px}
-.cs-hook p{flex:1;font-size:15px;line-height:1.45;font-weight:500}
-.cs-num{width:30px;height:30px;border-radius:9px;background:#fdebdc;color:#9a4a0c;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
-.cs-script{display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:1.7}
-.cs-out{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid #e3e8e5}
-.cs-out p{margin-top:4px!important}
-.cs-outn{font-size:22px;font-weight:800;color:#14573f;width:36px;flex:none}
-.cs-foot{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.cs-seg{flex:1;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-weight:650;font-size:13px;cursor:pointer;font-family:inherit;padding:0 6px}
+.cs-seg.on{background:var(--tint);border-color:var(--bt);color:var(--bt);box-shadow:inset 0 0 0 1px var(--brand)}
+.cs-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.cs-two .cs-btn{min-width:0;height:44px}
+.cs-results{display:flex;flex-direction:column}
+.cs-ptabs{display:flex;gap:22px;padding:0 18px;border-bottom:1px solid var(--line2)}
+.cs-ptabs.flat{padding:0}
+.cs-ptab{background:none;border:0;border-bottom:2px solid transparent;padding:12px 2px 10px;color:var(--soft);font:650 13.5px inherit;font-family:inherit;cursor:pointer}
+.cs-ptab.on{color:var(--bt);border-bottom-color:var(--bt)}
+.cs-draft{padding:18px;min-height:420px;display:flex;flex-direction:column;gap:10px}
+.cs-emptybox{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:50px 24px;min-height:300px;flex:1}
+.cs-emptybox p{max-width:340px;color:var(--soft)}
+.cs-emptyicon{width:64px;height:64px;border-radius:18px;background:var(--tint);color:var(--bt);display:grid;place-items:center}
+.cs-emptyicon.dark{background:#1f4a3b;color:#dff3e9}
+.cs-hook{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:11px}
+.cs-hook:hover{border-color:var(--brand);background:var(--tint)}
+.cs-hook p{flex:1;font-size:14.5px;line-height:1.5;font-weight:550;color:var(--ink)}
+.cs-num{width:28px;height:28px;border-radius:8px;background:#fdebdc;color:#8a3d06;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
+.cs-script{display:flex;flex-direction:column;gap:12px;font-size:15.5px;line-height:1.75;color:var(--ink)}
+.cs-out{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--line2)}
+.cs-out:last-child{border-bottom:0}
+.cs-out b{color:var(--ink)}
+.cs-out p{margin-top:3px!important;color:var(--soft)}
+.cs-outn{font-size:20px;font-weight:800;color:var(--bt);width:34px;flex:none}
+.cs-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-top:1px solid var(--line2);flex-wrap:wrap}
+.cs-callout{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--tint);color:var(--bt);font-weight:650;font-size:13.5px;flex-wrap:wrap}
+.cs-callout .cs-btn:first-of-type{margin-left:auto}
 .cs-lb{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center}
-.cs-lbdim{position:absolute;inset:0;background:rgba(11,31,23,.55)}
-.cs-lbbox{position:relative;width:500px;max-width:calc(100vw - 32px);background:#fff;border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:12px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
-.cs-lbbox h3{font-size:22px}
-.cs-lbicon{width:50px;height:50px;border-radius:15px;background:#e7f1ec;display:flex;align-items:center;justify-content:center}
-.cs-lbfoot{border-top:1px solid #e3e8e5;padding-top:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.cs-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 16px}
-.cs-stat{background:#fff;border:1px solid #d5dcd8;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:4px}
-.cs-stat span{font-size:13px;font-weight:700}
-.cs-stat b{font-size:28px;font-weight:800;color:#0b1f17}
-.cs-stat b small{font-size:15px}
-.cs-stat.dark{background:#0b1f17;border-color:#0b1f17}
-.cs-stat.dark span,.cs-stat.dark b{color:#fff}
-.cs-stat i{display:block;height:8px;background:#14573f;border-radius:4px;margin-top:6px}
-.cs-stat i em{display:block;height:8px;background:#e88a3a;border-radius:4px}
+.cs-lbdim{position:absolute;inset:0;background:rgba(8,30,22,.55)}
+.cs-lbbox{position:relative;width:500px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);color:var(--text);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.cs-lbbox.wide{width:640px}
+.cs-lbbox h3{font-size:20px}
+.cs-lbicon{width:50px;height:50px;border-radius:15px;background:var(--tint);color:var(--bt);display:flex;align-items:center;justify-content:center}
+.cs-lbfoot{border-top:1px solid var(--line2);padding-top:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cs-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.cs-stat{padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.cs-stat span{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:650;color:var(--soft)}
+.cs-stat b{font-size:28px;letter-spacing:-.6px;font-weight:750;color:var(--ink)}
+.cs-stat b small{font-size:14px;font-weight:600;letter-spacing:0;color:var(--soft)}
+.cs-stat i,.cs-track{display:block;height:7px;background:var(--line2);border-radius:4px;overflow:hidden}
+.cs-stat i em,.cs-track em{display:block;height:7px;background:var(--orange);border-radius:4px}
 .cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-.cs-vid{background:#fff;border:1px solid #d5dcd8;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
-.cs-thumb{aspect-ratio:16/9;background:#0b3b2a;position:relative;display:flex;align-items:center;justify-content:center}
-.cs-play{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.92);color:#0b1f17;display:flex;align-items:center;justify-content:center;font-size:15px;padding-left:3px}
+.cs-vid{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.cs-thumb{aspect-ratio:16/9;background:linear-gradient(135deg,#0f3d2e,#1d6a4f);position:relative;display:flex;align-items:center;justify-content:center}
+.cs-play{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.94);color:#0b1f17;display:flex;align-items:center;justify-content:center;font-size:15px;padding-left:3px}
 .cs-len{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px}
 .cs-vbody{padding:12px 14px;display:flex;flex-direction:column;gap:5px;font-size:12.5px}
-.cs-vbody b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-vbody b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .cs-due{font-weight:800}
-.cs-tag{font-weight:700;color:#14573f}
+.cs-tag{font-weight:700;color:var(--bt)}
 .cs-vacts{display:flex;gap:8px;margin-top:6px}
 .cs-vacts .cs-btn{min-width:0;flex:1}
 .cs-vacts .cs-btn.icon{flex:none}
+.cs-stagebox{margin:18px;border-radius:12px;background:#122b23;color:#e8f4ee;min-height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px}
+.cs-stagebox h2{color:#fff}
+.cs-stagebox p{color:#d3e7dd}
 .cs-editor{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
 .cs-left{flex:1;min-width:440px;display:flex;flex-direction:column;gap:12px}
-.cs-stage{position:relative;background:#06140e;border-radius:18px;overflow:hidden;display:flex;align-items:center;justify-content:center;max-height:560px;margin:0 auto;width:100%}
+.cs-stage{position:relative;background:#06140e;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;max-height:560px;margin:0 auto;width:100%}
 .cs-stage video{width:100%;height:100%;object-fit:cover;background:#000}
 .cs-logo{position:absolute;top:16px;max-height:44px;max-width:140px;pointer-events:none}
 .cs-logo.top-left{left:16px}.cs-logo.top-right{right:16px}
@@ -915,40 +1060,39 @@ const CSS = `
 .cs-cap.clean{font-weight:600;font-size:24px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 .cs-cap.boxed{font-weight:700;font-size:24px;color:#06291d;background:#6ee7b7;padding:5px 12px;border-radius:8px}
 .cs-line{position:relative;height:42px;background:#f3d1d1;border-radius:10px;overflow:hidden}
-.cs-keep{position:absolute;top:0;bottom:0;background:#14573f}
+.cs-keep{position:absolute;top:0;bottom:0;background:var(--brand)}
 .cs-cut{position:absolute;top:0;bottom:0;background:#f3b4b4}
-.cs-now{position:absolute;top:0;bottom:0;width:3px;background:#e88a3a}
-.cs-words{font-size:15px;line-height:1.75}
-.cs-words .cut{color:#b91c1c;text-decoration:line-through}
+.cs-now{position:absolute;top:0;bottom:0;width:3px;background:var(--orange)}
+.cs-words{font-size:15px;line-height:1.75;color:var(--ink)}
+.cs-words .cut{color:var(--red);text-decoration:line-through}
 .cs-tools{width:320px;flex:none;display:flex;flex-direction:column;gap:10px}
-.cs-tools b{color:#0b1f17}
+.cs-tools b{color:var(--ink)}
 .cs-trim{display:flex;gap:14px}
 .cs-trim label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700}
 .cs-check{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:10px}
-.cs-check input,.cs-box{width:20px;height:20px;accent-color:#14573f}
-.cs-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;align-items:start}
-.cs-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px;column-gap:12px;align-items:center;font-size:14px}
-.cs-kv span,.cs-kv label{font-size:13px;font-weight:700}
-.cs-kv b{font-weight:500}
-.cs-kv b.ok{color:#14573f;font-weight:700}
-.cs-kv .cs-in{max-width:280px}
-@media (max-width:900px){.cs-form,.cs-tools{width:100%}.cs-results,.cs-left{min-width:0;width:100%}.cs-stats{grid-template-columns:1fr}}
-.cs-apps{display:flex;flex-direction:column;gap:8px}
-.cs-app{display:grid;grid-template-columns:68px 1fr auto;align-items:center;gap:10px;border:1px solid #d5dcd8;border-radius:12px;padding:8px 10px}
-.cs-app b{font-size:14px;color:#0b1f17}
-.cs-app span{font-size:13px;font-weight:700;color:#b91c1c;white-space:nowrap}
-.cs-app span.ok{color:#14573f}
-.cs-app .cs-btn.sm{width:136px;min-width:136px}
-.cs-steps{margin:0;padding:12px 14px 12px 30px;background:#eef2f1;border-radius:12px;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.45}
+.cs-check input,.cs-box{width:20px;height:20px;accent-color:var(--brand)}
+.cs-settings{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.cs-col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.cs-provider{display:grid;grid-template-columns:36px minmax(0,1fr) 112px;align-items:center;gap:12px;padding:6px 0 12px;border-bottom:1px solid var(--line2)}
+.cs-provider b{display:block;color:var(--ink)}
+.cs-provider .cs-btn{width:112px;min-width:112px}
+.cs-picon{width:36px;height:36px;border-radius:10px;background:var(--tint);color:var(--bt);display:grid;place-items:center}
+.cs-dot{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--soft)}
+.cs-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--amber)}
+.cs-dot.on::before{background:#22a06b}
+.cs-dls{display:grid;gap:8px}
+.cs-dls .cs-btn{justify-content:space-between;width:100%}
+.cs-big{font-size:28px;font-weight:750;letter-spacing:-.6px;color:var(--ink)}
+.cs-big small{font-size:14px;font-weight:600;letter-spacing:0;color:var(--soft)}
+.cs-rows>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line2);font-size:13.5px}
+.cs-rows>div:last-child{border-bottom:0}
+.cs-rows span{color:var(--soft)}
+.cs-rows b{color:var(--ink)}
+.cs-rows b.ok{color:var(--bt)}
+.cs-steps{margin:0;padding:12px 14px 12px 30px;background:var(--bg);border:1px solid var(--line2);border-radius:12px;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.45;color:var(--text)}
 .cs-steps li.cs-stepnote{list-style:none;margin-left:-16px;font-weight:600}
 .cs-linkbox{display:flex;gap:8px;align-items:center;margin-top:6px}
 .cs-linkbox .cs-in{height:32px;font-size:12.5px;flex:1;min-width:0}
-.cs-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.cs-two .cs-btn{min-width:0;height:46px;font-size:14.5px}
-.cs-lbbox.wide{width:640px}
-.cs-acts.end{justify-content:flex-end}
-.cs-conns{display:flex;flex-direction:column;gap:8px}
-.cs-conn{display:grid;grid-template-columns:70px minmax(0,1fr) 124px;grid-template-rows:auto auto;column-gap:12px;row-gap:2px;align-items:center;border:1px solid #d5dcd8;border-radius:12px;padding:10px 12px;font-size:13.5px}
-.cs-conn b{grid-row:1 / span 2}.cs-conn .cs-btn{grid-column:3;grid-row:1 / span 2}.cs-conn .cs-when{grid-column:2;font-size:12.5px}
-.cs-conn b{color:#0b1f17}
+@media (max-width:1100px){.cs-write,.cs-settings{grid-template-columns:1fr}.cs-left{min-width:0}.cs-tools{width:100%}}
+@media (max-width:760px){.cs-shell{grid-template-columns:1fr}.cs-side{position:static;height:auto;padding:12px;gap:10px}.cs-navlabel,.cs-sidefoot{display:none}.cs-navs{display:flex;flex-wrap:wrap}.cs-nav{width:auto;flex:1;justify-content:center;padding:9px 8px;font-size:13px}.cs-brand{max-width:200px}.cs-top{padding:0 16px}.cs-content{padding:18px 16px}.cs-stats{grid-template-columns:1fr}.cs-two{grid-template-columns:1fr}}
 `;

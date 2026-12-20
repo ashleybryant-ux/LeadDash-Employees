@@ -67,7 +67,7 @@ function Box({ children }: { children: React.ReactNode }) {
     <div className="st-page">
       <style>{CSS}</style>
       <main className="st-box">
-        <img className="st-logo" src="https://ehr.leaddash.io/694315bbc8b4b26ee7130f5b.png" alt="LeadDash" />
+        <img className="st-logo" src="/brand/leaddash-logo.svg" alt="LeadDash" />
         {children}
       </main>
     </div>
@@ -130,16 +130,7 @@ function Studio() {
   }, []);
   if (checking) return <Box><p className="st-lead">Loading...</p></Box>;
   if (!me) return <Box><h1>Content Studio</h1><SignIn lead="Sign in with the email on your LeadDash Growth plan." onIn={setSession} /></Box>;
-  return (
-    <div className="st-app">
-      <style>{CSS}</style>
-      <div className="st-bar">
-        <span>{me.name || me.email}</span>
-        <button className="st-line sm" type="button" onClick={() => { keep(''); setSession(''); setMe(null); }}>Sign out</button>
-      </div>
-      <ContentStudio />
-    </div>
-  );
+  return <ContentStudio member={me} onSignOut={() => { keep(''); setSession(''); setMe(null); }} />;
 }
 
 export default function StudioApp() {
@@ -149,7 +140,7 @@ export default function StudioApp() {
 const CSS = `
 .st-page{min-height:100vh;background:#F8FAFB;padding:48px 16px;box-sizing:border-box;font:15px/1.5 Inter,-apple-system,"Segoe UI",Arial,sans-serif;color:#000}
 .st-box{max-width:440px;margin:0 auto;background:#fff;border:1px solid #d5dcd8;border-radius:16px;padding:28px}
-.st-logo{height:32px;display:block;margin:0 0 20px}
+.st-logo{width:170px;height:auto;display:block;margin:0 0 20px}
 .st-box h1{font-size:21px;margin:0 0 6px;color:#0b1f17}
 .st-lead{margin:0 0 16px}.st-small{font-size:13px;margin:8px 0 14px}
 .st-box label{display:block;font-weight:700;font-size:13px;margin:0 0 6px}
@@ -161,7 +152,4 @@ const CSS = `
 .st-row{display:flex;gap:10px}.st-row button{flex:1;margin-top:0}
 .st-box ul{margin:0 0 10px;padding-left:20px}
 .st-problem{background:#fde3e3;border:1px solid #eaa7a7;border-radius:10px;padding:10px 14px;font-weight:600;margin:0 0 14px}
-.st-app{min-height:100vh;background:#F8FAFB;padding:16px 28px 28px;box-sizing:border-box;font-family:Inter,-apple-system,"Segoe UI",Arial,sans-serif}
-.st-bar{display:flex;justify-content:flex-end;align-items:center;gap:12px;font-size:13px;font-weight:600;color:#000;margin:0 0 6px;max-width:1240px}
-.st-line.sm{height:32px;width:96px;margin:0;font-size:13px}
 `;
