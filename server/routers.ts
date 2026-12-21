@@ -2488,6 +2488,12 @@ export const appRouter = router({
     }),
     /** Team Responsibilities, Dashboard tab: today and a span of days for every workspace this person runs. Counts only. */
     teamDash: protectedProcedure.input(z.object({ range: z.enum(["today", "week", "month", "90"]) })).query(async ({ ctx, input }) => (await import("./work/pjRespDash")).dashboard(ctx.user.id, input.range)),
+    /** The Dashboard on Team Responsibilities: what is waiting under each LeadDash EHR task today. Owners and admins. */
+    ehrItems: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
+      const m = await requireMember(ctx, input.organizationId);
+      if (m.role !== "owner" && m.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only an owner or admin can see this." });
+      return (await import("./work/ehrDay")).itemsFor(input.organizationId, (await clientNamesFor(ctx, input.organizationId)).mode);
+    }),
     /** LeadDash EHR tasks, set up on Team Responsibilities: who works them, whose calendar is checked, and each card's time. Owners and admins. */
     ehrSetup: protectedProcedure.query(async ({ ctx }) => (await import("./work/ehrDay")).setupFor(ctx.user.id)),
     saveEhrSetup: protectedProcedure

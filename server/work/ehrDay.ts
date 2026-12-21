@@ -469,7 +469,7 @@ export async function statusFor(orgId: number, now = new Date()) {
   const cfg = configOf(orgId);
   const snap = snapshotOf(orgId)?.data ?? null;
   const rows: Record<string, TaskStatus> = {};
-  const none = { assigned: false, userId: cfg.userId, done: 0, total: 0, late: 0, rows, tasks: [] as ({ name: string; due: string } & TaskStatus)[] };
+  const none = { assigned: false, userId: cfg.userId, done: 0, total: 0, late: 0, rows, tasks: [] as ({ name: string; due: string; ehr?: CardKey } & TaskStatus)[] };
   if (!cfg.userId || !snap) return none;
   const b = await build(orgId, snap, "hide", now);
   const friday = weekdayOf(b.today) === 5;
@@ -499,7 +499,8 @@ export async function statusFor(orgId: number, now = new Date()) {
       } else st = { state: "open", text: `Due ${c.dueText}`, detail: waiting };
     }
     rows[key] = st;
-    if (st.text !== "Off") tasks.push({ name, due: c ? c.dueText : dueText, ...st });
+    // `ehr` lets the Dashboard open the task in place and list what is waiting (itemsFor).
+    if (st.text !== "Off") tasks.push({ name, due: c ? c.dueText : dueText, ...st, ...(c && (c.lines.length || c.sched) ? { ehr: cardKey } : {}) });
   }
   return { assigned: true, userId: cfg.userId, done, total, late, rows, tasks };
 }
@@ -532,4 +533,12 @@ export async function setupFor(userId: number) {
     out.push({ orgId: o.id, orgName: o.name, ...(await settings(o.id)), connected });
   }
   return out;
+}
+
+/** What is waiting under each LeadDash EHR task today, for the owners and admins on the Dashboard: the same lines the person working them sees. Names follow the viewer's own Show, Initial or Hide choice. */
+export async function itemsFor(orgId: number, mode: NameMode, now = new Date()) {
+  const snap = snapshotOf(orgId)?.data ?? null;
+  if (!snap) return [];
+  const b = await build(orgId, snap, mode, now);
+  return b.cards.map((c) => ({ key: c.key, lines: c.lines.map((l) => ({ id: l.id, title: l.title, sub: l.sub, alert: l.alert, url: l.url, open: l.open, group: l.group })), sched: c.sched, note: c.key === "calendar" ? c.note : null }));
 }

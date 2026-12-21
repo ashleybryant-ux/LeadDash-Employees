@@ -193,6 +193,14 @@ describe("LeadDash EHR tasks on My Day", () => {
     expect((await day.forHome(orgId, angela.id, "initial", now)).cards.find((c) => c.key === "calendar")!.ask!.reach[0].title).toBe("Reach out to L. Reyes");
     await day.reachDone(orgId, angela.id, moved.ask!.reach[0].id, now);
     expect((await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "calendar")).toMatchObject({ done: true });
+    // The Dashboard lists what is waiting under a task, for an owner or admin only, named the way that person chose.
+    const st = await day.statusFor(orgId, now);
+    expect(st.tasks.find((t) => t.name === "Charge Sessions Through Sunday" || t.name === "Charge Today's Sessions")).toMatchObject({ ehr: "charge" });
+    const items = await day.itemsFor(orgId, "initial", now);
+    expect(items.find((c) => c.key === "charge")!.lines[0]).toMatchObject({ title: "Charge D. King", open: "Open Client" });
+    expect(items.find((c) => c.key === "calendar")!.sched).toHaveLength(3);
+    expect((await me.pj.ehrItems({ organizationId: orgId })).some((c) => c.key === "charge")).toBe(true);
+    await expect(them.pj.ehrItems({ organizationId: orgId })).rejects.toThrow("Only an owner or admin can see this.");
     // Through the app: the cards come with Home, and only an owner or admin changes the setup.
     const h = await them.pj.home({ organizationId: orgId });
     expect(h.ehr).toHaveProperty("cards");

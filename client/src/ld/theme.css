@@ -3741,6 +3741,13 @@ html[data-theme="dark"] .rs-dcard .good { color: #3ddc84; }
 .rs-dt .rs-dact .ld-btn { width: 96px; height: 32px; }
 .rs-dt > tbody > tr.open > td { background: var(--ld-hover); border-bottom: 0; }
 .rs-dt > tbody > tr.rs-dexp > td { background: var(--ld-hover); padding: 0 12px 16px; white-space: normal; }
+.rs-dtasks .rs-dact { text-align: right; width: 120px; }
+.rs-dtasks .rs-dact .ld-btn { width: 96px; height: 32px; }
+.rs-dtasks > tbody > tr.open > td { border-bottom: 0; }
+.rs-dtasks > tbody > tr.rs-ditems > td { padding: 4px 12px 14px; }
+.rs-ditems > td { display: table-cell; }
+.rs-ditems .gp-eh-rows, .rs-ditems .gp-eh-sched { margin: 4px 0 8px; }
+.rs-ditems .gp-eh-day, .rs-ditems .gp-eh-note { display: block; margin: 6px 0 4px; }
 .rs-dexp .rs-t { min-width: 0; background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 10px; overflow: hidden; }
 .rs-dmini { width: 90px; height: 8px; border-radius: 4px; background: var(--ld-faint2); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
 .rs-dmini i { display: block; height: 100%; background: var(--ld-accent); }

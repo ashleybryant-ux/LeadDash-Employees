@@ -39,7 +39,7 @@ const hmIn = (at: Date, tz: string) => {
 };
 
 type Day = { due: number; done: number };
-type TaskLine = { name: string; due: string; state: "done" | "late" | "open" | "off"; text: string; detail: string };
+type TaskLine = { name: string; due: string; state: "done" | "late" | "open" | "off"; text: string; detail: string; /** A LeadDash EHR task with items to list (ehrDay.itemsFor). */ ehr?: string };
 type Person = {
   key: string; orgId: number; orgName: string; userId: number; name: string;
   today: { done: number; total: number }; pastDue: number;

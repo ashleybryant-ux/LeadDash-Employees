@@ -7,7 +7,9 @@ import type { Outputs } from "../types";
  * Team Responsibilities, Dashboard tab (2026-12-21): what everyone has done
  * today, what is past due now, and how the days in a span went, for every
  * workspace the signed-in person runs. A person's row opens in place to show
- * each of their tasks today. Counts only: no client is named.
+ * each of their tasks today, and a LeadDash EHR task opens again to list what
+ * is waiting under it (the claims, clients and sessions), each with a button
+ * to the place in LeadDash EHR. Names follow the viewer's own choice.
  */
 type Dash = Outputs["pj"]["teamDash"];
 type Person = Dash["people"][number];
@@ -52,6 +54,69 @@ function Chart({ d, people, color }: { d: Dash; people: Person[]; color: (key: s
         {people.map((p) => <span key={p.key}><i style={{ background: color(p.key) }} />{p.name}</span>)}
       </div>
     </section>
+  );
+}
+
+/** A person's tasks today. A LeadDash EHR task with items opens in place to list them. */
+function Tasks({ p }: { p: Person }) {
+  const [open, setOpen] = React.useState<string | null>(null);
+  const hasEhr = p.tasks.some((t) => t.ehr);
+  const items = trpc.pj.ehrItems.useQuery({ organizationId: p.orgId }, { enabled: hasEhr, refetchInterval: 60_000 });
+  return (
+    <>
+      <table className="rs-t rs-dtasks">
+        <thead><tr><th>Task</th><th>Due By</th><th>Status</th><th>Details</th>{hasEhr && <th aria-label="Open" />}</tr></thead>
+        <tbody>
+          {p.tasks.map((t, n) => {
+            const id = `${n}`;
+            const on = open === id;
+            const card = t.ehr ? items.data?.find((c) => c.key === t.ehr) : undefined;
+            let group: string | null = null;
+            return (
+              <React.Fragment key={n}>
+                <tr className={on ? "open" : ""}>
+                  <td><b>{t.name}</b></td><td>{t.due}</td><td><span className={`rs-st ${t.state}`}>{t.text}</span></td><td>{t.detail}</td>
+                  {hasEhr && <td className="rs-dact">{t.ehr && <button type="button" className="ld-btn" aria-expanded={on} onClick={() => setOpen(on ? null : id)}>{on ? "Close" : "Open"}</button>}</td>}
+                </tr>
+                {on && (
+                  <tr className="rs-ditems">
+                    <td colSpan={5}>
+                      {!card && <span className="gp-eh-note">{items.isLoading ? "Loading" : "Nothing waiting."}</span>}
+                      {card?.sched?.map((d) => (
+                        <React.Fragment key={d.label}>
+                          <span className="gp-eh-day">{d.label}</span>
+                          <div className="gp-eh-sched">{d.rows.map((r, i) => <div key={i} className={r.gap ? "gap" : ""}><span>{r.time}</span><span>{r.text}</span></div>)}</div>
+                        </React.Fragment>
+                      ))}
+                      {card?.note && <span className="gp-eh-note">{card.note}</span>}
+                      {card && card.lines.length > 0 && (
+                        <div className="gp-eh-rows">
+                          {card.lines.map((l) => {
+                            const head = l.group && l.group !== group ? l.group : null;
+                            group = l.group;
+                            return (
+                              <React.Fragment key={l.id}>
+                                {head && <span className="gp-eh-day">{head}</span>}
+                                <div>
+                                  <span><b>{l.title}</b><small>{l.sub}{l.alert && <>{l.sub ? " · " : ""}<i>{l.alert}</i></>}</small></span>
+                                  <button type="button" className="ld-btn" onClick={() => window.open(l.url, "_blank", "noopener")}>{l.open}</button>
+                                </div>
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {card && !card.lines.length && !card.sched && <span className="gp-eh-note">Nothing waiting.</span>}
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+      <ErrorLine error={items.error} />
+    </>
   );
 }
 
@@ -126,14 +191,7 @@ export function TeamDash() {
                     {on && (
                       <tr className="rs-dexp">
                         <td colSpan={ranged ? 6 : 4}>
-                          <table className="rs-t">
-                            <thead><tr><th>Task</th><th>Due By</th><th>Status</th><th>Details</th></tr></thead>
-                            <tbody>
-                              {p.tasks.map((t, n) => (
-                                <tr key={n}><td><b>{t.name}</b></td><td>{t.due}</td><td><span className={`rs-st ${t.state}`}>{t.text}</span></td><td>{t.detail}</td></tr>
-                              ))}
-                            </tbody>
-                          </table>
+                          <Tasks p={p} />
                         </td>
                       </tr>
                     )}
