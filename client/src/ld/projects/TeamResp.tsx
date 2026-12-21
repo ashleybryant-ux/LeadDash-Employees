@@ -3,6 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { ErrorLine } from "../ui";
 import { zoneName } from "../meta";
 import { EhrSetup } from "./EhrSetup";
+import { TeamDash } from "./TeamDash";
 import type { Outputs } from "../types";
 
 /**
@@ -109,6 +110,7 @@ export function TeamRespPage() {
   const [adding, setAdding] = React.useState(false);
   const [extra, setExtra] = React.useState<{ orgId: number; userId: number }[]>([]);
   const [addPerson, setAddPerson] = React.useState(false);
+  const [tab, setTab] = React.useState<"dash" | "resp">("dash");
   const d = q.data;
   if (!d)
     return (
@@ -152,7 +154,7 @@ export function TeamRespPage() {
       ) : null}
       <div className="rs-head">
         <h1 className="ld-hl">Team Responsibilities</h1>
-        {!editing && (
+        {!editing && tab === "resp" && (
           <span className="ld-row">
             <button type="button" className="ld-btn" onClick={() => setAddPerson(true)}>Add Person</button>
             <button type="button" className="ld-btn" onClick={() => setAdding(true)}>Add Responsibility</button>
@@ -160,7 +162,16 @@ export function TeamRespPage() {
           </span>
         )}
       </div>
+      {!editing && (
+        <div className="tp-tabs rs-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "dash"} className={tab === "dash" ? "on" : ""} onClick={() => setTab("dash")}>Dashboard</button>
+          <button type="button" role="tab" aria-selected={tab === "resp"} className={tab === "resp" ? "on" : ""} onClick={() => setTab("resp")}>Responsibilities</button>
+        </div>
+      )}
       <ErrorLine error={save.error} />
+      {tab === "dash" && !editing && <TeamDash />}
+      {(tab === "resp" || editing) && (
+      <>
       {!editing && <EhrSetup />}
       {!d.workspaces.length && <div className="gp-hcard"><div className="gp-hempty">Team Responsibilities is for workspace owners and admins.</div></div>}
       {d.workspaces.length > 0 && !sections.length && (
@@ -263,6 +274,8 @@ export function TeamRespPage() {
           </section>
         );
       })}
+      </>
+      )}
       {adding && <AddResp d={d} onClose={() => setAdding(false)} />}
       {addPerson && <AddPerson d={d} onPick={(orgId, userId) => { setExtra((x) => [...x, { orgId, userId }]); setAddPerson(false); }} onClose={() => setAddPerson(false)} />}
     </div>

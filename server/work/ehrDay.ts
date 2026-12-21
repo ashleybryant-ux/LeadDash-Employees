@@ -46,7 +46,8 @@ export const CARD_NAMES: Record<CardKey, string> = {
 };
 const LABELS: Record<CardKey, string> = { charge: "to charge", resched: "to answer", file: "to file", benefits: "to check", paperwork: "still out", fees: "to charge", denied: "to fix", calendar: "to ask about", unpaid: "to follow up" };
 export const DEFAULT_TIMES: Record<CardKey | "weekend", string> = { charge: "08:30", resched: "09:00", file: "10:00", benefits: "11:00", paperwork: "12:00", fees: "13:00", denied: "14:00", calendar: "15:00", weekend: "12:00", unpaid: "17:00" };
-export type Config = { userId: number | null; watchUserId: number | null; times: Record<CardKey | "weekend", string>; gapMinutes: number; off: CardKey[] };
+/** tell: whether the owners and admins hear about a day that ended with a task still open. */
+export type Config = { userId: number | null; watchUserId: number | null; times: Record<CardKey | "weekend", string>; gapMinutes: number; off: CardKey[]; tell: "none" | "missed" };
 
 const CFG = "ehrday:cfg";
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -56,7 +57,7 @@ export function configOf(orgId: number): Config {
   const times = { ...DEFAULT_TIMES };
   for (const k of Object.keys(times) as (keyof typeof times)[]) if (HM.test(String(raw.times?.[k] ?? ""))) times[k] = raw.times![k];
   const off = (Array.isArray(raw.off) ? raw.off : []).filter((k): k is CardKey => (CARD_KEYS as readonly string[]).includes(k));
-  return { userId: Number(raw.userId) || null, watchUserId: Number(raw.watchUserId) || null, times, gapMinutes: Math.min(480, Math.max(60, Number(raw.gapMinutes) || 120)), off };
+  return { userId: Number(raw.userId) || null, watchUserId: Number(raw.watchUserId) || null, times, gapMinutes: Math.min(480, Math.max(60, Number(raw.gapMinutes) || 120)), off, tell: raw.tell === "none" ? "none" : "missed" };
 }
 
 type Member = { userId: number; role: string; name: string; email: string };
@@ -70,11 +71,12 @@ async function membersOf(orgId: number): Promise<Member[]> {
 }
 
 /** Who works the list, whose calendar is checked, and the times. Owners and admins only. */
-export async function settings(orgId: number) {
+export async function settings(orgId: number, now = new Date()) {
   const cfg = configOf(orgId);
   const people = await membersOf(orgId);
   const owner = people.find((p) => p.role === "owner") ?? null;
   const nameOf = (id: number | null) => people.find((p) => p.userId === id)?.name ?? null;
+  const st = await statusFor(orgId, now);
   return {
     connected: !!snapshotOf(orgId),
     userId: cfg.userId,
@@ -82,12 +84,14 @@ export async function settings(orgId: number) {
     watchUserId: cfg.watchUserId ?? owner?.userId ?? null,
     watchName: nameOf(cfg.watchUserId ?? owner?.userId ?? null),
     times: cfg.times,
-    timeRows: [...CARD_KEYS.map((k) => ({ key: k as CardKey | "weekend", name: CARD_NAMES[k], when: k === "unpaid" ? "Mondays" : k === "calendar" ? "Monday to Thursday" : "Weekdays" })), { key: "weekend" as const, name: "Check the Weekend Calendar", when: "Fridays" }].map((r) => ({ ...r, time: cfg.times[r.key], text: clock(cfg.times[r.key]), on: !cfg.off.includes(r.key === "weekend" ? "calendar" : r.key), canTurnOff: r.key !== "weekend" })),
+    timeRows: [...CARD_KEYS.map((k) => ({ key: k as CardKey | "weekend", name: CARD_NAMES[k], when: k === "unpaid" ? "Mondays" : k === "calendar" ? "Monday to Thursday" : "Weekdays" })), { key: "weekend" as const, name: "Check the Weekend Calendar", when: "Fridays" }].map((r) => ({ ...r, time: cfg.times[r.key], text: clock(cfg.times[r.key]), on: !cfg.off.includes(r.key === "weekend" ? "calendar" : r.key), canTurnOff: r.key !== "weekend", today: st.rows[r.key] ?? null })),
+    tell: cfg.tell,
+    today: st.assigned ? { done: st.done, total: st.total } : null,
     people: people.map((p) => ({ id: p.userId, name: p.name })),
   };
 }
 
-export async function saveSettings(orgId: number, input: { userId: number | null; watchUserId: number | null; times: Record<string, string>; off?: string[] }, by?: { id: number; name: string }) {
+export async function saveSettings(orgId: number, input: { userId: number | null; watchUserId: number | null; times: Record<string, string>; off?: string[]; tell?: "none" | "missed" }, by?: { id: number; name: string }) {
   const people = await membersOf(orgId);
   const before = configOf(orgId).userId ?? null;
   const ok = (id: number | null) => id === null || people.some((p) => p.userId === id);
@@ -98,7 +102,7 @@ export async function saveSettings(orgId: number, input: { userId: number | null
     if (!HM.test(v)) throw new TRPCError({ code: "BAD_REQUEST", message: "Times look like 9:00 AM." });
     times[k] = v;
   }
-  db.work.setSetting(orgId, CFG, JSON.stringify({ userId: input.userId, watchUserId: input.watchUserId, times, gapMinutes: configOf(orgId).gapMinutes, off: input.off ? input.off.filter((k) => (CARD_KEYS as readonly string[]).includes(k)) : configOf(orgId).off }));
+  db.work.setSetting(orgId, CFG, JSON.stringify({ userId: input.userId, watchUserId: input.watchUserId, times, gapMinutes: configOf(orgId).gapMinutes, off: input.off ? input.off.filter((k) => (CARD_KEYS as readonly string[]).includes(k)) : configOf(orgId).off, tell: input.tell ?? configOf(orgId).tell }));
   const now = await settings(orgId);
   // The person hears that these are theirs now, once, when they are first given them (2026-12-21).
   // The task names and times only: nothing from a chart. Nobody is told about assigning themselves.
@@ -328,7 +332,9 @@ export async function setCardDone(orgId: number, userId: number, card: CardKey, 
   must(cfg.userId === userId || (await managersOf(orgId)).includes(userId), "These tasks belong to someone else.");
   must(card !== "calendar", "Ask about the gaps to complete the calendar check.");
   const today = todayYmd(await zoneOf(orgId), now);
-  db.work.setSetting(orgId, `ehrday:done:${today}:${card}`, done ? "1" : null);
+  db.work.setSetting(orgId, `ehrday:done:${today}:${card}`, done ? now.toISOString() : null);
+  const snap = snapshotOf(orgId)?.data ?? null;
+  if (snap) logDay(orgId, await build(orgId, snap, "hide", now), now);
   return { ok: true };
 }
 
@@ -390,13 +396,130 @@ export async function ehrDayTick(orgId: number, now = new Date()) {
   const snap = snapshotOf(orgId)?.data ?? null;
   if (!snap) return;
   const b = await build(orgId, snap, "hide", now);
+  await closeDays(orgId, b.today);
   if (!workday(b.today)) return;
+  logDay(orgId, b, now);
   for (const c of b.cards) {
     if (!c.late || (c.key !== "calendar" && !c.count)) continue;
     if (!db.work.markOnce(orgId, `ehrday:due:${b.today}:${c.key}`)) continue;
     const body = c.key === "calendar" ? (c.ask ? `Waiting on ${c.watchName ?? "an answer"}.` : `${c.count} ${c.label}.`) : `${c.count} ${c.label}.`;
     await notify(orgId, "deadline", { title: `${c.name} is due now`, body, url: "/projects", tag: `ehrday-${c.key}` }, { only: [cfg.userId] }).catch(() => null);
   }
+}
+
+// ==========================================
+// Status for the owners and admins: today, and each day that has passed (2026-12-21)
+// ==========================================
+
+/**
+ * What each day came to, kept as it happens so the Dashboard can look back.
+ * Task names, times and whether each was done: no client, no count of clients.
+ */
+type DayLog = { by: number | null; closed?: boolean; cards: Record<string, { name: string; due: string; doneAt: string | null; open: boolean }> };
+const logKey = (day: string) => `ehrday:log:${day}`;
+const logOf = (orgId: number, day: string) => parse<DayLog | null>(db.work.setting(orgId, logKey(day)), null);
+
+function logDay(orgId: number, b: Awaited<ReturnType<typeof build>>, now: Date) {
+  if (!b.cfg.userId || !workday(b.today)) return;
+  const before = db.work.setting(orgId, logKey(b.today));
+  const log = parse<DayLog>(before, { by: b.cfg.userId, cards: {} });
+  log.by = b.cfg.userId;
+  const seen = new Set<string>();
+  for (const c of b.cards) {
+    seen.add(c.key);
+    const e = log.cards[c.key] ?? { name: c.name, due: c.due, doneAt: null, open: false };
+    e.name = c.name;
+    e.due = c.due;
+    if (!c.done) {
+      e.open = true;
+      e.doneAt = null;
+    } else if (!e.doneAt) {
+      const marked = db.work.setting(orgId, `ehrday:done:${b.today}:${c.key}`);
+      e.doneAt = marked && marked.includes("T") ? marked : now.toISOString();
+    }
+    log.cards[c.key] = e;
+  }
+  // A task turned off during the day is no longer part of it.
+  for (const k of Object.keys(log.cards)) if (!seen.has(k)) delete log.cards[k];
+  const after = JSON.stringify(log);
+  if (after !== before) db.work.setSetting(orgId, logKey(b.today), after);
+}
+
+/** A day that has ended is closed once; the owners and admins hear what was left open, when they asked to. */
+async function closeDays(orgId: number, today: string) {
+  for (const row of db.work.settingsLike(orgId, "ehrday:log:")) {
+    const day = row.key.slice("ehrday:log:".length);
+    if (day >= today) continue;
+    const log = parse<DayLog | null>(row.value, null);
+    if (!log || log.closed) continue;
+    db.work.setSetting(orgId, row.key, JSON.stringify({ ...log, closed: true }));
+    const missed = Object.values(log.cards).filter((c) => !c.doneAt);
+    if (!missed.length || configOf(orgId).tell !== "missed" || day < addDaysYmd(today, -4)) continue;
+    const who = log.by ? (await db.getUserById(log.by))?.name?.trim().split(/\s+/)[0] || "The person assigned" : "The person assigned";
+    const to = (await managersOf(orgId)).filter((id) => id !== log.by);
+    if (to.length)
+      await notify(orgId, "deadline", { title: `Missed: ${missed.length} LeadDash EHR ${missed.length === 1 ? "task" : "tasks"}`, body: `${who} didn't complete ${missed.map((c) => c.name).join(", ")} on ${fmtYmd(day)}.`, url: "/projects?page=team", tag: `ehrday-missed-${day}` }, { only: to }).catch(() => null);
+  }
+}
+
+export type TaskStatus = { state: "done" | "late" | "open" | "off"; text: string; detail: string };
+
+/** Today's LeadDash EHR tasks as the owners and admins see them: done, past due or still to come. Counts only, never a client. */
+export async function statusFor(orgId: number, now = new Date()) {
+  const cfg = configOf(orgId);
+  const snap = snapshotOf(orgId)?.data ?? null;
+  const rows: Record<string, TaskStatus> = {};
+  const none = { assigned: false, userId: cfg.userId, done: 0, total: 0, late: 0, rows, tasks: [] as ({ name: string; due: string } & TaskStatus)[] };
+  if (!cfg.userId || !snap) return none;
+  const b = await build(orgId, snap, "hide", now);
+  const friday = weekdayOf(b.today) === 5;
+  const log = logOf(orgId, b.today);
+  const notDue: TaskStatus = { state: "off", text: "Not due today", detail: "" };
+  const tasks: typeof none.tasks = [];
+  let done = 0;
+  let total = 0;
+  let late = 0;
+  for (const key of [...CARD_KEYS, "weekend" as const]) {
+    const cardKey: CardKey = key === "weekend" ? "calendar" : key;
+    const name = key === "weekend" ? "Check the Weekend Calendar" : CARD_NAMES[key];
+    const dueText = key === "unpaid" ? "Mondays" : key === "weekend" ? "Fridays" : clock(cfg.times[key]);
+    let st: TaskStatus = notDue;
+    const c = workday(b.today) && (key === "weekend" ? friday : key === "calendar" ? !friday : true) ? b.cards.find((x) => x.key === cardKey) : undefined;
+    if (cfg.off.includes(cardKey)) st = { state: "off", text: "Off", detail: "" };
+    else if (c) {
+      total++;
+      const waiting = cardKey === "calendar" ? (c.ask && !c.ask.answer ? `Waiting on ${c.watchName ?? "an answer"}` : c.count ? `${c.count} ${c.label}` : "No gaps") : c.count ? `${c.count} ${c.label}` : "Nothing waiting";
+      if (c.done) {
+        done++;
+        const e = log?.cards[cardKey];
+        st = { state: "done", text: e?.doneAt && (e.open || c.manual) ? `Done ${timeIn(e.doneAt, b.tz)}` : "Done", detail: c.manual && c.count ? `Marked complete, ${c.count} ${c.label}` : cardKey === "calendar" && c.ask?.answer ? "Answered" : waiting };
+      } else if (c.late) {
+        late++;
+        st = { state: "late", text: "Past due", detail: waiting };
+      } else st = { state: "open", text: `Due ${c.dueText}`, detail: waiting };
+    }
+    rows[key] = st;
+    if (st.text !== "Off") tasks.push({ name, due: c ? c.dueText : dueText, ...st });
+  }
+  return { assigned: true, userId: cfg.userId, done, total, late, rows, tasks };
+}
+
+/** Each closed or current day in a span: how many tasks there were, how many were done, and how many on time. */
+export function daysFor(orgId: number, from: string, to: string, tz: string) {
+  const out: { day: string; by: number | null; due: number; done: number; onTime: number; closed: boolean }[] = [];
+  for (const row of db.work.settingsLike(orgId, "ehrday:log:")) {
+    const day = row.key.slice("ehrday:log:".length);
+    if (day < from || day > to) continue;
+    const log = parse<DayLog | null>(row.value, null);
+    if (!log) continue;
+    const cards = Object.values(log.cards);
+    const hmOf = (iso: string) => {
+      const p = partsIn(new Date(iso), tz);
+      return `${String(p.h).padStart(2, "0")}:${String(p.mi).padStart(2, "0")}`;
+    };
+    out.push({ day, by: log.by, due: cards.length, done: cards.filter((c) => c.doneAt).length, onTime: cards.filter((c) => c.doneAt && (!c.open || hmOf(c.doneAt) <= c.due)).length, closed: !!log.closed });
+  }
+  return out.sort((a, b) => a.day.localeCompare(b.day));
 }
 
 /** Team Responsibilities: the setup for every workspace this person runs that has LeadDash EHR connected. */

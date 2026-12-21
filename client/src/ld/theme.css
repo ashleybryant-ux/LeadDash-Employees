@@ -3709,6 +3709,45 @@ html.ld-next .ld-nextbar .ld-names { display: flex; }
 .rs-foot { padding: 8px 16px 12px; font-weight: 600; }
 .rs-modal { background: var(--ld-surface); border-radius: 12px; padding: 20px 22px; width: min(640px, 94vw); max-height: 92vh; overflow: auto; }
 .rs-modal h2 { font-size: 24px; margin: 0 0 12px; }
+/* Team Responsibilities: tabs, Today on LeadDash EHR Tasks, and the Dashboard (2026-12-21). */
+.tp-tabs.rs-tabs { padding: 0; }
+.tp-tabs.rs-tabs button { font-size: 14px; }
+html[data-theme="dark"] .rs-st.done { color: #3ddc84; }
+html[data-theme="dark"] .rs-bar i, html[data-theme="dark"] .rs-dmini i { background: #3ddc84; }
+.rs-st.open, .rs-st.off { color: var(--ld-ink); }
+.rs-dfilters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.rs-dfilters label { font-weight: 700; }
+.rs-dfilters .ld-in { width: 190px; }
+.rs-dcards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.rs-dcards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rs-dcard { background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 12px; padding: 14px 16px; }
+.rs-dcard b { display: block; font-size: 13px; margin-bottom: 6px; }
+.rs-dcard .ld-num { font-size: 40px; }
+.rs-dcard .bad { color: var(--ld-bad); }
+.rs-dcard .good { color: #15803d; }
+html[data-theme="dark"] .rs-dcard .good { color: #3ddc84; }
+.rs-dchart { padding: 16px; }
+.rs-dchart h2 { font-size: 20px; margin: 0 0 12px; }
+.rs-dgrid { display: grid; gap: 14px; }
+.rs-dbars { display: flex; gap: 6px; align-items: flex-end; justify-content: center; height: 170px; border-bottom: 1px solid var(--ld-line3); }
+.rs-dbars span { width: 38px; border-radius: 5px 5px 0 0; display: flex; align-items: flex-start; justify-content: center; text-align: center; font-size: 11px; font-weight: 800; line-height: 1.15; padding-top: 4px; color: #000; box-sizing: border-box; }
+.rs-dbars span.none { background: none; border: 1px dashed var(--ld-line4); border-bottom: 0; color: var(--ld-ink); height: 20px; }
+.rs-dx { text-align: center; font-size: 12.5px; font-weight: 700; padding-top: 8px; white-space: nowrap; }
+.rs-dkey { display: flex; gap: 18px; margin-top: 12px; font-size: 13px; font-weight: 700; flex-wrap: wrap; }
+.rs-dkey i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.rs-t.rs-dt { min-width: 640px; }
+.rs-dt > tbody > tr > td, .rs-dt > thead > tr > th { white-space: nowrap; }
+.rs-dt .rs-dact { text-align: right; width: 120px; }
+.rs-dt .rs-dact .ld-btn { width: 96px; height: 32px; }
+.rs-dt > tbody > tr.open > td { background: var(--ld-hover); border-bottom: 0; }
+.rs-dt > tbody > tr.rs-dexp > td { background: var(--ld-hover); padding: 0 12px 16px; white-space: normal; }
+.rs-dexp .rs-t { min-width: 0; background: var(--ld-surface); border: 1px solid var(--ld-line); border-radius: 10px; overflow: hidden; }
+.rs-dmini { width: 90px; height: 8px; border-radius: 4px; background: var(--ld-faint2); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.rs-dmini i { display: block; height: 100%; background: var(--ld-accent); }
+@media (max-width: 760px) {
+  .rs-dcards, .rs-dcards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rs-dfilters .ld-in { width: 100%; }
+}
 .rs-r2 { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 10px; }
 .rs-r2 label, .rs-lbl { font-weight: 700; font-size: 13px; }
 .rs-checks { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }

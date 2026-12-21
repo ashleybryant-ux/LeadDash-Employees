@@ -2486,10 +2486,12 @@ export const appRouter = router({
       await requireMember(ctx, input.organizationId);
       return (await import("./work/ehrDay")).reachDone(input.organizationId, ctx.user.id, input.id);
     }),
+    /** Team Responsibilities, Dashboard tab: today and a span of days for every workspace this person runs. Counts only. */
+    teamDash: protectedProcedure.input(z.object({ range: z.enum(["today", "week", "month", "90"]) })).query(async ({ ctx, input }) => (await import("./work/pjRespDash")).dashboard(ctx.user.id, input.range)),
     /** LeadDash EHR tasks, set up on Team Responsibilities: who works them, whose calendar is checked, and each card's time. Owners and admins. */
     ehrSetup: protectedProcedure.query(async ({ ctx }) => (await import("./work/ehrDay")).setupFor(ctx.user.id)),
     saveEhrSetup: protectedProcedure
-      .input(orgInput.extend({ userId: z.number().int().nullable(), watchUserId: z.number().int().nullable(), times: z.record(z.string(), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)), off: z.array(z.string().max(20)).max(12).optional() }))
+      .input(orgInput.extend({ userId: z.number().int().nullable(), watchUserId: z.number().int().nullable(), times: z.record(z.string(), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)), off: z.array(z.string().max(20)).max(12).optional(), tell: z.enum(["none", "missed"]).optional() }))
       .mutation(async ({ ctx, input }) => {
         const m = await requireMember(ctx, input.organizationId);
         if (m.role !== "owner" && m.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only an owner or admin can change this." });
