@@ -111,6 +111,13 @@ describe("LeadDash EHR tasks on My Day", () => {
     expect((await day.forHome(orgId, angela.id, "initial", now)).cards[0].lines[0].title).toBe("Charge D. King");
     expect((await day.forHome(orgId, other.id, "show", now)).cards).toEqual([]);
     expect((await day.forHome(orgId, owner.id, "show", now)).cards).toEqual([]);
+    // The owner's Home shows her cards under her name, to look at only; nobody else on the team gets that either.
+    const boss = await day.forHome(orgId, owner.id, "show", now);
+    expect(boss.team).toMatchObject({ name: "Angela St. Ville" });
+    expect(boss.team!.cards.map((c) => c.key)).toEqual(mine.cards.map((c) => c.key));
+    expect(boss.team!.cards.every((c) => !c.canAsk && !c.canComplete && c.lines.every((l) => !l.done && !l.remove))).toBe(true);
+    expect((await day.forHome(orgId, other.id, "show", now)).team).toBeNull();
+    expect(mine.team).toBeNull();
     // Saturday: she doesn't work weekends.
     expect((await day.forHome(orgId, angela.id, "show", new Date("2026-12-26T15:40:00Z"))).cards).toEqual([]);
     // Followed Up sets a line aside for the day; Handled for good. Someone else on the team can't.

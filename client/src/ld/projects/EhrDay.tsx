@@ -33,7 +33,7 @@ function Sched({ days }: { days: NonNullable<Card["sched"]> }) {
   );
 }
 
-function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
+function EhrCard({ orgId, c, zone, view }: { orgId: number; c: Card; zone: string; view?: boolean }) {
   const utils = trpc.useUtils();
   const refresh = () => utils.pj.home.invalidate();
   const aside = trpc.pj.ehrLine.useMutation({ onSuccess: refresh });
@@ -42,7 +42,7 @@ function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
   const mark = trpc.pj.ehrCard.useMutation({ onSuccess: refresh });
   const begin = trpc.pj.ehrStart.useMutation({ onSuccess: refresh });
   // Opening a card the first time is when it was started.
-  const openCard = () => { setOpen(true); if (!c.startedAt && !c.done) begin.mutate({ organizationId: orgId, card: c.key }); };
+  const openCard = () => { setOpen(true); if (!view && !c.startedAt && !c.done) begin.mutate({ organizationId: orgId, card: c.key }); };
   type LineCard = Parameters<typeof aside.mutate>[0]["card"];
   const complete = c.canComplete && <button type="button" className="ld-btn gp-md-btn" disabled={mark.isPending} onClick={() => mark.mutate({ organizationId: orgId, card: c.key as LineCard, done: true })}>Mark Complete</button>;
   const reopen = c.manual && <button type="button" className="ld-btn gp-md-btn" disabled={mark.isPending} onClick={() => mark.mutate({ organizationId: orgId, card: c.key as LineCard, done: false })}>Reopen</button>;
@@ -107,7 +107,7 @@ function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
           {c.ask.reach.map((r) => (
             <div key={r.id}>
               <span><b>{r.title}</b><small>{r.sub}</small></span>
-              <button type="button" className="ld-btn" disabled={r.done || reach.isPending} onClick={() => reach.mutate({ organizationId: orgId, id: r.id })}>{r.done ? "Done" : "Mark Done"}</button>
+              <button type="button" className="ld-btn" disabled={view || r.done || reach.isPending} onClick={() => reach.mutate({ organizationId: orgId, id: r.id })}>{r.done ? "Done" : view ? "Not Done" : "Mark Done"}</button>
             </div>
           ))}
         </div>
@@ -152,6 +152,38 @@ export function EhrToday({ orgId, ehr }: { orgId: number; ehr: Ehr }) {
     </>
   );
 }
+/** For an owner or admin: the cards of the person working the LeadDash EHR tasks, to look at only. */
+export function EhrTeam({ orgId, ehr }: { orgId: number; ehr: Ehr }) {
+  const t = ehr.team;
+  if (!t) return null;
+  const done = t.cards.filter((c) => c.done).length;
+  return (
+    <section className="gp-md" aria-label="LeadDash EHR Tasks">
+      <div className="gp-md-h">
+        <div>
+          <span className="ld-small gp-md-crumb">LeadDash EHR Tasks</span>
+          <h2 className="ld-hl gp-eh-who">{t.name ?? "Not assigned yet"}</h2>
+        </div>
+        {t.cards.length > 0 && (
+          <div className="gp-md-prog">
+            <b>{done} of {t.cards.length} Done</b>
+            <span className="gp-md-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / t.cards.length) * 100)}%` }} /></span>
+          </div>
+        )}
+      </div>
+      {!t.name ? (
+        <div className="gp-hcard"><div className="gp-hempty">Assign these on Team Responsibilities.</div></div>
+      ) : !t.cards.length ? (
+        <div className="gp-hcard"><div className="gp-hempty">Nothing waiting in LeadDash EHR today.</div></div>
+      ) : (
+        <div className="gp-md-grid">
+          {t.cards.map((c) => <EhrCard key={c.key} orgId={orgId} c={c} zone={ehr.tz} view />)}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function EhrWeek({ orgId, ehr }: { orgId: number; ehr: Ehr }) {
   const week = ehr.cards.filter((c) => c.section === "week");
   if (!week.length) return null;

@@ -2461,7 +2461,7 @@ export const appRouter = router({
       const v = await pjViewer(ctx, input.organizationId);
       const h = await (await import("./work/pjHome")).home(input.organizationId, v);
       // LeadDash EHR tasks on My Day (ehrDay.ts): the cards of the person who works them, and a question waiting on this person.
-      const ehr = v.kind === "member" ? await (await import("./work/ehrDay")).forHome(input.organizationId, ctx.user.id, (await clientNamesFor(ctx, input.organizationId)).mode) : { cards: [], toAnswer: null, tz: "" };
+      const ehr = v.kind === "member" ? await (await import("./work/ehrDay")).forHome(input.organizationId, ctx.user.id, (await clientNamesFor(ctx, input.organizationId)).mode) : { cards: [], toAnswer: null, team: null, tz: "" };
       return { ...h, ehr };
     }),
     /** LeadDash EHR tasks: a line set aside (Followed Up, Handled), the calendar question, its answer, and a reach-out marked done. */

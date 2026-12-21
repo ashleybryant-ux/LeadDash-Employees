@@ -4,7 +4,7 @@ import { ErrorLine } from "../ui";
 import { fmtAt, OwnerAvatar } from "../goals/shared";
 import { dueText } from "./bits";
 import { FieldInput } from "./fields";
-import { EhrToday, EhrWeek } from "./EhrDay";
+import { EhrTeam, EhrToday, EhrWeek } from "./EhrDay";
 import { repeatText } from "./TaskModal";
 import type { Outputs } from "../types";
 import type { Where } from "../pages/Projects";
@@ -298,6 +298,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
   return (
     <div className="gp-homewrap">
     <MyDay orgId={orgId} d={d} onOpenTask={onOpenTask} onPick={onPick} doneStatus={doneStatus} openStatus={openStatus} canEdit={canEdit} />
+    <EhrTeam orgId={orgId} ehr={d.ehr} />
     <div className="gp-home">
       <div className="gp-home-l">
         {need.length > 0 && (

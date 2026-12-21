@@ -312,8 +312,16 @@ export async function forHome(orgId: number, userId: number, mode: NameMode, now
   const ask = askOf(orgId, today);
   const toAnswer = b && ask && !ask.answer && b.watch?.userId === userId ? { day: today, by: ask.by, at: ask.at, name: b.gaps.length === 1 ? `Move ${longDay(b.gaps[0].day).split(",")[0]} Clients?` : "Move Clients?", sched: b.sched.filter((s) => s.rows.some((r) => r.gap)), offers: shown(ask)!.reach.map((r) => `${r.title.replace(/^Reach out to /, "")}: ${r.sub}`) } : null;
   // The cards with nothing in them don't show, except the calendar check, which is done every day.
-  const cards = mine && b ? b.cards.filter((c) => c.key === "calendar" || c.count > 0).map((c) => ({ ...c, ask: shown(c.ask) })) : [];
-  return { cards, toAnswer, tz: new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "shortGeneric" }).formatToParts(now).find((x) => x.type === "timeZoneName")?.value ?? "" };
+  const pick = () => b!.cards.filter((c) => c.key === "calendar" || c.count > 0).map((c) => ({ ...c, ask: shown(c.ask) }));
+  const cards = mine && b ? pick() : [];
+  // An owner or admin sees the same cards on their own Home, under the name of the person working them, to look at only (2026-12-21).
+  // With LeadDash EHR read and nobody assigned, Home says so instead of staying empty.
+  let team: { name: string | null; cards: Card[] } | null = null;
+  if (!mine && b && workday(today) && (await managersOf(orgId)).includes(userId)) {
+    const who = cfg.userId ? (await membersOf(orgId)).find((m) => m.userId === cfg.userId)?.name ?? null : null;
+    team = { name: who, cards: cfg.userId ? pick().map((c) => ({ ...c, canAsk: false, canComplete: false, manual: false, lines: c.lines.map((l) => ({ ...l, done: null, remove: false })) })) : [] };
+  }
+  return { cards, toAnswer, team, tz: new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "shortGeneric" }).formatToParts(now).find((x) => x.type === "timeZoneName")?.value ?? "" };
 }
 
 function must(ok: unknown, message: string): asserts ok {

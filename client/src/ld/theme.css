@@ -3649,6 +3649,7 @@ html.ld-next .ld-nextbar .ld-names { display: flex; }
 .rs-t.rs-eh-t { min-width: 520px; }
 .rs-t.rs-eh-t td { padding: 9px 12px; border-bottom: 1px solid var(--ld-line); font-size: 13.5px; }
 /* LeadDash EHR tasks on My Day (EhrDay.tsx, 2026-12-21) */
+.gp-eh-who { font-size: 26px; margin: 2px 0 0; }
 .gp-eh-sec { grid-column: 1 / -1; font-size: 13px; font-weight: 700; margin: 2px 0 -6px; }
 .gp-md-card.gp-eh-full { grid-column: 1 / -1; }
 .gp-eh-num { display: flex; align-items: baseline; gap: 8px; font-size: 34px; font-weight: 800; line-height: 1; }
