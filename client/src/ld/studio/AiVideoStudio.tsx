@@ -6,8 +6,10 @@
  * Storyboard, Production, Review, Export and Schedule, plus Series
  * assets. Built for "The Profit Thief".
  *
- * The storyboard is written and its pictures drawn first; no video is
- * made until every scene is approved. Changing the orientation clears
+ * The member's own ChatGPT or Claude writes the storyboard in their
+ * brand and voice, and ChatGPT makes the pictures, through the Content
+ * Studio connector (server/studio/storyboard.ts). fal.ai only makes the
+ * video, and no video is made until every scene is approved. Changing the orientation clears
  * the approvals. The finished episode plays here, exports in up to
  * five shapes (crop or fit), and is scheduled to the member's own
  * LeadDash platform Social Planner. Server: server/studio/video.ts.
@@ -22,7 +24,6 @@ type Series = { name: string; characters: string; look: string; voice: string; p
 type Platform = { ready: boolean; staff: boolean; configured: boolean; authorized: boolean; authorizedAt: string | null; linked: { locationId: string; userId: string; name?: string; linkedAt: string } | null };
 type Screen = {
   series: Series; episodes: { id: number; title: string; status: string; orientation: Orientation }[];
-  writing: { id: string; title: string; status: string; error: string | null }[];
   spent: number; limit: number; makingReady: boolean; orientations: OrientationInfo[]; zones: { key: string; label: string }[]; platform: Platform;
 };
 type Shot = { n: number; see: string; who: string; line: string; sound: string; camera: string; seconds: number; still: string | null; clip: string | null; status: string; error: string | null };
@@ -34,7 +35,28 @@ type Episode = {
   status: string; progress: string | null; error: string | null; pct: number; cast: string[]; scenes: Scene[]; approvedCount: number; seconds: number;
   resolution: '480p' | '720p' | '1080p'; audio: 'separate' | 'native'; fit: 'crop' | 'fit'; caption: string; revising: number | null;
   quote: number; stillsLeft: number; video: string | null; exports: Exp[]; posts: Post[];
+  app: 'chatgpt' | 'claude'; characters: { name: string; look: string; picture: string | null }[]; charactersLeft: number;
 };
+type Ask = { app: 'chatgpt' | 'claude'; text: string; url: string };
+const APP_LABEL = { chatgpt: 'ChatGPT', claude: 'Claude' } as const;
+/** Still waiting on ChatGPT or Claude: no storyboard yet, or pictures missing. */
+const waiting = (e: Episode) => e.scenes.length === 0 || e.stillsLeft > 0 || e.charactersLeft > 0;
+/**
+ * Opens ChatGPT or Claude with the words for this step. The tab is opened on the click itself
+ * (a tab opened after the server answers is blocked), then sent to the link once it is known.
+ */
+export async function openAsk(get: () => Promise<Ask | null | undefined>) {
+  const tab = window.open('', '_blank');
+  try {
+    const ask = await get();
+    if (!ask) { tab?.close(); return null; }
+    if (tab) tab.location.href = ask.url; else window.location.href = ask.url;
+    return ask;
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}
 type Account = { id: string; platform: string; name: string; type: string; expired: boolean };
 type Step = 'concept' | 'storyboard' | 'production' | 'review' | 'export' | 'schedule';
 
@@ -120,26 +142,16 @@ export default function AiVideoStudio({ goSettings, goVideos }: { goSettings: ()
   }, [loadScreen]);
   useEffect(() => {
     if (epId == null) { setEp(null); return; }
-    loadEp(epId).then((e) => { if (e) setStep(e.status === 'ready' ? 'review' : e.status === 'making' && e.approvedCount === e.scenes.length && e.scenes.length ? 'production' : 'storyboard'); });
+    loadEp(epId).then((e) => { if (e) setStep(e.status === 'ready' ? 'review' : e.status === 'making' && e.approvedCount === e.scenes.length && e.scenes.length ? 'production' : waiting(e) && !e.approvedCount ? 'concept' : 'storyboard'); });
   }, [epId, loadEp]);
 
-  /* Check back while something is being written, drawn, made, exported or posted. */
-  const busy = !!(screen && screen.writing.some((w) => w.status === 'writing')) ||
-    !!(ep && (ep.status === 'making' || ep.revising != null || (ep.stillsLeft > 0 && ep.status !== 'failed') || ep.exports.some((x) => x.status === 'working') || ep.posts.some((p) => p.status === 'working')));
-  const seen = useRef<Set<string>>(new Set());
+  /* Check back while ChatGPT or Claude is writing or sending pictures, or a video, export or post is being made. */
+  const busy = !!(ep && (ep.status === 'making' || ep.revising != null || waiting(ep) || ep.exports.some((x) => x.status === 'working') || ep.posts.some((p) => p.status === 'working')));
   useEffect(() => {
-    if (!busy) return;
-    const t = setInterval(async () => {
-      const d = await loadScreen();
-      if (epId != null) loadEp(epId);
-      // A storyboard that just finished writing opens on its own.
-      if (d) {
-        const newest = d.episodes[0];
-        if (newest && !seen.current.has(String(newest.id)) && epId !== newest.id && d.episodes.length > (screen?.episodes.length || 0)) { seen.current.add(String(newest.id)); setEpId(newest.id); }
-      }
-    }, 5000);
+    if (!busy || epId == null) return;
+    const t = setInterval(() => { loadEp(epId); }, 5000);
     return () => clearInterval(t);
-  }, [busy, epId, loadEp, loadScreen, screen]);
+  }, [busy, epId, loadEp]);
 
   if (!screen) return problem ? <p className="cs-note">{problem}</p> : <p className="cs-loading">Loading...</p>;
   const s = screen;
@@ -147,7 +159,7 @@ export default function AiVideoStudio({ goSettings, goVideos }: { goSettings: ()
   const newEpisode = () => { setEpId(null); setEp(null); setStep('concept'); };
   const allApproved = !!ep && ep.scenes.length > 0 && ep.approvedCount === ep.scenes.length;
   const ready = !!ep && ep.status === 'ready' && !!ep.video;
-  const can: Record<Step, boolean> = { concept: true, storyboard: !!ep, production: !!ep && allApproved, review: ready, export: ready, schedule: ready };
+  const can: Record<Step, boolean> = { concept: true, storyboard: !!ep && ep.scenes.length > 0, production: !!ep && allApproved, review: ready, export: ready, schedule: ready };
 
   return (
     <div className="avs">
@@ -172,9 +184,11 @@ export default function AiVideoStudio({ goSettings, goVideos }: { goSettings: ()
         {STEPS.map(([k, l], i) => <button key={k} className={step === k ? 'on' : ''} disabled={!can[k]} aria-current={step === k ? 'step' : undefined} onClick={() => setStep(k)}><span className="stepnum">{i + 1}</span><span>{l}</span></button>)}
       </div>
       {problem && <p className="cs-note" onClick={() => setProblem('')}>{problem}</p>}
-      {!s.makingReady && <p className="cs-warn">Making AI videos is not set up on the server yet. LeadDash has been told.</p>}
+      {!s.makingReady && step === 'production' && <p className="cs-warn">Making AI videos is not set up on the server yet. LeadDash has been told.</p>}
 
-      {step === 'concept' && <Concept screen={s} ep={ep} onWritten={async () => { await loadScreen(); }} onProblem={setProblem} />}
+      {step === 'concept' && (ep && waiting(ep)
+        ? <Writing ep={ep} onProblem={setProblem} review={() => setStep('storyboard')} />
+        : <Concept screen={s} ep={ep} onCreated={async (e) => { await loadScreen(); setEp(e); setEpId(e.id); setStep('concept'); }} onProblem={setProblem} />)}
       {step === 'storyboard' && ep && <Storyboard ep={ep} onEp={onEp} onProblem={setProblem} next={() => setStep('production')} />}
       {step === 'production' && ep && <Production screen={s} ep={ep} onEp={onEp} onProblem={setProblem} back={() => setStep('storyboard')} next={() => setStep('review')} />}
       {step === 'review' && ep && <Review screen={s} ep={ep} goExport={() => setStep('export')} goSchedule={() => setStep('schedule')} />}
@@ -196,53 +210,100 @@ export default function AiVideoStudio({ goSettings, goVideos }: { goSettings: ()
 }
 
 /* ---------------- 1. Concept ---------------- */
-function Concept({ screen, ep, onWritten, onProblem }: { screen: Screen; ep: Episode | null; onWritten: () => void; onProblem: (m: string) => void }) {
-  const [title, setTitle] = useState(ep ? ep.title : 'The Missing Profit');
-  const [brief, setBrief] = useState(ep ? ep.brief : "A detective discovers mysterious fees draining a therapy practice's profits. She confronts the Profit Thief and exposes the hidden costs. End with LeadDash closing the case.");
-  const [length, setLength] = useState(ep ? ep.length : 30);
+function Concept({ screen, ep, onCreated, onProblem }: { screen: Screen; ep: Episode | null; onCreated: (e: Episode) => void; onProblem: (m: string) => void }) {
+  // A new episode starts empty; the example text shows as placeholders only.
+  const [title, setTitle] = useState('');
+  const [brief, setBrief] = useState('');
+  const [length, setLength] = useState(30);
   const [orientation, setOrientation] = useState<Orientation>(ep ? ep.orientation : '9:16');
-  const [direction, setDirection] = useState(ep ? ep.direction : 'Cinematic noir comedy. Natural dialogue, expressive characters, no robotic voices, dramatic sound effects.');
-  const [busy, setBusy] = useState(false);
-  const write = async () => {
-    setBusy(true); onProblem('');
-    try { await request('/studio/api/ai/drafts', 'POST', { title, brief, length, orientation, direction }); await onWritten(); }
-    catch (e: any) { onProblem(e.message); } finally { setBusy(false); }
+  const [direction, setDirection] = useState('');
+  const [busy, setBusy] = useState<'' | 'chatgpt' | 'claude'>('');
+  const write = async (app: 'chatgpt' | 'claude') => {
+    setBusy(app); onProblem('');
+    try {
+      let made: Episode | null = null;
+      await openAsk(async () => { const d = await request('/studio/api/ai/drafts', 'POST', { title, brief, length, orientation, direction, app }); made = d.episode; return d.ask; });
+      if (made) onCreated(made);
+    } catch (e: any) { onProblem(e.message); } finally { setBusy(''); }
   };
-  const writing = screen.writing;
   const s = screen.series;
+  const art = ep && ep.scenes[0]?.shots.find((x) => x.still)?.still;
   return (
-    <>
-      {writing.map((w) => (
-        <div key={w.id} className="panel ai-schedule-banner">
-          <Icon n={w.status === 'failed' ? 'redo' : 'wand'} />
-          <div><b>{w.status === 'failed' ? `"${w.title}" was not written` : `Writing "${w.title}"`}</b><p className="muted">{w.status === 'failed' ? (w.error || 'Try again.') : 'The storyboard opens here when it is written. Pictures are drawn next.'}</p></div>
-          {w.status === 'failed' && <button className="secondary" onClick={async () => { await request(`/studio/api/ai/drafts/${w.id}`, 'DELETE').catch(() => {}); onWritten(); }}>Dismiss</button>}
+    <div className="panel ai-concept pad">
+      <div className="ai-concept-left">
+        <h2>Develop your concept</h2>
+        <label className="label" htmlFor="ai-title">Episode title</label><input id="ai-title" type="text" value={title} placeholder="The 2 A.M. Worry" onChange={(e) => setTitle(e.target.value)} />
+        <label className="label" htmlFor="ai-brief">What should happen?</label><textarea id="ai-brief" rows={6} value={brief} placeholder="Maya can't sleep. Her worry shows up as a pushy gray cloud that keeps listing what-ifs. She tries a grounding skill and the cloud shrinks. End with an invite to book a first session." onChange={(e) => setBrief(e.target.value)} />
+        <label className="label" htmlFor="ai-length">Target length</label>
+        <select id="ai-length" value={length} onChange={(e) => setLength(Number(e.target.value))}><option value={30}>30 seconds</option><option value={60}>60 seconds</option><option value={90}>90 seconds</option></select>
+        <label className="label">Video orientation</label>
+        <Tiles value={orientation} onPick={setOrientation} />
+        <label className="label" htmlFor="ai-style">Style and direction</label><textarea id="ai-style" rows={3} value={direction} placeholder="Warm and hopeful, with a little humor. Natural dialogue, soft night lighting." onChange={(e) => setDirection(e.target.value)} />
+        <div className="avs-pick2">
+          <button className="primary" disabled={!!busy} onClick={() => write('chatgpt')}><Icon n="sparkle" s={15} /> {busy === 'chatgpt' ? 'Opening...' : 'Write in ChatGPT'}</button>
+          <button className="secondary" disabled={!!busy} onClick={() => write('claude')}><Icon n="sparkle" s={15} /> {busy === 'claude' ? 'Opening...' : 'Write in Claude'}</button>
         </div>
-      ))}
-      <div className="panel ai-concept pad">
-        <div className="ai-concept-left">
-          <h2>Develop your concept</h2>
-          <label className="label" htmlFor="ai-title">Episode title</label><input id="ai-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <label className="label" htmlFor="ai-brief">What should happen?</label><textarea id="ai-brief" rows={6} value={brief} onChange={(e) => setBrief(e.target.value)} />
-          <label className="label" htmlFor="ai-length">Target length</label>
-          <select id="ai-length" value={length} onChange={(e) => setLength(Number(e.target.value))}><option value={30}>30 seconds</option><option value={60}>60 seconds</option><option value={90}>90 seconds</option></select>
-          <label className="label">Video orientation</label>
-          <Tiles value={orientation} onPick={setOrientation} />
-          <label className="label" htmlFor="ai-style">Style and direction</label><textarea id="ai-style" rows={3} value={direction} onChange={(e) => setDirection(e.target.value)} />
-          <button className="primary full" style={{ marginTop: 16 }} disabled={busy || !screen.makingReady || writing.some((w) => w.status === 'writing')} onClick={write}><Icon n="wand" s={15} /> {busy ? 'Starting...' : ep ? 'Write new storyboard' : 'Write storyboard'}</button>
-          <p className="muted" style={{ marginTop: 8 }}>Pictures are drawn after it is written. No video is made until you approve every scene.</p>
-        </div>
-        <div className="ai-series-card">
-          <div className="avs-seriesart">{ep && ep.scenes[0]?.shots[0]?.still ? <img src={ep.scenes[0].shots[0].still!} alt={`${s.name} reference`} /> : <Icon n="film" s={34} />}</div>
-          <div className="pad">
-            <h2>{s.name}</h2><p className="muted">Saved series reference</p>
-            <div className="ai-refline"><Icon n="users" s={15} /> {s.characters ? 'Character references' : 'No characters saved'}</div>
-            <div className="ai-refline"><Icon n="image" s={15} /> {s.look || 'No visual direction saved'}</div>
-            {s.pronunciation && <div className="ai-refline"><Icon n="sparkle" s={15} /> {s.pronunciation}</div>}
-          </div>
+        <p className="muted" style={{ marginTop: 8 }}>Written in your brand and voice. Pictures are made in ChatGPT.</p>
+      </div>
+      <div className="ai-series-card">
+        <div className="avs-seriesart">{art ? <img src={art} alt={`${s.name} reference`} /> : <span className="avs-arttext"><Icon n="image" s={22} /><b>Series art appears after the first pictures</b></span>}</div>
+        <div className="pad">
+          <h2>{s.name}</h2><p className="muted">Saved series reference</p>
+          <div className="ai-refline"><Icon n="users" s={15} /> {s.characters ? `Characters: ${s.characters}` : 'No characters saved'}</div>
+          <div className="ai-refline"><Icon n="image" s={15} /> {s.look || 'No look saved'}</div>
+          <div className="ai-refline"><Icon n="sparkle" s={15} /> Brand and voice from your ChatGPT or Claude</div>
+          {s.pronunciation && <div className="ai-refline"><Icon n="sparkle" s={15} /> {s.pronunciation}</div>}
         </div>
       </div>
-    </>
+    </div>
+  );
+}
+
+/* ---------------- 1b. Writing in ChatGPT or Claude ---------------- */
+function Writing({ ep, onProblem, review }: { ep: Episode; onProblem: (m: string) => void; review: () => void }) {
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [copied, setCopied] = useState(false);
+  const written = ep.scenes.length > 0;
+  // Not written yet: the app it is being written in. Written: ChatGPT for the pictures.
+  const kind = written ? 'pictures' : 'write';
+  const app = written ? 'chatgpt' : ep.app;
+  const load = useCallback(() => request(`/studio/api/ai/episodes/${ep.id}/ask`, 'POST', { kind, app }).then((d) => d.ask as Ask), [ep.id, kind, app]);
+  useEffect(() => { load().then(setAsk).catch((e) => onProblem(e.message)); }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shots = ep.scenes.flatMap((x) => x.shots);
+  const total = shots.length + ep.characters.length;
+  const saved = total - ep.stillsLeft - ep.charactersLeft;
+  const copy = async () => { if (!ask) return; try { await navigator.clipboard.writeText(ask.text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { onProblem('Copy did not work in this browser. Select the words and copy them.'); } };
+  const open = async () => { try { await openAsk(load); } catch (e: any) { onProblem(e.message); } };
+  return (
+    <div className="avs-write">
+      <div className="panel pad">
+        <h2>Writing in {APP_LABEL[written ? 'chatgpt' : ep.app]}</h2>
+        <p className="muted">Keep this page open. Each part shows here as it is saved.</p>
+        <div className="avs-check">
+          <div><i className={written ? 'ok' : 'now'}>{written ? <Icon n="check" s={14} /> : '1'}</i><div><b>{written ? 'Storyboard saved' : `Storyboard from ${APP_LABEL[ep.app]}`}</b><small>{written ? `${ep.scenes.length} scenes · ${shots.length} shots · ${ep.seconds} seconds` : 'Waiting for it to be saved'}</small></div></div>
+          <div><i className={!written ? '' : saved >= total ? 'ok' : 'now'}>{written && saved >= total ? <Icon n="check" s={14} /> : '2'}</i><div><b>Pictures from ChatGPT</b><small>{written ? `${saved} of ${total} saved` : 'After the storyboard'}</small>{written && <span className="avs-bar"><span style={{ width: `${total ? (saved / total) * 100 : 0}%` }} /></span>}</div></div>
+          <div><i>3</i><div><b>Your review</b><small>Opens when every picture is saved</small></div></div>
+        </div>
+        <div className="avs-pick2">
+          <button className="primary" onClick={open}><Icon n="external" s={15} /> Open {APP_LABEL[app]}</button>
+          <button className="secondary" disabled={!ask} onClick={copy}><Icon n="clipboard" s={15} /> {copied ? 'Copied' : 'Copy prompt'}</button>
+        </div>
+        {ep.app === 'claude' && <p className="muted" style={{ marginTop: 10 }}>{written ? 'Written in Claude. Open ChatGPT to make the pictures.' : 'Pictures are made in ChatGPT after Claude saves the storyboard.'}</p>}
+        {written && saved >= total && <button className="primary full" style={{ marginTop: 12 }} onClick={review}>Review storyboard <Icon n="arrow" s={15} /></button>}
+      </div>
+      <div className="panel">
+        <div className="panel-top"><h2>What {APP_LABEL[app]} is asked</h2>{copied && <span className="sample">Copied</span>}</div>
+        <div className="pad">
+          <div className="avs-prompt">{ask ? ask.text : 'Loading...'}</div>
+          {written && (
+            <div className="avs-pics" style={{ ['--pic-ratio' as any]: ep.film.replace(':', ' / ') }}>
+              {ep.characters.map((c) => <div key={c.name} title={c.name}>{c.picture ? <img src={c.picture} alt={c.name} /> : <span className="avs-wait"><Icon n="clock" s={16} />{c.name}</span>}</div>)}
+              {shots.map((x) => <div key={x.n}>{x.still ? <img src={x.still} alt={`Shot ${x.n}`} /> : <span className="avs-wait"><Icon n="clock" s={16} />Shot {x.n}</span>}</div>)}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -270,12 +331,14 @@ function Storyboard({ ep, onEp, onProblem, next }: { ep: Episode; onEp: (e: Epis
     return d;
   });
   const approve = () => act('approve', () => request(`/studio/api/ai/episodes/${ep.id}/scenes/${sc.n}/approve`, 'POST', { approve: !sc.approved }));
-  const revise = () => act('revise', async () => { const d = await request(`/studio/api/ai/episodes/${ep.id}/scenes/${sc.n}/revise`, 'POST', { request: ask }); setAsk(''); return d; });
-  const redo = () => shot && act('redo', () => request(`/studio/api/ai/episodes/${ep.id}/shots/${shot.n}/redo`, 'POST'));
+  // Revise and Redo open the member's ChatGPT or Claude with the words; it saves the change itself.
+  const revise = () => act('revise', async () => { let out: any = null; await openAsk(async () => { out = await request(`/studio/api/ai/episodes/${ep.id}/scenes/${sc.n}/revise`, 'POST', { request: ask }); return out.ask; }); setAsk(''); return out; });
+  const redo = () => shot && act('redo', async () => { await openAsk(async () => (await request(`/studio/api/ai/episodes/${ep.id}/ask`, 'POST', { kind: 'redo', shot: shot.n })).ask); return null; });
+  const pictures = () => act('pictures', async () => { await openAsk(async () => (await request(`/studio/api/ai/episodes/${ep.id}/ask`, 'POST', { kind: 'pictures' })).ask); return null; });
   const pickOrientation = (o: Orientation) => {
     if (o === ep.orientation) return;
     const redraw = SIZE[o] && (({ '9:16': '9:16', '4:5': '9:16', '16:9': '16:9', '2.39:1': '16:9', '1:1': '1:1' } as Record<string, string>)[o] !== ep.film);
-    if (!window.confirm(redraw ? `Switch to ${LABEL[o]} ${o}? Every picture is drawn again in the new shape, and every scene needs approval again.` : `Switch to ${LABEL[o]} ${o}? Every scene needs approval again.`)) return;
+    if (!window.confirm(redraw ? `Switch to ${LABEL[o]} ${o}? ChatGPT makes every picture again in the new shape, and every scene needs approval again.` : `Switch to ${LABEL[o]} ${o}? Every scene needs approval again.`)) return;
     act('orientation', () => request(`/studio/api/ai/episodes/${ep.id}/orientation`, 'PUT', { orientation: o }));
   };
   const total = ep.scenes.length;
@@ -288,19 +351,21 @@ function Storyboard({ ep, onEp, onProblem, next }: { ep: Episode; onEp: (e: Epis
     <>
       <div className="ai-board-head"><div><h2>Storyboard review</h2><p className="muted">Edit and approve each scene before production.</p></div><span className="ai-status"><span className="dot" style={{ background: left ? undefined : '#22a06b' }} /><b>{ep.approvedCount} / {total} approved</b></span></div>
       <div className="ai-progress" aria-label="Storyboard approval progress"><span style={{ width: `${total ? (ep.approvedCount / total) * 100 : 0}%` }} /></div>
-      {ep.revising != null && <div className="panel ai-schedule-banner"><Icon n="wand" /><div><b>Revising scene {two(ep.revising)}</b><p className="muted">The storyboard and its pictures are updated when it is done.</p></div></div>}
+      {ep.revising != null && <div className="panel ai-schedule-banner"><Icon n="wand" /><div><b>Scene {two(ep.revising)} sent to {APP_LABEL[ep.app]}</b><p className="muted">It shows here when the new scene is saved.</p></div></div>}
       {ep.status === 'failed' && ep.error && <p className="cs-note">{ep.error}</p>}
-      {ep.stillsLeft > 0 && ep.status !== 'failed' && <div className="panel ai-schedule-banner"><Icon n="image" /><div><b>Drawing pictures</b><p className="muted">{ep.progress || `${ep.stillsLeft} pictures left.`}</p></div></div>}
+      {(ep.stillsLeft > 0 || ep.charactersLeft > 0) && (
+        <div className="panel ai-schedule-banner"><Icon n="image" /><div><b>Pictures from ChatGPT · {ep.scenes.reduce((t, x) => t + x.shots.length, 0) + ep.characters.length - ep.stillsLeft - ep.charactersLeft} of {ep.scenes.reduce((t, x) => t + x.shots.length, 0) + ep.characters.length} saved</b><p className="muted">{ep.stillsLeft ? `${ep.stillsLeft} shot ${ep.stillsLeft === 1 ? 'picture is' : 'pictures are'} still missing.` : 'Character portraits are still missing.'}</p></div><button className="secondary" disabled={!!busy} onClick={pictures}><Icon n="external" s={15} /> Open ChatGPT</button></div>
+      )}
       <div className="panel ai-orientation-panel">
         <div className="ai-orientation-heading"><h3>Production orientation</h3><span className="muted">{LABEL[film]} · {film}</span></div>
         <Tiles value={film} onPick={pickOrientation} disabled={working || !!busy} />
-        <p className="muted" aria-live="polite">Preview each scene in the selected format.</p>
+        <p className="muted" aria-live="polite">A new orientation asks ChatGPT for new pictures.</p>
       </div>
       <div className="ai-board">
         <div className="ai-scene-list" aria-label="Storyboard scenes">
           {ep.scenes.map((x) => (
             <button key={x.n} className={'ai-scene' + (x.n === sc.n ? ' current' : '')} onClick={() => setCurrent(x.n)}>
-              <div className="ai-thumb">{x.shots[0]?.still ? <img src={x.shots[0].still!} alt={`Scene ${two(x.n)} picture`} /> : <div className="avs-noimg"><Icon n="image" s={20} /></div>}<span>{mmss(x.start)}-{mmss(x.end)}</span></div>
+              <div className="ai-thumb">{x.shots[0]?.still ? <img src={x.shots[0].still!} alt={`Scene ${two(x.n)} picture`} /> : <div className="avs-noimg wait"><Icon n="clock" s={20} /><b>Waiting for ChatGPT</b></div>}<span>{mmss(x.start)}-{mmss(x.end)}</span></div>
               <div className="ai-scene-text"><div><b>{two(x.n)} · {x.title}</b><small>{x.seconds} sec · {x.people.length > 2 ? 'Ensemble' : `${x.people.length} ${x.people.length === 1 ? 'character' : 'characters'}`}</small></div><span className={'ai-scene-state' + (x.approved ? ' ok' : '')}>{x.approved ? 'Approved' : 'Pending'}</span></div>
             </button>
           ))}
@@ -325,14 +390,14 @@ function Storyboard({ ep, onEp, onProblem, next }: { ep: Episode; onEp: (e: Epis
               {shot.error && <p className="cs-note" style={{ marginTop: 8 }}>{shot.error}</p>}
               <div className="ai-revision">
                 <label className="label" htmlFor="ai-feedback">Revise with AI</label>
-                <div className="ai-input-row"><input id="ai-feedback" type="text" placeholder="Make the delivery more dramatic..." value={ask} onChange={(e) => setAsk(e.target.value)} /><button className="secondary" disabled={!ask.trim() || working || !!busy} onClick={revise}><Icon n="wand" s={15} /> {busy === 'revise' ? 'Sending...' : 'Request'}</button></div>
+                <div className="ai-input-row"><input id="ai-feedback" type="text" placeholder="Make it a little funnier..." value={ask} onChange={(e) => setAsk(e.target.value)} /><button className="secondary" disabled={!ask.trim() || working || !!busy} onClick={revise}><Icon n="wand" s={15} /> {busy === 'revise' ? 'Sending...' : 'Request'}</button></div>
               </div>
             </div>
           )}
           <div className="draft-foot">
             <span className="avs-acts">
               <button className="secondary" disabled={!dirty || working || !!busy} onClick={save}><Icon n="check" s={15} /> {busy === 'save' ? 'Saving...' : 'Save changes'}</button>
-              <button className="secondary" disabled={!shot || !shot.still || working || !!busy} onClick={redo}><Icon n="redo" s={15} /> {busy === 'redo' ? 'Drawing...' : 'Redo picture'}</button>
+              <button className="secondary" disabled={!shot || working || !!busy} onClick={redo}><Icon n="redo" s={15} /> Redo in ChatGPT</button>
             </span>
             <button className="primary" disabled={working || !!busy || dirty || (!sc.approved && sc.pictures < sc.shots.length)} onClick={approve}><Icon n="check" s={15} /> {sc.approved ? 'Approved' : busy === 'approve' ? 'Approving...' : 'Approve scene'}</button>
           </div>

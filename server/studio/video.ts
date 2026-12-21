@@ -9,6 +9,7 @@ import * as db from "../db";
 import { storagePut, uploadsRoot } from "../storage";
 import * as drama from "../employees/drama";
 import * as scene from "../employees/scene";
+import * as SB from "./storyboard";
 import { ensureRoster } from "../employees/roster-sync";
 import * as S from "./store";
 import * as P from "./platform";
@@ -19,6 +20,10 @@ import { studioKey } from "./account";
  * approves it scene by scene, and only then is the video made. Built for "The Profit Thief".
  *
  * Steps: Concept, Storyboard, Production, Review, Export, Schedule (the member's mockup).
+ *
+ * Writing and pictures (2026-12-20, Ashley): the member's own ChatGPT or Claude writes the
+ * storyboard and ChatGPT makes the pictures, through the Content Studio connector (storyboard.ts).
+ * LeadDash's own AI never writes it and fal.ai never draws it: fal.ai only makes the video.
  *
  * The making is Elena's scene pipeline (server/employees/scene.ts and drama.ts). Each member gets
  * one quiet LeadDash Employees workspace of their own, made the first time they use AI Video
@@ -83,23 +88,18 @@ export function zonedToIso(date: string, time: string, zone: string) {
 
 /* ---------------- the member's record ---------------- */
 export type Series = { name: string; characters: string; look: string; voice: string; pronunciation: string };
-export const SERIES_DEFAULT: Series = {
-  name: "The Profit Thief",
-  characters: "Detective, Profit Thief fox, supporting suspects",
-  look: "Cinematic noir, amber desk lights, teal shadows",
-  voice: "Natural dialogue, consistent voices, sharp detective delivery",
-  pronunciation: "LeadDash = LEED-Dash",
-};
+export const SERIES_DEFAULT: Series = { name: "My series", characters: "", look: "", voice: "", pronunciation: "" };
 export type Export = { ratio: Orientation; fit: "crop" | "fit"; res: Resolution; status: "working" | "ready" | "failed"; file?: string; size?: number; videoId?: string; at: string; error?: string; platformUrl?: string };
 export type Post = { id: string; accountId: string; platform: string; name: string; ratio: Orientation; when: string; zone: string; status: "working" | "scheduled" | "failed"; postId?: string; error?: string; at: string };
 export type Ep = {
   title: string; brief: string; direction: string; length: number; orientation: Orientation;
   approved: number[]; resolution: Resolution; audio: "separate" | "native"; fit: "crop" | "fit";
   exports: Export[]; posts: Post[]; caption?: string;
-  /** Elena is rewriting the storyboard with a change to this scene. */
+  /** Where the storyboard is written: the member's ChatGPT or Claude. Pictures always come from ChatGPT. */
+  app?: SB.App;
+  /** Sent to ChatGPT or Claude to change this scene; cleared when the new scene is saved. */
   revising?: { scene: number; at: string } | null;
 };
-type Pending = { id: string; title: string; status: "writing" | "failed"; error?: string; at: string; episodeId?: number };
 
 const aiOf = (e: S.Entry) => e.ai || {};
 const seriesOf = (e: S.Entry): Series => ({ ...SERIES_DEFAULT, ...((aiOf(e).series as Partial<Series>) || {}) });
@@ -177,7 +177,7 @@ export function scenesOf(orgId: number, v: View, approved: number[]) {
     const people = Array.from(new Set(shots.flatMap((s) => s.cast)));
     return {
       n,
-      title: (shots[0]?.setting || `Scene ${n}`).replace(/\.$/, "").slice(0, 80),
+      title: (shots[0]?.setting || `Scene ${n}`).slice(0, 80),
       start, end: t, seconds: secs, people,
       approved: approved.includes(n),
       pictures: shots.filter((s) => s.stillUrl).length,
@@ -204,8 +204,11 @@ async function episodeView(loc: string, orgId: number, id: number) {
     pct: v.scene?.pct ?? 0, cast: (v.scene?.cast || []).map((c) => c.name),
     scenes, approvedCount: scenes.filter((s) => s.approved).length, seconds: scenes.reduce((t, s) => t + s.seconds, 0),
     resolution: x.resolution, audio: x.audio, fit: x.fit, caption: x.caption ?? "",
-    revising: x.revising && !stale(x.revising.at) ? x.revising.scene : null,
+    revising: x.revising && Date.parse(x.revising.at) > Date.now() - 24 * 3600 * 1000 ? x.revising.scene : null,
     quote: drama.estimateEpisode(v.shots), stillsLeft: v.shots.filter((s) => !s.stillUrl).length,
+    app: x.app || "chatgpt",
+    characters: (drama.scenePlanOf(ep).sceneCast ?? []).map((c) => ({ name: c.name, look: c.look, picture: mediaUrl(orgId, c.portrait) })),
+    charactersLeft: (drama.scenePlanOf(ep).sceneCast ?? []).filter((c) => !c.portrait).length,
     video: v.status === "ready" ? mediaUrl(orgId, v.videoUrl) : null,
     exports: x.exports.map((t) => ({ ratio: t.ratio, fit: t.fit, res: t.res, status: t.status === "working" && stale(t.at) ? "failed" : t.status, size: t.size || 0, at: t.at, error: t.error || (t.status === "working" && stale(t.at) ? "This stopped. Try again." : null), url: t.status === "ready" ? mediaUrl(orgId, t.file) : null, inLibrary: !!t.videoId })),
     posts: x.posts.map((p) => ({ ...p, status: p.status === "working" && stale(p.at) ? "failed" : p.status })),
@@ -232,33 +235,23 @@ async function pipe<T>(fn: () => Promise<T> | T): Promise<T> {
   }
 }
 
-/** The brief Elena writes from: the episode's idea, the series' assets and the target length. */
-export function briefFor(s: Series, x: Pick<Ep, "title" | "brief" | "direction" | "length" | "orientation">) {
-  return [
-    `Episode of the series "${s.name}": ${x.title}.`,
-    x.brief,
-    x.direction ? `Style and direction: ${x.direction}` : "",
-    s.characters ? `Recurring characters: ${s.characters}.` : "",
-    s.look ? `Visual identity: ${s.look}.` : "",
-    s.voice ? `Voice direction: ${s.voice}.` : "",
-    s.pronunciation ? `Pronunciation: ${s.pronunciation}.` : "",
-    `About ${x.length} seconds long, in three or more scenes.`,
-  ].filter(Boolean).join("\n");
-}
-
-/** Draws the pictures again in a new filmed shape (Elena's pictures are drawn to the frame). */
-async function refilm(orgId: number, id: number, film: drama.Ratio) {
+/** A new filmed shape: every shot needs a new picture from ChatGPT (characters keep theirs). */
+function reshape(orgId: number, id: number, film: drama.Ratio) {
   const ep = db.getDramaEpisode(id, orgId)!;
   const plan = drama.scenePlanOf(ep);
   if ((plan.ratio ?? "9:16") === film) return;
   if (ep.status === "making") throw new Fail(400, "Wait until this step finishes.");
   const shots = drama.shotsOf(ep).map((s) => ({ ...s, stillUrl: null, clipUrl: null, rawClipUrl: null, status: "todo" as const, costCents: 0 }));
-  db.updateDramaEpisode(id, orgId, { plan: JSON.stringify({ ...plan, ratio: film, approved: false }), shots: JSON.stringify(shots), status: "script", videoUrl: null, error: null, progress: null, costCents: drama.estimateEpisode(shots) });
-  try {
-    await drama.startEpisode(orgId, id);
-  } catch (err) {
-    db.updateDramaEpisode(id, orgId, { status: "failed", error: says(err), progress: null });
-  }
+  db.updateDramaEpisode(id, orgId, { plan: JSON.stringify({ ...plan, ratio: film, approved: false }), shots: JSON.stringify(shots), status: "script", videoUrl: null, versions: "{}", error: null, progress: null, costCents: drama.estimateEpisode(shots) });
+}
+
+/** What the member's ChatGPT or Claude is asked, and the link that opens it with those words. */
+export function askFor(loc: string, id: number, kind: SB.Ask["kind"], extra: { scene?: number; shot?: number; request?: string; app?: SB.App } = {}) {
+  const e = S.entry(loc);
+  const x = epOf(e, id)!;
+  const app: SB.App = kind === "pictures" || kind === "redo" ? "chatgpt" : extra.app || x.app || "chatgpt";
+  const text = SB.promptFor({ kind, app, id, title: x.title, brief: x.brief, direction: x.direction, length: x.length, orientation: x.orientation, film: ORIENTATIONS[x.orientation].film, series: seriesOf(e), ...extra });
+  return { app, text, url: SB.openUrl(app, text) };
 }
 
 /* ---------------- exports ---------------- */
@@ -303,7 +296,6 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
     case "aiScreen": {
       const e = S.entry(loc);
       const orgId = aiOf(e).orgId;
-      const pending = Object.values((aiOf(e) as any).pending || {}) as Pending[];
       const episodes = orgId
         ? Object.entries(aiOf(e).episodes || {}).map(([id, x]: [string, any]) => {
             const ep = db.getDramaEpisode(Number(id), orgId);
@@ -315,7 +307,6 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
       return {
         series: seriesOf(e),
         episodes,
-        writing: pending.filter((p) => !p.episodeId).map((p) => ({ id: p.id, title: p.title, status: Date.parse(p.at) < Date.now() - 20 * 60_000 && p.status === "writing" ? "failed" : p.status, error: p.error || null })),
         spent, limit: ENV.studioAiMonthlyCents, makingReady: !!ENV.falKey,
         orientations: (Object.keys(ORIENTATIONS) as Orientation[]).map((k) => ({ key: k, ...ORIENTATIONS[k], ...sizeFor(k) })),
         zones: Object.entries(ZONES).map(([key, label]) => ({ key, label })),
@@ -334,36 +325,23 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
       return { series: s };
     }
     case "aiDraft": {
-      if (!ENV.falKey) throw new Fail(503, "Making AI videos is not set up yet. LeadDash has been told.", "NO_FAL");
+      // The episode starts empty; the member's ChatGPT or Claude writes it and saves it with save_storyboard.
       const length = [30, 60, 90].includes(Number(b.length)) ? Number(b.length) : 30;
       const orientation: Orientation = isOrientation(b.orientation) ? b.orientation : "9:16";
+      const app: SB.App = b.app === "claude" ? "claude" : "chatgpt";
       const x = { title: String(b.title || "").trim().slice(0, 120), brief: String(b.brief || "").trim().slice(0, 4000), direction: String(b.direction || "").trim().slice(0, 1000), length, orientation };
       if (!x.title) throw new Fail(400, "Give the episode a title.");
       if (x.brief.length < 10) throw new Fail(400, "Say what should happen in the episode.");
       const orgId = await workspace(loc, w.name);
-      const series = seriesOf(S.entry(loc));
-      const pid = S.uid("draft");
-      S.change(loc, (e) => { e.ai = e.ai || {}; (e.ai as any).pending = { ...((e.ai as any).pending || {}), [pid]: { id: pid, title: x.title, status: "writing", at: new Date().toISOString() } }; });
-      background(`draft-${pid}`, async () => {
-        try {
-          const ep = await scene.writeScene(orgId, { what: briefFor(series, x), style: "real", me: false, seconds: length, ratio: ORIENTATIONS[orientation].film });
-          db.updateDramaEpisode(ep.id, orgId, { title: x.title });
-          S.change(loc, (e) => {
-            e.ai = e.ai || {};
-            e.ai.episodes = { ...(e.ai.episodes || {}), [String(ep.id)]: { ...x, approved: [], resolution: "1080p", audio: "separate", fit: "crop", exports: [], posts: [] } satisfies Ep };
-            const p = (e.ai as any).pending || {};
-            delete p[pid];
-            (e.ai as any).pending = p;
-          });
-        } catch (err) {
-          S.change(loc, (e) => { const p = ((e.ai as any) || {}).pending || {}; if (p[pid]) Object.assign(p[pid], { status: "failed", error: says(err) }); });
-        }
+      const ep = db.createDramaEpisode({
+        organizationId: orgId, number: 0, kind: "scene", title: x.title, logline: "", music: "", shots: "[]", costCents: 0, status: "script",
+        plan: JSON.stringify({ approved: false, style: "real", what: x.brief, me: false, sceneCast: [], ratio: ORIENTATIONS[orientation].film } satisfies drama.ScenePlan),
+      } as any);
+      S.change(loc, (e) => {
+        e.ai = e.ai || {};
+        e.ai.episodes = { ...(e.ai.episodes || {}), [String(ep.id)]: { ...x, app, approved: [], resolution: "1080p", audio: "separate", fit: "crop", exports: [], posts: [] } satisfies Ep };
       });
-      return { draft: pid };
-    }
-    case "aiDraftDismiss": {
-      S.change(loc, (e) => { const p = ((e.ai as any) || {}).pending || {}; delete p[String(b.id || "")]; });
-      return { done: true };
+      return { episode: await episodeView(loc, orgId, ep.id), ask: askFor(loc, ep.id, "write", { app }) };
     }
   }
 
@@ -384,7 +362,7 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
       const was = x().orientation;
       if (was === b.orientation) return { episode: await episodeView(loc, orgId, id) };
       if (ep().status === "making") throw new Fail(400, "Wait until this step finishes.");
-      await pipe(() => refilm(orgId, id, ORIENTATIONS[b.orientation as Orientation].film));
+      reshape(orgId, id, ORIENTATIONS[b.orientation as Orientation].film);
       changeEp(loc, id, (t) => { t.orientation = b.orientation; t.approved = []; });
       return { episode: await episodeView(loc, orgId, id) };
     }
@@ -394,47 +372,54 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
       const shots = sceneShots(n);
       if (!shots.length) throw new Fail(404, "That scene is gone.");
       const edits: any[] = Array.isArray(b.shots) ? b.shots : [];
-      for (const s of shots) {
-        const t = edits.find((u) => Number(u.n) === s.n);
+      // Saved here, with no AI: a new "what we see" means the shot needs a new picture from ChatGPT.
+      const names = (drama.scenePlanOf(ep()).sceneCast ?? []).map((c) => c.name);
+      const all = drama.shotsOf(ep());
+      for (const cur of all) {
+        if ((cur.scene || 1) !== n) continue;
+        const t = edits.find((u) => Number(u.n) === cur.n);
         if (!t) continue;
-        const see = String(t.see ?? s.action).trim();
-        const who = String(t.who || "").trim() || null;
-        const line = String(t.line || "").trim();
-        if (see !== s.action || (who || "") !== (s.line?.who || "") || line !== (s.line?.text || "")) await pipe(() => scene.saveShot(orgId, id, s.n, { who, line, see }));
-        // Sound and camera are words the animator reads; no picture is drawn again for them.
-        const sound = String(t.sound ?? s.sound ?? "").trim().slice(0, 200);
+        const see = String(t.see ?? cur.action).trim().slice(0, 600) || cur.action;
+        const whoIn = String(t.who || "").trim();
+        const who = whoIn ? names.find((x) => x.toLowerCase() === whoIn.toLowerCase()) ?? null : null;
+        if (whoIn && !who) throw new Fail(400, `${whoIn} is not in the cast. The cast is: ${names.join(", ")}.`);
+        const text = String(t.line || "").trim().slice(0, 200);
+        const line = who && text ? { who, text } : !who && text ? (cur.line ? { who: cur.line.who, text } : null) : null;
+        const sound = String(t.sound ?? cur.sound ?? "").trim().slice(0, 200);
         const camera = String(t.camera ?? "").trim().slice(0, 160);
         const [framing, ...move] = camera.split(",").map((z) => z.trim());
-        const all = drama.shotsOf(ep());
-        const cur = all.find((z) => z.n === s.n);
-        if (cur && (sound !== (cur.sound || "") || (camera && camera !== [cur.framing, cur.move].filter(Boolean).join(", ")))) {
-          cur.sound = sound;
-          if (camera) { cur.framing = (framing || cur.framing).slice(0, 80); cur.move = move.join(", ").slice(0, 120); }
-          if (cur.clipUrl) Object.assign(cur, { clipUrl: null, rawClipUrl: null, status: "todo" });
-          db.updateDramaEpisode(id, orgId, { shots: JSON.stringify(all), videoUrl: null, costCents: drama.estimateEpisode(all) });
-        }
+        const newPicture = see !== cur.action;
+        const changed = newPicture || JSON.stringify(line) !== JSON.stringify(cur.line) || sound !== (cur.sound || "") || (camera && camera !== [cur.framing, cur.move].filter(Boolean).join(", "));
+        if (!changed) continue;
+        cur.action = see;
+        cur.line = line;
+        if (line && !cur.cast.includes(line.who)) cur.cast = [...cur.cast, line.who].slice(0, 3);
+        cur.sound = sound;
+        if (camera) { cur.framing = scene.talkingFrame(line, framing || cur.framing); cur.move = move.join(", ").slice(0, 120); }
+        Object.assign(cur, { clipUrl: null, rawClipUrl: null, lineUrl: null, status: "todo" }, newPicture ? { stillUrl: null } : {});
       }
+      db.updateDramaEpisode(id, orgId, { shots: JSON.stringify(all), videoUrl: null, costCents: drama.estimateEpisode(all) });
       changeEp(loc, id, (t) => { t.approved = t.approved.filter((a) => a !== n); });
       return { episode: await episodeView(loc, orgId, id) };
     }
 
     case "aiSceneRevise": {
+      // The change is written by the member's ChatGPT or Claude, which saves it with save_scene.
       const n = Number(b.scene);
       const ask = String(b.request || "").trim().slice(0, 1000);
       if (!ask) throw new Fail(400, "Say what to change.");
       if (!sceneShots(n).length) throw new Fail(404, "That scene is gone.");
-      if (ep().status === "making" || x().revising) throw new Fail(400, "Wait until this step finishes.");
-      changeEp(loc, id, (t) => { t.approved = []; t.revising = { scene: n, at: new Date().toISOString() }; });
-      background(`revise-${orgId}-${id}`, async () => {
-        try {
-          await scene.rewriteScene(orgId, id, `Change scene ${n} only: ${ask}. Keep every other scene as it is.`);
-        } catch (err) {
-          db.updateDramaEpisode(id, orgId, { status: "failed", error: says(err), progress: null });
-        } finally {
-          changeEp(loc, id, (t) => { t.revising = null; });
-        }
-      });
-      return { episode: await episodeView(loc, orgId, id) };
+      if (ep().status === "making") throw new Fail(400, "Wait until this step finishes.");
+      changeEp(loc, id, (t) => { t.approved = t.approved.filter((a) => a !== n); t.revising = { scene: n, at: new Date().toISOString() }; });
+      return { episode: await episodeView(loc, orgId, id), ask: askFor(loc, id, "revise", { scene: n, request: ask }) };
+    }
+
+    case "aiAsk": {
+      // The words and link for ChatGPT or Claude: write again, make the missing pictures, or redo one.
+      const kind = b.kind === "pictures" || b.kind === "redo" || b.kind === "write" ? b.kind : "pictures";
+      const shot = Number(b.shot);
+      if (kind === "redo" && !drama.shotsOf(ep()).some((s) => s.n === shot)) throw new Fail(404, "That shot is gone.");
+      return { ask: askFor(loc, id, kind, { shot: kind === "redo" ? shot : undefined, app: b.app === "claude" ? "claude" : b.app === "chatgpt" ? "chatgpt" : undefined }) };
     }
 
     case "aiSceneApprove": {
@@ -443,13 +428,6 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
       if (!shots.length) throw new Fail(404, "That scene is gone.");
       if (b.approve !== false && shots.some((s) => !s.stillUrl)) throw new Fail(400, "Wait until this scene's pictures are made.");
       changeEp(loc, id, (t) => { t.approved = b.approve === false ? t.approved.filter((a) => a !== n) : Array.from(new Set([...t.approved, n])); });
-      return { episode: await episodeView(loc, orgId, id) };
-    }
-
-    case "aiRedoPicture": {
-      await pipe(() => scene.redoPicture(orgId, id, Number(b.shot)));
-      const n = drama.shotsOf(ep()).find((s) => s.n === Number(b.shot))?.scene || 1;
-      changeEp(loc, id, (t) => { t.approved = t.approved.filter((a) => a !== n); });
       return { episode: await episodeView(loc, orgId, id) };
     }
 
@@ -472,7 +450,11 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
 
     case "aiMake": {
       const v = await episodeView(loc, orgId, id);
-      if (!v.scenes.length || v.approvedCount < v.scenes.length) throw new Fail(400, `${v.scenes.length - v.approvedCount} scenes need approval first.`);
+      if (!v.scenes.length) throw new Fail(400, "The storyboard is not saved yet.");
+      if (v.approvedCount < v.scenes.length) throw new Fail(400, `${v.scenes.length - v.approvedCount} scenes need approval first.`);
+      // Every picture comes from ChatGPT; with one missing, the video service would draw it instead.
+      if (v.stillsLeft || v.charactersLeft) throw new Fail(400, "ChatGPT still needs to make some pictures. Open ChatGPT to finish them.", "PICTURES");
+      if (!ENV.falKey) throw new Fail(503, "Making AI videos is not set up yet. LeadDash has been told.", "NO_FAL");
       await pipe(() => scene.makeScene(orgId, id));
       return { episode: await episodeView(loc, orgId, id) };
     }

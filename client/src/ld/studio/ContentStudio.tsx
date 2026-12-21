@@ -68,6 +68,7 @@ const ICON: Record<string, string> = {
   share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
   redo: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
   frame: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
 };
 const KIND_ICON: Record<string, string> = { ad: 'megaphone', webinar: 'slides', course: 'cap', social: 'phone', booking: 'calendar', email: 'mail' };
 export function Icon({ n, s = 17 }: { n: string; s?: number }) {

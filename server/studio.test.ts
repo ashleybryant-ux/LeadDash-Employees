@@ -185,7 +185,7 @@ describe("the Content Studio connector", () => {
     const init = await rpc(gpt.tokens.access_token, "initialize", { protocolVersion: "2025-06-18" });
     expect(init.body.result.serverInfo.name).toBe("leaddash-content-studio");
     expect((await rpc(gpt.tokens.access_token, "notifications/initialized", {}, null)).status).toBe(202);
-    expect((await rpc(gpt.tokens.access_token, "tools/list")).body.result.tools.length).toBe(7);
+    expect((await rpc(gpt.tokens.access_token, "tools/list")).body.result.tools.length).toBe(13);
 
     const saved = await tool(gpt.tokens.access_token, "save_script", { title: "Couples ad \u2014 v1", kind: "ad", hooks: ["Same fight?"], script: "Hi \u2014 there." });
     expect(saved.isError).toBeUndefined();

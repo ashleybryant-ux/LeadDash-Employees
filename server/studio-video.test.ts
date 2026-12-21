@@ -11,6 +11,8 @@ import * as S from "./studio/store";
 import * as A from "./studio/account";
 import * as V from "./studio/video";
 import * as P from "./studio/platform";
+import * as SB from "./studio/storyboard";
+import { runTool, TOOLS } from "./studio/connector";
 import { registerStudio } from "./studio/routes";
 
 /**
@@ -72,13 +74,21 @@ describe("AI Video Studio sizes, framing and time", () => {
     expect(V.zonedToIso("2026-12-22", "10:00", "Mars/Base")).toBeNull();
     expect(V.zonedToIso("12/22/2026", "10:00", "UTC")).toBeNull();
   });
-  it("writes the brief from the episode and the series assets", () => {
-    const b = V.briefFor(V.SERIES_DEFAULT, { title: "The Missing Profit", brief: "A detective finds hidden fees.", direction: "Noir comedy", length: 60, orientation: "9:16" });
-    expect(b).toContain('"The Profit Thief"');
-    expect(b).toContain("Profit Thief fox");
-    expect(b).toContain("LEED-Dash");
-    expect(b).toContain("About 60 seconds");
-    expect(b).not.toMatch(/[\u2013\u2014]/);
+  it("asks the member's own ChatGPT or Claude to write in their brand and voice, and ChatGPT for the pictures", () => {
+    const base = { app: "chatgpt" as const, id: 7, title: "The 2 A.M. Worry", brief: "Maya can't sleep.", direction: "Warm", length: 60, orientation: "9:16", film: "9:16" as const, series: { ...V.SERIES_DEFAULT, name: "Worry Talks Back", characters: "Maya, Worry" } };
+    const gpt = SB.promptFor({ ...base, kind: "write" });
+    expect(gpt).toContain("Use what you already know about me, my practice, my brand and my voice");
+    expect(gpt).toContain("save_storyboard (episode_id 7)");
+    expect(gpt).toContain("save_shot_picture");
+    expect(gpt).toContain("Worry Talks Back");
+    expect(gpt).not.toMatch(/[\u2013\u2014]|LeadDash closing|Profit Thief/);
+    const claude = SB.promptFor({ ...base, app: "claude", kind: "write" });
+    expect(claude).toContain("The pictures are made in ChatGPT next");
+    expect(claude).not.toContain("save_shot_picture");
+    expect(SB.promptFor({ ...base, kind: "redo", shot: 3 })).toContain("shot 3");
+    expect(SB.openUrl("claude", "hi")).toBe("https://claude.ai/new?q=hi");
+    expect(SB.openUrl("chatgpt", "a b")).toBe("https://chatgpt.com/?q=a%20b");
+    expect(V.SERIES_DEFAULT.name).toBe("My series");
   });
 });
 
@@ -141,10 +151,92 @@ describe("AI Video Studio storyboards", () => {
     expect(V.mediaUrl(orgId, `/files/org-${orgId + 999}/drama/seen.png`)).toBeNull();
   });
 
-  it("says making is not set up when the video service key is missing", async () => {
-    const r = await api("POST", "/ai/drafts", "maker.b@example.test", { title: "Episode", brief: "A detective finds hidden fees.", length: 30, orientation: "9:16" });
-    expect(r.status).toBe(503);
-    expect(r.body.code).toBe("NO_FAL");
+  it("starts an episode for ChatGPT or Claude to write, with no video service needed, and never makes a video before every picture is in", async () => {
+    const r = await api("POST", "/ai/drafts", "maker.b@example.test", { title: "The 2 A.M. Worry", brief: "Maya can't sleep and her worry talks back.", length: 30, orientation: "4:5", app: "claude" });
+    expect(r.status).toBe(200);
+    expect(r.body.episode.scenes).toEqual([]);
+    expect(r.body.episode.film).toBe("9:16");
+    expect(r.body.ask.app).toBe("claude");
+    expect(r.body.ask.url).toMatch(/^https:\/\/claude\.ai\/new\?q=/);
+    // The pictures always come from ChatGPT, whoever wrote it.
+    const a = await api("POST", `/ai/episodes/${r.body.episode.id}/ask`, "maker.b@example.test", { kind: "pictures" });
+    expect(a.body.ask.app).toBe("chatgpt");
+    const m = await api("POST", `/ai/episodes/${r.body.episode.id}/make`, "maker.b@example.test");
+    expect(m.status).not.toBe(200);
+  });
+});
+
+describe("AI Video Studio through the ChatGPT and Claude connector", () => {
+  const who = (loc: string, app = "chatgpt") => ({ locationId: loc, userId: loc, userName: "Maker", app });
+  const png = execFileSync(drama.ffmpegPath(), ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=blue:s=1024x1536", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"]);
+  const fetched: string[] = [];
+  const picture = async (url: string) => { fetched.push(url); return { buf: png, contentType: "image/png" }; };
+
+  it("lists the picture tools as ChatGPT file inputs", () => {
+    for (const n of ["save_shot_picture", "save_character_picture"]) {
+      const t: any = TOOLS.find((x) => x.name === n);
+      expect(t._meta["openai/fileParams"]).toEqual(["image"]);
+      expect(Object.keys(t.inputSchema.properties.image.properties).sort()).toEqual(["download_url", "file_id", "file_name", "mime_type"]);
+      expect(t.inputSchema.properties.image.required).toEqual(["download_url", "file_id"]);
+    }
+  });
+
+  it("saves the storyboard ChatGPT writes, then its portraits and shot pictures, cut to the episode's shape", async () => {
+    const d = await api("POST", "/ai/drafts", "maker.a@example.test", { title: "The 2 A.M. Worry", brief: "Maya can't sleep and her worry talks back.", length: 30, orientation: "9:16", app: "chatgpt" });
+    const id = d.body.episode.id;
+    const saved: any = await runTool("save_storyboard", {
+      episode_id: id, title: "The 2 A.M. Worry",
+      cast: [{ name: "Maya", look: "woman in her 30s, curly hair, gray hoodie", gender: "female" }, { name: "Worry", look: "small gray cloud with a grumpy face" }],
+      scenes: [
+        { title: "Awake at 2 A.M.", shots: [{ seconds: 4, visual: "Maya stares at the ceiling.", cast: ["Maya"], who: "Maya", line: "Okay. Sleep. Any minute now.", camera: "Wide, static" }, { seconds: 4, visual: "The cloud floats over her.", cast: ["Worry"], who: "Worry", line: "Did you ever answer that email?" }] },
+        { title: "Feet on the floor", shots: [{ seconds: 5, visual: "Maya plants her feet and breathes.", cast: ["Maya", "Worry"], sound: "slow breath" }] },
+      ],
+    }, who("ld-makerA"), { picture });
+    expect(saved.isError).toBeFalsy();
+    let ep = (await api("GET", `/ai/episodes/${id}`, "maker.a@example.test")).body.episode;
+    expect(ep.scenes.map((x: any) => [x.n, x.title, x.shots.length])).toEqual([[1, "Awake at 2 A.M.", 2], [2, "Feet on the floor", 1]]);
+    // A talking shot is framed close enough for lip sync, whatever was asked.
+    expect(ep.scenes[0].shots[0].camera.startsWith("Medium close-up")).toBe(true);
+    expect([ep.stillsLeft, ep.charactersLeft]).toEqual([3, 2]);
+
+    const bad: any = await runTool("save_shot_picture", { episode_id: id, shot: 1, image: { file_id: "x" } }, who("ld-makerA"), { picture });
+    expect(bad.isError).toBe(true);
+    const one: any = await runTool("save_character_picture", { episode_id: id, name: "maya", image: { download_url: "https://files.example.test/maya.png", file_id: "f1" } }, who("ld-makerA"), { picture });
+    expect(one.isError).toBeFalsy();
+    for (const n of [1, 2, 3]) await runTool("save_shot_picture", { episode_id: id, shot: n, image: { download_url: `https://files.example.test/s${n}.png`, file_id: `s${n}` } }, who("ld-makerA"), { picture });
+    ep = (await api("GET", `/ai/episodes/${id}`, "maker.a@example.test")).body.episode;
+    expect([ep.stillsLeft, ep.charactersLeft]).toEqual([0, 1]);
+    expect(fetched).toContain("https://files.example.test/s2.png");
+    // Cut to 9:16 at 1080 x 1920.
+    const file = drama.shotsOf(db.getDramaEpisode(id, S.entry("ld-makerA").ai!.orgId!)!)[0].stillUrl!;
+    let info = "";
+    try { execFileSync(drama.ffmpegPath(), ["-hide_banner", "-i", path.join(uploadsRoot(), file.replace(/^\/files\//, ""))], { stdio: "pipe" }); } catch (e: any) { info = String(e.stderr || ""); }
+    expect(info).toMatch(/\b1080x1920\b/);
+
+    // A new picture takes back that scene's approval.
+    await api("POST", `/ai/episodes/${id}/scenes/1/approve`, "maker.a@example.test", {});
+    await runTool("save_shot_picture", { episode_id: id, shot: 2, image: { download_url: "https://files.example.test/again.png", file_id: "a" } }, who("ld-makerA"), { picture });
+    expect((await api("GET", `/ai/episodes/${id}`, "maker.a@example.test")).body.episode.approvedCount).toBe(0);
+
+    // Claude changes one scene; the others keep their pictures.
+    const sc: any = await runTool("save_scene", { episode_id: id, scene: 2, shots: [{ seconds: 4, visual: "Maya smiles at the shrinking cloud.", cast: ["Maya", "Worry"] }, { seconds: 3, visual: "The cloud pops." }] }, who("ld-makerA", "claude"), { picture });
+    expect(sc.isError).toBeFalsy();
+    ep = (await api("GET", `/ai/episodes/${id}`, "maker.a@example.test")).body.episode;
+    expect(ep.scenes[1].shots.length).toBe(2);
+    expect(ep.scenes[0].shots.every((x: any) => x.still)).toBe(true);
+    expect(ep.stillsLeft).toBe(2);
+  });
+
+  it("never lets one member's ChatGPT reach another member's episode", async () => {
+    const d = await api("POST", "/ai/drafts", "maker.a@example.test", { title: "Mine", brief: "A short scene about worry.", app: "chatgpt" });
+    const id = d.body.episode.id;
+    const r: any = await runTool("get_storyboard", { episode_id: id }, who("ld-makerB"), { picture });
+    expect(r.isError).toBe(true);
+    const w: any = await runTool("save_storyboard", { episode_id: id, cast: [{ name: "A", look: "a" }], scenes: [{ title: "x", shots: [{ seconds: 4, visual: "x" }] }] }, who("ld-makerB"), { picture });
+    expect(w.isError).toBe(true);
+    const mine: any = await runTool("get_storyboard", { episode_id: id }, who("ld-makerA"), { picture });
+    expect(mine.isError).toBeFalsy();
+    expect(mine.structuredContent.idea.brief).toContain("worry");
   });
 });
 

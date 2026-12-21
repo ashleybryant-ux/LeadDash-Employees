@@ -382,7 +382,7 @@ export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMem
   route("put", "/ai/episodes/:id/scenes/:scene", "aiSceneSave", (req) => ({ ...(req.body || {}), id: req.params.id, scene: req.params.scene }), "40kb");
   route("post", "/ai/episodes/:id/scenes/:scene/revise", "aiSceneRevise", (req) => ({ ...(req.body || {}), id: req.params.id, scene: req.params.scene }), "8kb");
   route("post", "/ai/episodes/:id/scenes/:scene/approve", "aiSceneApprove", (req) => ({ ...(req.body || {}), id: req.params.id, scene: req.params.scene }), "4kb");
-  route("post", "/ai/episodes/:id/shots/:shot/redo", "aiRedoPicture", (req) => ({ id: req.params.id, shot: req.params.shot }));
+  route("post", "/ai/episodes/:id/ask", "aiAsk", withId, "4kb");
   route("put", "/ai/episodes/:id/production", "aiProduction", withId, "4kb");
   route("post", "/ai/episodes/:id/make", "aiMake", id);
   route("post", "/ai/episodes/:id/export", "aiExport", withId, "4kb");
