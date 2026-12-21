@@ -7,7 +7,8 @@ import { connectorUrl } from "./connector";
 import * as A from "./account";
 import * as V from "./video";
 import * as P from "./platform";
-import { writeScript } from "./writer";
+import { rewritePiece, writeScript } from "./writer";
+import * as AS from "./assets";
 import { authenticateRequest } from "../_core/context";
 
 /**
@@ -81,7 +82,7 @@ const needStorage = () => { if (!storage.ready()) throw new Fail(503, "Video sto
 
 /* ---------------- the calls ---------------- */
 const whoOf = (p: Pass): V.Who => ({ loc: String(p.loc), name: R.text(p.user.name || "", 120), email: R.text(p.user.email || "", 200), staff: String(p.loc).startsWith("ld-staff-") });
-export type CallDeps = { write?: typeof writeScript };
+export type CallDeps = { write?: typeof writeScript; rewrite?: typeof rewritePiece; store?: AS.Store; fetcher?: typeof fetch };
 const today = () => new Date().toISOString().slice(0, 10);
 export async function call(p: Pass, name: string, body: any, deps: CallDeps = {}) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
@@ -101,7 +102,13 @@ export async function call(p: Pass, name: string, body: any, deps: CallDeps = {}
         voiceFields: R.VOICE_FIELDS.map((f) => ({ key: f.key, label: f.label })),
         writesLeft: Math.max(0, R.WRITES_A_DAY - (e.writes && e.writes.day === today() ? e.writes.n : 0)),
         connections: S.forPractice(loc).filter((c) => p.admin || c.userId === me).map((c) => S.view(c, me)),
-        scripts: e.scripts.slice().sort((x, y) => String(y.savedAt).localeCompare(String(x.savedAt))),
+        scripts: await Promise.all(e.scripts.slice().sort((x, y) => String(y.savedAt).localeCompare(String(x.savedAt))).map(async (s) => {
+          const { image, planner, imageWant: _w, ...rest } = s;
+          const st = deps.store || storage;
+          return { ...rest, image: image && st.ready() ? { shape: image.shape, at: image.at, from: image.from, url: await st.getUrl(image.key).catch(() => ""), download: await st.getUrl(image.key, `${s.title}.png`).catch(() => "") } : null, planner: planner ? { at: planner.at } : null };
+        })),
+        planner: AS.plannerView(loc),
+        shapes: Object.entries(R.SHAPES).map(([key, v]) => ({ key, label: v.label })),
         videos: e.videos.filter((v) => v.status === "ready").sort((x, y) => String(y.uploadedAt).localeCompare(String(x.uploadedAt))).map(view),
         storage: { ready: storage.ready(), used: used(e), cap: R.STORAGE_CAP_BYTES, keepDays: R.KEEP_DAYS },
       };
@@ -120,7 +127,8 @@ export async function call(p: Pass, name: string, body: any, deps: CallDeps = {}
       const e = S.entry(loc);
       const used = e.writes && e.writes.day === today() ? e.writes.n : 0;
       if (used >= R.WRITES_A_DAY) throw new Fail(429, `That is ${R.WRITES_A_DAY} scripts today. Write more tomorrow, or select Paste script.`, "WRITES");
-      const ask = { kind: R.kindOf(b.kind) ? String(b.kind) : "ad", tone: String(b.tone || "warm"), topic, audience: R.text(b.audience, 300), change: R.CHANGES[String(b.change || "")] ? String(b.change) : "", previous: b.change ? String(b.previous || "").slice(0, 6000) : "" };
+      const want = R.readWant(b.want);
+      const ask = { kind: R.kindOf(b.kind) ? String(b.kind) : "ad", tone: String(b.tone || "warm"), topic, audience: R.text(b.audience, 300), change: R.CHANGES[String(b.change || "")] ? String(b.change) : "", previous: b.change ? String(b.previous || "").slice(0, 6000) : "", want };
       let out;
       try {
         out = await (deps.write || writeScript)(ask, e.voice || null);
@@ -130,9 +138,53 @@ export async function call(p: Pass, name: string, body: any, deps: CallDeps = {}
       }
       S.change(loc, (x) => { x.writes = { day: today(), n: (x.writes && x.writes.day === today() ? x.writes.n : 0) + 1 }; });
       const dashes = (s: unknown) => String(s === undefined || s === null ? "" : s).replace(/\s*[\u2013\u2014]\s*/g, ", ");
-      const written = R.readScript({ title: dashes(out && out.title), kind: ask.kind, topic, hooks: Array.isArray(out && out.hooks) ? out.hooks.map(dashes) : [], script: dashes(out && out.script), outline: Array.isArray(out && out.outline) ? out.outline.map((o: any) => ({ title: dashes(o && o.title), detail: dashes(o && o.detail) })) : [] });
-      if (!written.script && !written.hooks.length) throw new Fail(503, "The script came back empty. Try again.", "WRITER");
+      const written = R.readScript({ title: dashes(out && out.title), kind: ask.kind, topic, hooks: Array.isArray(out && out.hooks) ? out.hooks!.map(dashes) : [], script: dashes(out && out.script), outline: Array.isArray(out && out.outline) ? out.outline!.map((o: any) => ({ title: dashes(o && o.title), detail: dashes(o && o.detail) })) : [],
+        ad: want.includes("ad") && out && out.ad ? Object.fromEntries(Object.entries(out.ad).map(([k, v]) => [k, dashes(v)])) : null,
+        caption: want.includes("caption") && out && out.caption ? { text: dashes(out.caption.text), hashtags: dashes(out.caption.hashtags) } : null });
+      if (!written.script && !written.hooks.length && !written.ad && !written.caption) throw new Fail(503, "The script came back empty. Try again.", "WRITER");
       return { written: { ...written, hooks: written.hooks.slice(0, 5) }, voice: !!e.voice, writesLeft: Math.max(0, R.WRITES_A_DAY - used - 1) };
+    }
+    /* One piece written again, one of the fixed ways (2026-12-21). It comes back to the screen; nothing is saved until Save. */
+    case "rewrite": {
+      const piece = String(b.piece || "");
+      const how = String(b.how || "");
+      if (!R.PIECES[piece] || !R.REDOS[how]) throw new Fail(400, "Choose what to redo and how.");
+      const current = String(b.current || "").slice(0, 20000).trim();
+      const topic = R.text(b.topic, 1200) || current.slice(0, 300);
+      if (!current) throw new Fail(400, "There is nothing to redo yet.");
+      const e = S.entry(loc);
+      const used = e.writes && e.writes.day === today() ? e.writes.n : 0;
+      if (used >= R.WRITES_A_DAY) throw new Fail(429, `That is ${R.WRITES_A_DAY} today. Redo more tomorrow, or select Edit.`, "WRITES");
+      let out = "";
+      try { out = await (deps.rewrite || rewritePiece)({ piece, how, current, topic, audience: R.text(b.audience, 300), tone: String(b.tone || "warm") }, e.voice || null); }
+      catch (err: any) { console.error(`[content-studio] rewrite: ${String(err && err.message).slice(0, 200)}`); throw new Fail(503, "That could not be written right now. Try again in a minute.", "WRITER"); }
+      S.change(loc, (x) => { x.writes = { day: today(), n: (x.writes && x.writes.day === today() ? x.writes.n : 0) + 1 }; });
+      const textOut = piece === "script" ? R.dash(String(out)).replace(/\s*\u2013\s*/g, ", ").slice(0, 20000).trim() : R.dash(R.text(String(out).replace(/\u2013/g, ", "), 2200));
+      if (!textOut) throw new Fail(503, "That came back empty. Try again.", "WRITER");
+      return { text: textOut, writesLeft: Math.max(0, R.WRITES_A_DAY - used - 1) };
+    }
+    /* A script's image is made in the member's ChatGPT: this saves the shape they picked and gives the words ChatGPT opens with. */
+    case "imageAsk": {
+      const s = S.change(loc, (e) => { const x = e.scripts.find((q) => q.id === String(b.id || "")); if (x) x.imageWant = R.shapeOf(b.shape); return x || null; });
+      if (!s) throw new Fail(404, "Save the script first.");
+      const words = AS.imageAsk(s, R.shapeOf(b.shape));
+      return { ask: words, url: `https://chatgpt.com/?q=${encodeURIComponent(words)}` };
+    }
+    case "plannerConnect": {
+      try { return await AS.connect(loc, String(p.user.email || ""), String(b.locationId || ""), deps.fetcher); }
+      catch (e: any) { throw new Fail(e.status || 502, e.message, e.code || ""); }
+    }
+    case "plannerDisconnect": {
+      S.change(loc, (e) => { e.ai = { ...(e.ai || {}), platform: null }; });
+      return { planner: AS.plannerView(loc) };
+    }
+    case "plannerMode": {
+      S.change(loc, (e) => { e.settings.plannerDraft = b.draft !== false; });
+      return { planner: AS.plannerView(loc) };
+    }
+    case "plannerDraft": {
+      try { return { draft: await AS.sendDraft(loc, String(b.id || ""), { store: deps.store || storage, fetcher: deps.fetcher }) }; }
+      catch (e: any) { throw new Fail(e.status || 502, e.message, e.code || ""); }
     }
     case "voiceSave": {
       const v = R.readVoice(b, "screen");
@@ -159,10 +211,13 @@ export async function call(p: Pass, name: string, body: any, deps: CallDeps = {}
         return e.scripts[i];
       });
       if (!out) throw new Fail(404, "That script is gone.");
+      // A draft already in the Social Planner follows the change, so a redo never leaves the old caption there.
+      if (out.planner) void AS.sendDraft(loc, out.id, { store: deps.store || storage, fetcher: deps.fetcher }).catch((e) => console.error(`[content-studio] draft update: ${String(e && e.message).slice(0, 200)}`));
       return { script: out };
     }
     case "scriptDelete": {
-      S.change(loc, (e) => { e.scripts = e.scripts.filter((s) => s.id !== String(b.id || "")); });
+      const gone = S.change(loc, (e) => { const s = e.scripts.find((x) => x.id === String(b.id || "")); e.scripts = e.scripts.filter((x) => x.id !== String(b.id || "")); return s || null; });
+      if (gone && gone.image) void (deps.store || storage).remove(gone.image.key);
       return { deleted: true };
     }
     case "videoStart": {
@@ -350,12 +405,12 @@ export async function sweep(now = Date.now(), mail: (to: string, subject: string
 }
 
 /** The screen's routes. Each one is a call for the signed-in member, whose own Content Studio is the only one it reaches. */
-export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMember; mail?: typeof sendEmail; write?: typeof writeScript } = {}) {
+export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMember; mail?: typeof sendEmail; write?: typeof writeScript } & CallDeps = {}) {
   const door = A.requireMember(deps.lookup);
   const passOf = (req: A.StudioRequest): Pass => ({ loc: req.member!.key, user: { id: req.member!.key, email: req.member!.email, name: req.member!.name }, admin: true });
   const answer = async (req: A.StudioRequest, res: Response, name: string, body: unknown) => {
     try {
-      res.json({ success: true, ...((await call(passOf(req), name, body, { write: deps.write })) as object) });
+      res.json({ success: true, ...((await call(passOf(req), name, body, { write: deps.write, rewrite: deps.rewrite, store: deps.store, fetcher: deps.fetcher })) as object) });
     } catch (err) {
       if (err instanceof Fail || err instanceof V.Fail) return res.status(err.status).json({ success: false, error: err.message, code: err.code || undefined });
       console.error("[content-studio] call failed:", err instanceof Error ? err.message : err);
@@ -406,6 +461,12 @@ export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMem
   route("delete", "/connections/:id", "disconnect", id);
   route("post", "/write", "write", (req) => req.body, "40kb");
   route("put", "/voice", "voiceSave", (req) => req.body, "20kb");
+  route("post", "/rewrite", "rewrite", (req) => req.body, "60kb");
+  route("post", "/scripts/:id/image-ask", "imageAsk", withId, "4kb");
+  route("post", "/scripts/:id/draft", "plannerDraft", withId, "4kb");
+  route("post", "/planner/connect", "plannerConnect", (req) => req.body, "4kb");
+  route("post", "/planner/disconnect", "plannerDisconnect", (req) => req.body, "4kb");
+  route("put", "/planner/mode", "plannerMode", (req) => req.body, "4kb");
   route("post", "/scripts", "scriptSave", (req) => req.body);
   route("put", "/scripts/:id", "scriptUpdate", withId);
   route("delete", "/scripts/:id", "scriptDelete", id);

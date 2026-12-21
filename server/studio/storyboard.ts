@@ -188,7 +188,7 @@ export async function fitTo(buf: Buffer, w: number, h: number) {
 type Fetcher = (url: string) => Promise<{ buf: Buffer; contentType: string }>;
 const fetchPicture: Fetcher = async (url) => download(url, PICTURE_BYTES, 60_000);
 
-async function picture(v: unknown, w: number, h: number, get: Fetcher) {
+export async function picture(v: unknown, w: number, h: number, get: Fetcher = fetchPicture) {
   const link = fileLink(v);
   if (!link) throw new Error("Send the picture itself in the image field (the file you just made).");
   const d = await get(link).catch((e) => { throw new Error(`The picture could not be downloaded: ${e instanceof Error ? e.message : e}`); });

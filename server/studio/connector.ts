@@ -5,6 +5,7 @@ import * as R from "./rules";
 import * as S from "./store";
 import * as A from "./account";
 import * as SB from "./storyboard";
+import * as AS from "./assets";
 import * as V from "./video";
 import * as PN from "./panel";
 
@@ -114,6 +115,8 @@ export const TOOLS = [
         hooks: { type: "array", items: { type: "string" }, description: "Opening hooks, one or two sentences each." },
         script: { type: "string", description: "The full script to read on camera, paragraphs separated by a blank line." },
         outline: outlineSchema,
+        ad: { type: "object", description: "Meta ad copy, when the member asked for it.", properties: { primary: { type: "string" }, headline: { type: "string" }, description: { type: "string" }, button: { type: "string" } } },
+        caption: { type: "object", description: "A social media caption, when the member asked for it.", properties: { text: { type: "string" }, hashtags: { type: "string" } } },
       },
       required: ["title", "kind", "script"],
     },
@@ -136,6 +139,22 @@ export const TOOLS = [
       required: ["sound"],
     },
     annotations: { title: "Save the member's voice profile", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "save_image",
+    title: "Save an image to Content Studio",
+    description: "Save the image you made for one of the member's saved Content Studio scripts. Make the image with your own image tool in the member's brand look, then pass that file here. It is cut to the shape, kept with the script, and, when the member has it turned on, sent to their Social Planner as a draft with the caption. Never put a client's name, face or details in an image.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        script_id: { type: "string", description: "The saved script's id, from list_scripts or save_script." },
+        shape: { type: "string", enum: Object.keys(R.SHAPES), description: "1:1 square, 4:5 portrait, 9:16 story or 16:9 wide. The member's own choice is used when this is left out." },
+        image: FILE_PARAM,
+      },
+      required: ["script_id", "image"],
+    },
+    annotations: { title: "Save an image to Content Studio", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: { "openai/fileParams": ["image"] },
   },
   {
     name: "list_scripts",
@@ -288,7 +307,7 @@ const asText = (s: R.Script) =>
     s.outline?.length ? `Outline:\n${s.outline.map((o, i) => `${i + 1}. ${o.title}${o.detail ? `: ${o.detail}` : ""}`).join("\n")}` : "",
   ].filter(Boolean).join("\n\n");
 
-export async function runTool(name: string, args: any, who: Who, deps: { picture?: (url: string) => Promise<{ buf: Buffer; contentType: string }> } = {}) {
+export async function runTool(name: string, args: any, who: Who, deps: { picture?: (url: string) => Promise<{ buf: Buffer; contentType: string }>; store?: AS.Store; fetcher?: typeof fetch } = {}) {
   const a = args && typeof args === "object" ? args : {};
   const loc = who.locationId;
   const from = who.app === "chatgpt" ? "ChatGPT" : who.app === "claude" ? "Claude" : "an AI app";
@@ -302,6 +321,20 @@ export async function runTool(name: string, args: any, who: Who, deps: { picture
       const saved: R.Script = { ...s, id: S.uid("scr"), savedAt: new Date().toISOString(), savedBy: by, source: who.app };
       S.change(loc, (e) => { e.scripts = [saved, ...e.scripts].slice(0, 500); });
       return ok(`Saved "${saved.title}" to Content Studio. To record it, open Content Studio (${studioLink()}), choose the script under Saved scripts and press Copy to teleprompter.`, { script: brief(saved), link: studioLink() });
+    }
+    case "save_image": {
+      if (who.app !== "chatgpt") return bad("Images are made in ChatGPT. Ask the member to open ChatGPT from Content Studio.");
+      try {
+        // routes.ts holds the storage and loads this file, so it is fetched when needed.
+        const store = deps.store || (await import("./routes")).storage;
+        const r = await AS.saveImage(loc, a.script_id, a.shape, a.image, who.app, { store, picture: deps.picture });
+        let draft = "";
+        if (AS.draftsOn(S.entry(loc))) {
+          try { await AS.sendDraft(loc, r.script.id, { store, png: r.png, fetcher: deps.fetcher }); draft = " It is in their Social Planner as a draft, with the caption."; }
+          catch (e: any) { console.error(`[content-studio] draft: ${String(e && e.message).slice(0, 200)}`); draft = " The Social Planner draft could not be saved; the member can send it from Content Studio."; }
+        }
+        return ok(`Saved the image with "${r.script.title}" in Content Studio.${draft} The member sees it on the script's Image tab: ${studioLink()}`, { script_id: r.script.id, shape: r.script.image?.shape, draft: !!draft && draft.includes("as a draft") });
+      } catch (e: any) { return bad(e.message || "That image could not be saved."); }
     }
     case "get_voice_profile": {
       const v = S.entry(loc).voice || null;
@@ -475,7 +508,7 @@ export async function handle(msg: any, who: Who, deps: Parameters<typeof runTool
         protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: "leaddash-content-studio", title: "LeadDash Content Studio", version: "1.0.0" },
-        instructions: "LeadDash Content Studio holds this member's marketing video scripts, videos and AI Video Studio episodes. Read get_writing_guide before writing a script, show the member what you wrote, and save it with save_script when they ask. When the member asks you to make an episode and send it to Content Studio, use the series, cast and character pictures already in this chat (or read get_series), write the storyboard in the member's own brand and voice, and save it with save_storyboard, leaving episode_id out for a new episode. In ChatGPT, then send each character picture it asks for with save_character_picture and one picture per shot with save_shot_picture, and call show_episode so the member sees it arrive. Never put a client's name or details in anything. This connection reaches Content Studio only.",
+        instructions: "LeadDash Content Studio holds this member's marketing video scripts, videos and AI Video Studio episodes. Read get_writing_guide before writing a script, show the member what you wrote, and save it with save_script when they ask. When the member asks for content and has not said which, ask one question: a video or an image? For an image for a saved script, make it yourself and save it with save_image. When the member asks you to make an episode and send it to Content Studio, use the series, cast and character pictures already in this chat (or read get_series), write the storyboard in the member's own brand and voice, and save it with save_storyboard, leaving episode_id out for a new episode. In ChatGPT, then send each character picture it asks for with save_character_picture and one picture per shot with save_shot_picture, and call show_episode so the member sees it arrive. Never put a client's name or details in anything. This connection reaches Content Studio only.",
       });
     }
     case "ping": return reply({});
@@ -510,7 +543,7 @@ export async function askPlatform(c: S.Connection, lookup: typeof A.lookupMember
 }
 
 /* ---------------- the routes ---------------- */
-export function registerStudioConnector(app: Express, deps: { ask?: (c: S.Connection) => Promise<Check | null>; lookup?: typeof A.lookupMember; picture?: (url: string) => Promise<{ buf: Buffer; contentType: string }> } = {}) {
+export function registerStudioConnector(app: Express, deps: { ask?: (c: S.Connection) => Promise<Check | null>; lookup?: typeof A.lookupMember; picture?: (url: string) => Promise<{ buf: Buffer; contentType: string }>; store?: AS.Store; fetcher?: typeof fetch } = {}) {
   const ask = deps.ask || ((c: S.Connection) => askPlatform(c, deps.lookup));
   const open = (res: Response) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
@@ -716,7 +749,7 @@ export function registerStudioConnector(app: Express, deps: { ask?: (c: S.Connec
     }
     S.touch(conn.id);
     const who = { locationId: conn.locationId, userId: conn.userId, userName: conn.userName, app: conn.app };
-    const answers = (await Promise.all(list.map((m) => handle(m, who, deps.picture ? { picture: deps.picture } : {})))).filter(Boolean);
+    const answers = (await Promise.all(list.map((m) => handle(m, who, { picture: deps.picture, store: deps.store, fetcher: deps.fetcher })))).filter(Boolean);
     if (!answers.length) return res.status(202).end();
     res.json(Array.isArray(body) ? answers : answers[0]);
   });

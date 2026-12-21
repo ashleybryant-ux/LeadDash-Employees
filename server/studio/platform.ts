@@ -173,10 +173,48 @@ export async function accounts(locationId: string, fetcher: typeof fetch = fetch
     .filter((a) => a.id);
 }
 
-/** Puts a video in the sub-account's Media Storage and returns its public link. */
-export async function uploadVideo(locationId: string, data: Buffer, name: string, fetcher: typeof fetch = fetch) {
+/**
+ * The sub-accounts a person's email is a user of, found from the agency (2026-12-21: Content Studio is
+ * no longer opened from a platform menu link, so the sub-account is found from the member's own email).
+ */
+export async function locationsFor(email: string, fetcher: typeof fetch = fetch) {
+  const e = String(email || "").trim().toLowerCase();
+  if (!e) return [];
+  const a = await agency(fetcher);
+  const r = await fetcher(`${API}/users/search?companyId=${encodeURIComponent(a.companyId)}&query=${encodeURIComponent(e)}&limit=25`, {
+    headers: { authorization: `Bearer ${a.accessToken}`, version: "2021-07-28", accept: "application/json" }, signal: AbortSignal.timeout(30_000),
+  });
+  const d: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Fail(`The LeadDash platform answered ${r.status}. Try again in a few minutes.`, "PLATFORM");
+  const out: { locationId: string; userId: string; name: string }[] = [];
+  for (const u of Array.isArray(d.users) ? d.users : []) {
+    if (u.deleted || String(u.email || "").trim().toLowerCase() !== e) continue;
+    for (const id of Array.isArray(u.roles?.locationIds) ? u.roles.locationIds : []) {
+      if (!out.some((x) => x.locationId === String(id))) out.push({ locationId: String(id), userId: String(u.id), name: String(u.name || [u.firstName, u.lastName].filter(Boolean).join(" ") || e) });
+    }
+  }
+  return out.slice(0, 25);
+}
+/** A sub-account's name, or "" when it cannot be read. */
+export async function locationName(locationId: string, fetcher: typeof fetch = fetch) {
+  try { const d = await call(locationId, "GET", `/locations/${encodeURIComponent(locationId)}`, {}, fetcher); return String((d.location && d.location.name) || d.name || ""); } catch { return ""; }
+}
+/** A draft in the Social Planner: the caption and one picture or video, with no account or date chosen yet. */
+export function draftBody(p: { caption: string; media: { url: string; type: string } | null; userId: string }) {
+  return { summary: p.caption, media: p.media ? [p.media] : [], type: "post", status: "draft", ...(p.userId ? { userId: p.userId } : {}) };
+}
+/** Saves the draft, or changes the one already there (so a redo never makes a second draft). */
+export async function saveDraft(locationId: string, body: ReturnType<typeof draftBody>, postId = "", fetcher: typeof fetch = fetch) {
+  const base = `/social-media-posting/${encodeURIComponent(locationId)}/posts`;
+  const d = postId ? await call(locationId, "PUT", `${base}/${encodeURIComponent(postId)}`, { version: "v3", json: body }, fetcher) : await call(locationId, "POST", base, { version: "v3", json: body }, fetcher);
+  const post = (d.results && (d.results.post || d.results)) || d.post || d;
+  return String(post._id || post.id || postId || "");
+}
+
+/** Puts a video or picture in the sub-account's Media Storage and returns its public link. */
+export async function uploadVideo(locationId: string, data: Buffer, name: string, fetcher: typeof fetch = fetch, type = "video/mp4") {
   const form = new FormData();
-  form.append("file", new Blob([new Uint8Array(data)], { type: "video/mp4" }), name);
+  form.append("file", new Blob([new Uint8Array(data)], { type }), name);
   form.append("hosted", "false");
   form.append("name", name);
   const d = await call(locationId, "POST", "/medias/upload-file", { form }, fetcher);

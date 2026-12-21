@@ -35,7 +35,7 @@ type Episode = {
   id: number; title: string; logline: string; brief: string; direction: string; length: number; orientation: Orientation; film: string;
   status: string; progress: string | null; error: string | null; pct: number; cast: string[]; scenes: Scene[]; approvedCount: number; seconds: number;
   resolution: '480p' | '720p' | '1080p'; audio: 'separate' | 'native'; fit: 'crop' | 'fit'; caption: string; revising: number | null;
-  quote: number; stillsLeft: number; video: string | null; exports: Exp[]; posts: Post[];
+  quote: number; stillsLeft: number; video: string | null; exports: Exp[]; posts: Post[]; draftAt?: string | null;
   app: 'chatgpt' | 'claude'; characters: { name: string; look: string; picture: string | null }[]; charactersLeft: number;
 };
 type Ask = { app: 'chatgpt' | 'claude'; text: string; url: string };
@@ -578,6 +578,7 @@ function ExportStep({ ep, onEp, onProblem, goSchedule, goVideos }: { ep: Episode
               );
             })}
           </div>
+          {ep.draftAt && <p className="muted" style={{ marginTop: 10 }}>Draft in Social Planner · {day(ep.draftAt)}</p>}
           {ep.exports.some((x) => x.inLibrary) && <button className="ghost" style={{ marginTop: 10 }} onClick={goVideos}><Icon n="film" s={15} /> Open Videos</button>}
         </div>
       )}

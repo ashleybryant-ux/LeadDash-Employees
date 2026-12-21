@@ -28,13 +28,13 @@ export type Video = {
   pendingEdited?: { key: string; type: string } | null;
   transcript?: { id?: string; status: "working" | "ready" | "error"; at: string } | null;
 };
-export type Settings = { emailReminders?: boolean };
+export type Settings = { emailReminders?: boolean; /** Finished images and videos go to the Social Planner as a draft, unless false (assets.ts). */ plannerDraft?: boolean };
 /** AI Video Studio (video.ts): the member's hidden video workspace, series, episodes and Social Planner link. */
 export type Ai = {
   orgId?: number;
   series?: Record<string, any>;
   episodes?: Record<string, Record<string, any>>;
-  platform?: { locationId: string; userId: string; name?: string; linkedAt: string } | null;
+  platform?: { locationId: string; userId: string; name?: string; account?: string; linkedAt: string } | null;
 };
 export type Entry = { settings: Settings; scripts: Script[]; videos: Video[]; ai?: Ai; voice?: Voice | null; writes?: { day: string; n: number } };
 

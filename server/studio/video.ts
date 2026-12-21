@@ -10,6 +10,7 @@ import { storagePut, uploadsRoot } from "../storage";
 import * as drama from "../employees/drama";
 import * as scene from "../employees/scene";
 import * as SB from "./storyboard";
+import * as AS from "./assets";
 import { ensureRoster } from "../employees/roster-sync";
 import * as S from "./store";
 import * as P from "./platform";
@@ -101,6 +102,8 @@ export type Ep = {
   exports: Export[]; posts: Post[]; caption?: string;
   /** Where the storyboard is written: the member's ChatGPT or Claude. Pictures always come from ChatGPT. */
   app?: SB.App;
+  /** The Social Planner draft this episode's first finished video was sent to. */
+  draft?: { postId: string; at: string } | null;
   /** This episode's storyboard is the one that saved the series. */
   first?: boolean;
   /** Sent to ChatGPT or Claude to change this scene; cleared when the new scene is saved. */
@@ -278,6 +281,7 @@ async function episodeView(loc: string, orgId: number, id: number) {
     revising: x.revising && Date.parse(x.revising.at) > Date.now() - 24 * 3600 * 1000 ? x.revising.scene : null,
     quote: drama.estimateEpisode(v.shots), stillsLeft: v.shots.filter((s) => !s.stillUrl).length,
     app: x.app || "chatgpt",
+    draftAt: x.draft ? x.draft.at : null,
     characters: (drama.scenePlanOf(ep).sceneCast ?? []).map((c) => ({ name: c.name, look: c.look, picture: mediaUrl(orgId, c.portrait) })),
     charactersLeft: (drama.scenePlanOf(ep).sceneCast ?? []).filter((c) => !c.portrait).length,
     video: v.status === "ready" ? mediaUrl(orgId, v.videoUrl) : null,
@@ -365,6 +369,14 @@ async function makeExport(loc: string, orgId: number, id: number, ratio: Orienta
       const t = x.exports.find((t) => t.ratio === ratio);
       if (t) Object.assign(t, { fit, res, status: "ready", file: saved.url, size: data.length, videoId, at: new Date().toISOString(), error: undefined, platformUrl: undefined });
     });
+    // A finished video goes to the member's Social Planner as a draft, once an episode, unless they keep things here (2026-12-21).
+    const now = S.entry(loc);
+    if (AS.draftsOn(now) && !(now.ai?.episodes?.[String(id)] as Ep | undefined)?.draft) {
+      try {
+        const postId = await AS.videoDraft(loc, name.replace(/\.mp4$/i, ""), data);
+        if (postId) changeEp(loc, id, (x) => { x.draft = { postId, at: new Date().toISOString() }; });
+      } catch (e: any) { console.error(`[content-studio] video draft: ${String(e && e.message).slice(0, 200)}`); }
+    }
     return saved.url;
   } finally {
     fs.promises.unlink(out).catch(() => {});

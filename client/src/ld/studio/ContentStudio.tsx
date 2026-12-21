@@ -82,14 +82,18 @@ function Heading({ title, sub, children }: { title: string; sub?: string; childr
 type Kind = { key: string; label: string; sub: string; length: string };
 type Tone = { key: string; label: string; words: string };
 type Outline = { title: string; detail: string };
-type Script = { id: string; title: string; kind: string; topic: string; hooks: string[]; script: string; outline: Outline[]; savedAt: string; savedBy: string; source?: string };
+type Ad = { primary: string; headline: string; description: string; button: string };
+type Caption = { text: string; hashtags: string };
+type ScriptImage = { shape: string; at: string; from: string; url: string; download: string };
+type Script = { id: string; title: string; kind: string; topic: string; hooks: string[]; script: string; outline: Outline[]; savedAt: string; savedBy: string; source?: string; ad?: Ad | null; caption?: Caption | null; image?: ScriptImage | null; planner?: { at: string } | null };
+type Planner = { ready: boolean; linked: { name: string; at: string } | null; draft: boolean };
 type Edit = { trimStart: number; trimEnd: number; removeFillers: boolean; removePauses: boolean; captions: 'bold' | 'clean' | 'boxed' | 'off'; logo: 'top-left' | 'top-right' | 'off'; size: 'wide' | 'tall' | 'square' };
 type Video = { id: string; name: string; size: number; type: string; status: string; durationSec: number; width: number; height: number; uploadedAt: string | null; by: string; deletesAt: string | null; daysLeft: number; edited: { size: number; type: string; at: string } | null; edit: Edit | null; hasWords: boolean; transcript: string };
 type Settings = { emailReminders: boolean; captionsReady: boolean };
 type Conn = { id: string; app: 'chatgpt' | 'claude' | 'other'; appLabel: string; userName: string; mine: boolean; connectedAt: string; lastUsedAt: string | null };
 type VoiceKey = 'sound' | 'audience' | 'use' | 'avoid' | 'close';
 type Voice = Record<VoiceKey, string> & { source: string; updatedAt: string };
-type Data = { admin: boolean; kinds: Kind[]; tones: Tone[]; settings: Settings; connectorUrl: string; voice: Voice | null; voiceFields: { key: VoiceKey; label: string }[]; writesLeft: number; connections: Conn[]; scripts: Script[]; videos: Video[]; storage: { ready: boolean; used: number; cap: number; keepDays: number } };
+type Data = { admin: boolean; kinds: Kind[]; tones: Tone[]; settings: Settings; connectorUrl: string; voice: Voice | null; voiceFields: { key: VoiceKey; label: string }[]; writesLeft: number; connections: Conn[]; scripts: Script[]; planner: Planner; shapes: { key: string; label: string }[]; videos: Video[]; storage: { ready: boolean; used: number; cap: number; keepDays: number } };
 type Word = { word: string; start: number; end: number };
 type Tab = 'write' | 'ai' | 'videos' | 'edit' | 'settings';
 
@@ -291,7 +295,7 @@ export default function ContentStudio({ member, onSignOut, embedded, dark }: { m
           <div className="cs-content">
             {!data ? (problem ? <p className="cs-note">{problem}</p> : <p className="cs-loading">Loading...</p>) : (
               <>
-                {tab === 'write' && <WriteTab data={data} reload={load} />}
+                {tab === 'write' && <WriteTab data={data} reload={load} goAi={() => setTab('ai')} />}
                 {tab === 'ai' && <AiVideoStudio goSettings={() => setTab('settings')} goVideos={() => { load(); setTab('videos'); }} />}
                 {tab === 'videos' && <VideosTab data={data} reload={load} openEdit={openEdit} goSettings={() => setTab('settings')} />}
                 {tab === 'edit' && <EditTab data={data} reload={load} videoId={editId} pick={setEditId} goVideos={() => setTab('videos')} />}
@@ -367,7 +371,13 @@ function ConnectSteps({ app, url }: { app: 'chatgpt' | 'claude'; url: string }) 
     </ol>
   );
 }
-function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
+type Piece = 'script' | 'ad' | 'caption';
+const PIECE_LIST: [Piece, string][] = [['script', 'Script'], ['ad', 'Ad copy'], ['caption', 'Caption']];
+const AD_FIELDS: [keyof Ad, string][] = [['primary', 'Primary text'], ['headline', 'Headline'], ['description', 'Description'], ['button', 'Button']];
+const REDO_WAYS: [string, string][] = [['shorter', 'Shorter'], ['direct', 'More direct'], ['warmer', 'Warmer'], ['again', 'Try again']];
+const NO_AD: Ad = { primary: '', headline: '', description: '', button: '' };
+const NO_CAP: Caption = { text: '', hashtags: '' };
+function WriteTab({ data, reload, goAi }: { data: Data; reload: () => void; goAi: () => void }) {
   const [kind, setKind] = useState('ad');
   const [tone, setTone] = useState('warm');
   const [topic, setTopic] = useState('');
@@ -376,6 +386,19 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
   const [script, setScript] = useState('');
   const [outline, setOutline] = useState<Outline[]>([]);
   const [view, setView] = useState<'hooks' | 'script' | 'outline'>('hooks');
+  /* What is written from one brief (2026-12-21): the script, the ad copy and the caption, each on its own tab, each piece redone on its own. */
+  const [want, setWant] = useState<Piece[]>(['script']);
+  const [ad, setAd] = useState<Ad | null>(null);
+  const [caption, setCaption] = useState<Caption | null>(null);
+  const [piece, setPiece] = useState<Piece | 'image'>('script');
+  const [redo, setRedo] = useState('');
+  const [fix, setFix] = useState<'' | 'ad' | 'caption'>('');
+  const [adDraft, setAdDraft] = useState<Ad>(NO_AD);
+  const [capDraft, setCapDraft] = useState<Caption>(NO_CAP);
+  const [asset, setAsset] = useState<'' | 'video' | 'image' | 'none'>('');
+  const [shape, setShape] = useState('1:1');
+  const [choices, setChoices] = useState<{ locationId: string; name: string }[] | null>(null);
+  const [subId, setSubId] = useState('');
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [savedId, setSavedId] = useState('');
@@ -392,6 +415,7 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
   const openSaved = useCallback((id: string) => {
     const s = data.scripts.filter((x) => x.id === id)[0]; if (!s) return;
     setSavedId(s.id); setTitle(s.title); setKind(s.kind); setTopic(s.topic); setHooks(s.hooks); setScript(s.script); setOutline(s.outline); setView(s.script ? 'script' : 'hooks'); setEditing(false);
+    setAd(s.ad || null); setCaption(s.caption || null); setFix(''); setRedo(''); setPiece(s.script || s.hooks.length ? 'script' : s.ad ? 'ad' : s.caption ? 'caption' : 'script');
   }, [data.scripts]);
   /* Scripts saved from ChatGPT or Claude show up here by themselves. */
   useEffect(() => {
@@ -414,9 +438,11 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
   const write = async (change = '') => {
     setBusy(change || 'write'); setProblem('');
     try {
-      const d = await request('/studio/api/write', 'POST', { kind, tone, topic, audience, change, previous: change ? script : '' });
+      const d = await request('/studio/api/write', 'POST', { kind, tone, topic, audience, change, previous: change ? script : '', want: change ? ['script'] : want });
       const w = d.written;
-      setHooks(w.hooks || []); setScript(w.script || ''); setOutline(w.outline || []); setSavedId(''); setTitle(w.title || topic.slice(0, 60)); setEditing(false);
+      if (change) { setHooks(w.hooks || []); setScript(w.script || ''); setOutline(w.outline || []); }
+      else { setHooks(w.hooks || []); setScript(w.script || ''); setOutline(w.outline || []); setAd(w.ad || null); setCaption(w.caption || null); setSavedId(''); setAsset(''); setPiece(want[0]); }
+      setTitle(w.title || topic.slice(0, 60)); setEditing(false); setFix(''); setRedo('');
       setView((w.hooks || []).length ? 'hooks' : 'script'); setWrote(true);
     } catch (e: any) { setProblem(e.message); } finally { setBusy(''); }
   };
@@ -431,14 +457,61 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
   const save = async () => {
     setBusy('save'); setProblem('');
     try {
-      const body = { title: title || topic.slice(0, 60) || 'Untitled script', kind, topic, hooks, script, outline };
+      const body = { title: title || topic.slice(0, 60) || 'Untitled script', kind, topic, hooks, script, outline, ad, caption };
       const d = savedId ? await request(`/studio/api/scripts/${savedId}`, 'PUT', body) : await request('/studio/api/scripts', 'POST', body);
-      setSavedId(d.script.id); newest.current = d.script.id; setFlash('Script saved.'); reload();
+      setSavedId(d.script.id); newest.current = d.script.id; setFlash('Saved.'); reload();
+      return d.script.id as string;
+    } catch (e: any) { setProblem(e.message); return ''; } finally { setBusy(''); }
+  };
+  /* Redo one piece, one of the fixed ways. Only that piece changes. */
+  const current = (k: string) => (k === 'script' ? script : k.startsWith('ad.') ? (ad ? ad[k.slice(3) as keyof Ad] : '') : caption ? caption[k.slice(8) as keyof Caption] : '');
+  const redoPiece = async (k: string, how: string) => {
+    setBusy(`redo:${k}`); setProblem('');
+    try {
+      const d = await request('/studio/api/rewrite', 'POST', { piece: k, how, current: current(k), topic, audience, tone });
+      if (k === 'script') setScript(d.text);
+      else if (k.startsWith('ad.')) setAd({ ...(ad || NO_AD), [k.slice(3)]: d.text });
+      else setCaption({ ...(caption || NO_CAP), [k.slice(8)]: d.text });
+      setRedo('');
     } catch (e: any) { setProblem(e.message); } finally { setBusy(''); }
   };
+  const copyText = async (t: string) => { try { await navigator.clipboard.writeText(t); setFlash('Copied.'); } catch { setProblem('Copy did not work in this browser. Select the words and copy them.'); } };
+  const saved = data.scripts.filter((x) => x.id === savedId)[0];
+  const image = saved ? saved.image || null : null;
+  const planner = data.planner;
+  /* The image is made in the member's ChatGPT. The tab is opened on the click itself, so the browser lets it through. */
+  const makeImage = async () => {
+    const tab = window.open('', '_blank');
+    const id = (await save()) || '';
+    if (!id) { if (tab) tab.close(); return; }
+    try { const d = await request(`/studio/api/scripts/${id}/image-ask`, 'POST', { shape }); if (tab) tab.location.href = d.url; else window.location.assign(d.url); setFlash('ChatGPT is making the image. It shows up here when it is saved.'); }
+    catch (e: any) { if (tab) tab.close(); setProblem(e.message); }
+  };
+  const plannerMode = async (draft: boolean) => { try { await request('/studio/api/planner/mode', 'PUT', { draft }); reload(); } catch (e: any) { setProblem(e.message); } };
+  const plannerConnect = async (locationId = '') => {
+    setBusy('planner'); setProblem('');
+    try { const d = await request('/studio/api/planner/connect', 'POST', { locationId }); setChoices(d.linked ? null : d.choices || []); if (d.linked) { setSubId(''); setFlash('Social Planner connected.'); } reload(); }
+    catch (e: any) { setProblem(e.message); } finally { setBusy(''); }
+  };
+  const sendDraft = async () => {
+    setBusy('draft'); setProblem('');
+    try { const id = (await save()) || ''; if (id) { await request(`/studio/api/scripts/${id}/draft`, 'POST', {}); setFlash('Draft saved in Social Planner.'); reload(); } }
+    catch (e: any) { setProblem(e.message); } finally { setBusy(''); }
+  };
+  useEffect(() => { if (image && piece !== 'image' && asset === 'image') { setPiece('image'); setAsset(''); } }, [image && image.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const has = { script: hooks.length > 0 || !!script, ad: !!ad, caption: !!caption };
+  const tabs = (['script', 'ad', 'caption'] as Piece[]).filter((k) => has[k]);
+  const anything = has.script || has.ad || has.caption;
+  const show: Piece | 'image' = piece === 'image' ? (image ? 'image' : tabs[0] || 'script') : has[piece] ? piece : tabs[0] || 'script';
+  const redoRow = (k: string) => redo === k && (
+    <div className="cs-redo"><b>Redo how?</b>{REDO_WAYS.map(([key, label]) => <button key={key} className="cs-seg" disabled={busy === `redo:${k}`} onClick={() => redoPiece(k, key)}>{label}</button>)}{busy === `redo:${k}` && <span className="cs-meta">Writing...</span>}</div>
+  );
+  const line = (k: string, label: string, value: string) => (
+    <div key={k}><span>{label}</span><p>{value || 'Not written'}</p><button className="cs-btn sm" disabled={!value} onClick={() => setRedo(redo === k ? '' : k)}>Redo</button><button className="cs-btn sm" disabled={!value} onClick={() => copyText(value)}>Copy</button>{redoRow(k)}</div>
+  );
   const removeSaved = async () => {
     if (!savedId || !window.confirm('Delete this saved script?')) return;
-    try { await request(`/studio/api/scripts/${savedId}`, 'DELETE'); setSavedId(''); setHooks([]); setScript(''); setOutline([]); reload(); } catch (e: any) { setProblem(e.message); }
+    try { await request(`/studio/api/scripts/${savedId}`, 'DELETE'); setSavedId(''); setHooks([]); setScript(''); setOutline([]); setAd(null); setCaption(null); reload(); } catch (e: any) { setProblem(e.message); }
   };
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(''), 4000); return () => clearTimeout(t); }, [flash]);
   const kindLabel = theKind ? theKind.label : '';
@@ -461,6 +534,10 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
             <div className="cs-tiles">
               {data.kinds.map((k) => <button key={k.key} className={'cs-tile' + (kind === k.key ? ' on' : '')} aria-pressed={kind === k.key} onClick={() => setKind(k.key)}><Icon n={KIND_ICON[k.key] || 'file'} /><span>{k.label}<small>{k.sub}</small></span></button>)}
             </div>
+            <div className="cs-lab">What are we writing?</div>
+            <div className="cs-segs">
+              {PIECE_LIST.map(([k, l]) => <button key={k} className={'cs-seg' + (want.includes(k) ? ' on' : '')} aria-pressed={want.includes(k)} onClick={() => setWant(want.includes(k) ? (want.length > 1 ? want.filter((x) => x !== k) : want) : PIECE_LIST.map((x) => x[0]).filter((x) => x === k || want.includes(x)))}>{l}</button>)}
+            </div>
             <label className="cs-lab" htmlFor="cs-topic">What's your message?</label>
             <textarea id="cs-topic" className="cs-area" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Couples counseling at our practice. Help couples who keep having the same fight book a first session." />
             <label className="cs-lab" htmlFor="cs-aud">Who is it for?</label>
@@ -470,13 +547,13 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
               {data.tones.map((t) => <button key={t.key} className={'cs-seg' + (tone === t.key ? ' on' : '')} aria-pressed={tone === t.key} onClick={() => setTone(t.key)}>{t.label}</button>)}
             </div>
             <p className="cs-privacy"><Icon n="shield" s={15} />Keep client names and details out of your content.</p>
-            <button className="cs-btn go full" disabled={topic.trim().length < 8 || writing} onClick={() => write()}><Icon n="sparkle" s={15} />{busy === 'write' ? 'Writing...' : 'Write script'}</button>
+            <button className="cs-btn go full" disabled={topic.trim().length < 8 || writing} onClick={() => write()}><Icon n="sparkle" s={15} />{busy === 'write' ? 'Writing...' : 'Write it'}</button>
           </div>
         </section>
 
         <section className="cs-panel cs-results">
           <div className="cs-ptop">
-            <Icon n="file" /><h2>Script workspace</h2>
+            <Icon n="file" /><h2>Workspace</h2>
             {data.scripts.length > 0 && (
               <select className="cs-in cs-pick" aria-label="Saved scripts" value={savedId} onChange={(e) => openSaved(e.target.value)}>
                 <option value="">Saved scripts ({data.scripts.length})</option>
@@ -484,20 +561,28 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
               </select>
             )}
           </div>
-          <div className="cs-ptabs" role="tablist">
-            {(['hooks', 'script', 'outline'] as const).map((k) => <button key={k} role="tab" aria-selected={view === k} className={'cs-ptab' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{k === 'hooks' ? 'Hooks' : k === 'script' ? 'Script' : 'Outline'}</button>)}
-          </div>
+          {(tabs.length > 1 || image || has.ad || has.caption) && (
+            <div className="cs-wtabs" role="tablist">
+              {tabs.map((k) => <button key={k} role="tab" aria-selected={show === k} className={show === k ? 'on' : ''} onClick={() => setPiece(k)}>{k === 'script' ? 'Script' : k === 'ad' ? 'Ad copy' : 'Caption'}</button>)}
+              {image && <button role="tab" aria-selected={show === 'image'} className={show === 'image' ? 'on' : ''} onClick={() => setPiece('image')}>Image</button>}
+            </div>
+          )}
+          {show === 'script' && (
+            <div className="cs-ptabs" role="tablist">
+              {(['hooks', 'script', 'outline'] as const).map((k) => <button key={k} role="tab" aria-selected={view === k} className={'cs-ptab' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{k === 'hooks' ? 'Hooks' : k === 'script' ? 'Script' : 'Outline'}</button>)}
+            </div>
+          )}
           <div className="cs-draft">
             {problem && <p className="cs-note">{problem}</p>}
-            {!hooks.length && !script && (
+            {!anything && (
               <div className="cs-emptybox">
                 <span className="cs-emptyicon"><Icon n="pen" s={28} /></span>
                 <h2>Your script shows up here</h2>
-                <p>{writing ? 'Writing your script...' : 'Fill in the brief and select Write script.'}</p>
+                <p>{writing ? 'Writing...' : 'Fill in the brief and select Write it.'}</p>
                 <button className="cs-btn" onClick={() => { setProblem(''); setPasteOpen(true); }}><Icon n="clipboard" />Paste script</button>
               </div>
             )}
-            {view === 'hooks' && hooks.length > 0 && (
+            {show === 'script' && view === 'hooks' && hooks.length > 0 && (
               <div className="cs-rowhead">
                 <div><h3>Opening hooks</h3><span className="cs-meta">{hooks.length} to choose from{wrote && data.voice ? ', written in your voice' : ''}</span></div>
                 {wrote && !savedId && script && (
@@ -509,38 +594,115 @@ function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
                 )}
               </div>
             )}
-            {view === 'hooks' && hooks.length > 0 && hooks.map((h, i) => (
+            {show === 'script' && view === 'hooks' && hooks.length > 0 && hooks.map((h, i) => (
               <div key={i} className="cs-hook">
                 <span className="cs-num">{i + 1}</span>
                 <p>{h}</p>
                 <button className="cs-btn sm" onClick={() => useHook(h)}>Use hook</button>
               </div>
             ))}
-            {view === 'script' && script && (
+            {show === 'script' && view === 'script' && script && (
               <>
                 <div className="cs-rowhead">
                   <div><h3>{title || 'Script'}</h3><span className="cs-meta">{kindLabel} · about {wordsIn(script)} words</span></div>
-                  {!editing ? <button className="cs-btn sm" onClick={() => { setDraft(script); setEditing(true); }}>Edit</button>
+                  {!editing ? <span className="cs-acts"><button className="cs-btn sm" onClick={() => setRedo(redo === 'script' ? '' : 'script')}>Redo</button><button className="cs-btn sm" onClick={() => { setDraft(script); setEditing(true); }}>Edit</button></span>
                     : <span className="cs-acts"><button className="cs-btn sm" onClick={() => setEditing(false)}>Cancel</button><button className="cs-btn go sm" onClick={() => { setScript(draft); setEditing(false); }}>Save</button></span>}
                 </div>
+                {redo === 'script' && !editing && <div className="cs-copyrows"><div className="only">{redoRow('script')}</div></div>}
                 {editing ? <textarea className="cs-area tall" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Script" />
                   : <div className="cs-script">{script.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div>}
               </>
             )}
-            {view === 'outline' && outline.length > 0 && <div className="cs-rowhead"><h3>Video outline</h3></div>}
-            {view === 'outline' && outline.length > 0 && outline.map((o, i) => (
+            {show === 'script' && view === 'outline' && outline.length > 0 && <div className="cs-rowhead"><h3>Video outline</h3></div>}
+            {show === 'script' && view === 'outline' && outline.length > 0 && outline.map((o, i) => (
               <div key={i} className="cs-out"><span className="cs-outn">{String(i + 1).padStart(2, '0')}</span><div><b>{o.title}</b><p>{o.detail}</p></div></div>
             ))}
-            {view !== 'hooks' && !(view === 'script' ? script : outline.length) && (hooks.length > 0 || script) && <p className="cs-empty">{view === 'script' ? 'No script yet. Choose Use hook to start one, or Edit to write it.' : 'No outline came with this script.'}</p>}
+            {show === 'ad' && ad && (
+              <>
+                <div className="cs-rowhead">
+                  <div><h3>{title || 'Ad copy'}</h3><span className="cs-meta">Ad copy · Meta ad</span></div>
+                  {fix !== 'ad' ? <button className="cs-btn sm" onClick={() => { setAdDraft(ad); setFix('ad'); setRedo(''); }}>Edit</button>
+                    : <span className="cs-acts"><button className="cs-btn sm" onClick={() => setFix('')}>Cancel</button><button className="cs-btn go sm" onClick={() => { setAd(adDraft); setFix(''); }}>Save</button></span>}
+                </div>
+                {fix === 'ad' ? (
+                  <div className="cs-fixrows">
+                    {AD_FIELDS.map(([k, l]) => <label key={k}>{l}<input className="cs-in" value={adDraft[k]} onChange={(e) => setAdDraft({ ...adDraft, [k]: e.target.value })} /></label>)}
+                  </div>
+                ) : <div className="cs-copyrows">{AD_FIELDS.map(([k, l]) => line(`ad.${k}`, l, ad[k]))}</div>}
+              </>
+            )}
+            {show === 'caption' && caption && (
+              <>
+                <div className="cs-rowhead">
+                  <div><h3>{title || 'Caption'}</h3><span className="cs-meta">Caption · {caption.text.length} characters</span></div>
+                  {fix !== 'caption' ? <button className="cs-btn sm" onClick={() => { setCapDraft(caption); setFix('caption'); setRedo(''); }}>Edit</button>
+                    : <span className="cs-acts"><button className="cs-btn sm" onClick={() => setFix('')}>Cancel</button><button className="cs-btn go sm" onClick={() => { setCaption(capDraft); setFix(''); }}>Save</button></span>}
+                </div>
+                {fix === 'caption' ? (
+                  <div className="cs-fixrows">
+                    <label>Caption<textarea className="cs-area" value={capDraft.text} onChange={(e) => setCapDraft({ ...capDraft, text: e.target.value })} /></label>
+                    <label>Hashtags<input className="cs-in" value={capDraft.hashtags} onChange={(e) => setCapDraft({ ...capDraft, hashtags: e.target.value })} /></label>
+                  </div>
+                ) : <div className="cs-copyrows">{line('caption.text', 'Caption', caption.text)}{line('caption.hashtags', 'Hashtags', caption.hashtags)}</div>}
+              </>
+            )}
+            {show === 'image' && image && (
+              <>
+                <div className="cs-rowhead">
+                  <div><h3>{title || 'Image'}</h3><span className="cs-meta">Image · {(data.shapes.filter((x) => x.key === image.shape)[0] || { label: image.shape }).label}</span></div>
+                  <span className="cs-acts cs-two"><button className="cs-btn sm" onClick={() => { setShape(image.shape); makeImage(); }}>Redo in ChatGPT</button><a className="cs-btn sm" href={image.download} download>Download</a></span>
+                </div>
+                <div className="cs-img">
+                  <img src={image.url} alt={`Image for ${title}`} />
+                  <div className="cs-facts">
+                    <div><span>Made</span><div>In ChatGPT · {day(image.at)}</div></div>
+                    <div><span>Goes with</span><div>{caption ? 'The caption on the Caption tab' : 'This script'}</div></div>
+                    <div><span>Social Planner</span><div>{saved && saved.planner ? `Draft saved · ${day(saved.planner.at)}` : planner.linked ? <button className="cs-btn sm" disabled={busy === 'draft'} onClick={sendDraft}>{busy === 'draft' ? 'Sending...' : 'Send draft'}</button> : 'Not connected'}</div></div>
+                  </div>
+                </div>
+              </>
+            )}
+            {show === 'script' && view !== 'hooks' && !(view === 'script' ? script : outline.length) && (hooks.length > 0 || script) && <p className="cs-empty">{view === 'script' ? 'No script yet. Choose Use hook to start one, or Edit to write it.' : 'No outline came with this script.'}</p>}
           </div>
-          {(hooks.length > 0 || script) && (
+          {anything && (
             <div className="cs-foot">
               <label className="cs-inline">Name<input className="cs-in" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
               <span className="cs-acts">
                 {savedId && <button className="cs-btn danger" onClick={removeSaved}>Delete</button>}
-                <button className="cs-btn" disabled={busy === 'save'} onClick={save}>{busy === 'save' ? 'Saving...' : 'Save script'}</button>
+                <button className="cs-btn" disabled={busy === 'save'} onClick={save}>{busy === 'save' ? 'Saving...' : 'Save'}</button>
                 <button className="cs-btn go wide" disabled={!script} onClick={() => setCopyOpen(true)}><Icon n="monitor" s={15} />Copy to teleprompter</button>
               </span>
+            </div>
+          )}
+          {anything && (
+            <div className="cs-asset">
+              <div className="cs-asset-row"><b>Create the asset too?</b>
+                <span className="cs-asset-pick">{([['video', 'Video'], ['image', 'Image'], ['none', 'Not now']] as const).map(([k, l]) => <button key={k} className={'cs-seg' + (asset === k ? ' on' : '')} aria-pressed={asset === k} onClick={() => setAsset(k)}>{l}</button>)}</span>
+              </div>
+              {asset === 'video' && (
+                <div className="cs-asset-row"><b>How</b>
+                  <span className="cs-asset-pick"><button className="cs-seg" disabled={!script} onClick={() => setCopyOpen(true)}>Record it</button><button className="cs-seg" onClick={goAi}>AI video</button></span>
+                </div>
+              )}
+              {asset === 'image' && (
+                <div className="cs-asset-row"><b>Shape</b>
+                  <span className="cs-asset-pick">{data.shapes.map((x) => <button key={x.key} className={'cs-seg' + (shape === x.key ? ' on' : '')} aria-pressed={shape === x.key} onClick={() => setShape(x.key)}>{x.label}</button>)}</span>
+                </div>
+              )}
+              {(asset === 'image' || asset === 'video') && planner.ready && (
+                <div className="cs-asset-row"><b>When it is done</b>
+                  <span className="cs-asset-pick"><button className={'cs-seg' + (planner.draft ? ' on' : '')} aria-pressed={planner.draft} onClick={() => plannerMode(true)}>Draft in Social Planner</button><button className={'cs-seg' + (!planner.draft ? ' on' : '')} aria-pressed={!planner.draft} onClick={() => plannerMode(false)}>Keep it here</button></span>
+                </div>
+              )}
+              {(asset === 'image' || asset === 'video') && planner.ready && planner.draft && !planner.linked && (
+                <div className="cs-asset-row"><b>Social Planner</b>
+                  {choices === null ? <button className="cs-btn sm" disabled={busy === 'planner'} onClick={() => plannerConnect()}>{busy === 'planner' ? 'Connecting...' : 'Connect Social Planner'}</button>
+                    : choices.length ? <span className="cs-asset-pick">{choices.map((c) => <button key={c.locationId} className="cs-seg" disabled={busy === 'planner'} onClick={() => plannerConnect(c.locationId)}>{c.name}</button>)}</span>
+                    : <span className="cs-asset-pick"><input className="cs-in" aria-label="Sub-account ID" placeholder="Sub-account ID" value={subId} onChange={(e) => setSubId(e.target.value)} /><button className="cs-btn sm" disabled={!subId.trim() || busy === 'planner'} onClick={() => plannerConnect(subId.trim())}>Connect</button></span>}
+                </div>
+              )}
+              {(asset === 'image' || asset === 'video') && planner.linked && planner.draft && <p className="cs-meta">Drafts go to {planner.linked.name}.</p>}
+              {asset === 'image' && <div className="cs-asset-row"><button className="cs-btn go" disabled={busy === 'save'} onClick={makeImage}>Make in ChatGPT</button></div>}
             </div>
           )}
           {flash && <p className="cs-flash">{flash}</p>}
@@ -1088,12 +1250,42 @@ const CSS = `
 .cs-status.on span{background:#22a06b}
 .cs-content{padding:30px 32px 40px;max-width:1400px;width:100%}
 .cs-loading{font-weight:600}
+/* Write: a tab a piece, Redo on every piece, the asset choice and the image (2026-12-21). */
+.cs-wtabs{display:flex;gap:4px;padding:14px 18px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.cs-wtabs button{padding:9px 18px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--bg);color:var(--ink);font-family:inherit;font-weight:600;font-size:13.5px;cursor:pointer}
+.cs-wtabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.cs-copyrows{display:grid;gap:10px;padding:4px 0 8px}
+.cs-copyrows>div{display:grid;grid-template-columns:110px minmax(0,1fr) 76px 76px;gap:10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.cs-copyrows>div.only{grid-template-columns:minmax(0,1fr)}
+.cs-copyrows>div>span{font-size:12.5px;font-weight:700;color:var(--soft)}
+.cs-copyrows p{margin:0!important;font-size:15px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}
+.cs-copyrows>div>button{width:76px!important;min-width:0!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box;justify-content:center}
+.cs-redo{grid-column:2 / -1;display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px;flex-wrap:wrap}
+.cs-copyrows>div.only .cs-redo{grid-column:1 / -1;border-top:0;padding-top:0}
+.cs-redo b{font-size:13px;margin-right:4px}
+.cs-redo button{min-width:96px}
+.cs-fixrows{display:grid;gap:8px;padding:4px 0 8px}
+.cs-fixrows label{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center;font-size:12.5px;font-weight:700;color:var(--soft)}
+.cs-fixrows .cs-area{min-height:86px}
+.cs-two .cs-btn{width:150px!important;min-width:0!important;padding-left:0!important;padding-right:0!important;text-align:center;text-decoration:none;justify-content:center;box-sizing:border-box}
+.cs-img{display:grid;grid-template-columns:280px minmax(0,1fr);gap:22px;padding:6px 0 10px;align-items:start}
+.cs-img img{width:100%;border-radius:12px;display:block;background:#13251f}
+.cs-facts{display:grid;gap:10px;min-width:0}
+.cs-facts>div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:11px 14px;align-items:center}
+.cs-facts span{font-size:12.5px;font-weight:700;color:var(--soft)}
+.cs-asset{margin:0 18px 18px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:12px;background:var(--bg)}
+.cs-asset-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.cs-asset-row>b{font-size:14px;min-width:150px}
+.cs-asset-pick{display:flex;gap:8px;flex:1;flex-wrap:wrap}
+.cs-asset-pick button{min-width:96px;flex:1}
+.cs-asset-pick .cs-in{flex:2;min-width:160px}
+@media (max-width:760px){.cs-copyrows>div{grid-template-columns:minmax(0,1fr) 76px 76px}.cs-copyrows>div>span{grid-column:1 / -1}.cs-redo{grid-column:1 / -1}.cs-img{grid-template-columns:minmax(0,1fr)}}
 /* Inside the Employees app (2026-12-21): the Employees sidebar is the only sidebar; this menu is folder tabs. */
 .cs.embed .cs-shell{grid-template-columns:minmax(0,1fr)}
 .cs.embed .cs-top{height:auto;align-items:flex-end;padding:14px 28px 0;position:static}
 .cs.embed .cs-status{margin-bottom:8px}
 .cs-tabs{display:flex;gap:4px;flex-wrap:wrap}
-.cs-tabs button{padding:10px 16px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--bg);color:var(--ink);font:600 13.5px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.cs-tabs button{padding:10px 16px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--bg);color:var(--ink);font-family:inherit;font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap}
 .cs-tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .cs-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 20px;flex-wrap:wrap}
 .cs-heading p{margin-top:6px!important;color:var(--soft);font-size:14px}
