@@ -4,6 +4,7 @@ import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
 import { ErrorLine, FolderTabs, Page } from "../ui";
 import CallsReport from "./CallsReport";
+import ExercisesReport from "./ExercisesReport";
 import { Bar, fmtDay } from "./shared";
 
 /**
@@ -24,7 +25,7 @@ export default function Report({ params }: { params: { id: string } }) {
   const { currentOrgId } = useTenant();
   const q = trpc.training.report.useQuery({ organizationId: currentOrgId, courseId }, { enabled: currentOrgId > 0 && courseId > 0, refetchInterval: 60_000 });
   const [open, setOpen] = React.useState<number | null>(null);
-  const [tab, setTab] = React.useState<"lessons" | "calls">("lessons");
+  const [tab, setTab] = React.useState<"lessons" | "exercises" | "calls">("lessons");
   const d = q.data;
   const people = d?.learners ?? [];
   const avg = (f: (p: (typeof people)[number]) => number | null) => {
@@ -39,8 +40,8 @@ export default function Report({ params }: { params: { id: string } }) {
       <ErrorLine error={q.error} />
       {q.isLoading && <div className="ld-empty">Loading...</div>}
       {d && (
-        <FolderTabs tabs={[{ key: "lessons", label: "Lessons and Quizzes" }, { key: "calls", label: "Practice Calls" }]} value={tab} onChange={setTab}>
-        {tab === "calls" ? <CallsReport orgId={currentOrgId} courseId={courseId} /> : (
+        <FolderTabs tabs={[{ key: "lessons", label: "Lessons and Quizzes" }, { key: "exercises", label: "Exercises" }, { key: "calls", label: "Practice Calls" }]} value={tab} onChange={setTab}>
+        {tab === "exercises" ? <ExercisesReport orgId={currentOrgId} courseId={courseId} /> : tab === "calls" ? <CallsReport orgId={currentOrgId} courseId={courseId} /> : (
         <div className="pc-report">
           <div className="tr-rsum">
             {([["Learners", String(people.length)], ["Average Complete", `${avg((p) => p.percent) ?? 0}%`], ["Average Quiz Score", score === null ? "None Yet" : `${score}%`], ["Total Time", span(people.reduce((n, p) => n + p.seconds, 0))]] as const).map(([label, n]) => (

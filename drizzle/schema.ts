@@ -4147,6 +4147,8 @@ export const trModules = sqliteTable(
     practice: text("practice").notNull().default(""),
     /** A spoken practice call for this lesson: JSON { prospect, situation, goal, skills: string[], minutes, passing, voice } or "" for none. */
     call: text("call").notNull().default(""),
+    /** A graded exercise on a practice screen (work/exercise.ts): JSON Exercise, or "" for none. */
+    exercise: text("exercise").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -4155,6 +4157,26 @@ export const trModules = sqliteTable(
 export type TrModule = typeof trModules.$inferSelect;
 
 /** One spoken practice call a learner made on a lesson: what was said, the recording and the score. The prospect is made up; no client information belongs here. */
+/** One try at a lesson's exercise: what the person did on the practice screen, graded check by check. */
+export const trExerciseAttempts = sqliteTable(
+  "tr_exercise_attempts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    courseId: integer("courseId").notNull(),
+    moduleId: integer("moduleId").notNull(),
+    userId: integer("userId").notNull(),
+    score: integer("score").notNull(),
+    passed: integer("passed", { mode: "boolean" }).notNull().default(false),
+    seconds: integer("seconds").notNull().default(0),
+    /** JSON { label, ok, detail }[] */
+    results: text("results").notNull().default("[]"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("tr_ex_user_idx").on(t.organizationId, t.courseId, t.userId), index("tr_ex_module_idx").on(t.moduleId, t.userId)]
+);
+export type TrExerciseAttempt = typeof trExerciseAttempts.$inferSelect;
+
 export const trCalls = sqliteTable(
   "tr_calls",
   {

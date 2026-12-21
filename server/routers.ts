@@ -6290,6 +6290,11 @@ export const appRouter = router({
         outline: view.modules.map((x) => ({ id: x.id, number: x.number, title: x.title, complete: x.complete })),
         module: { id: mod.id, number: row.number, title: mod.title, summary: mod.summary, videoUrl: mod.videoUrl, steps: tr.stepsOf(mod), practice: mod.practice, quiz: quiz ? { question: quiz.question, options: quiz.options } : null, call: await (async () => { const pc = await import("./work/practiceCalls"); return pc.shown(pc.setupFor(mod)); })() },
         mine: { lessonDone: row.lessonDone, quizPassed: row.quizPassed, complete: row.complete, practiceText: row.practiceText, practiceAt: row.practiceAt, stage: row.stage },
+        exercise: await (async () => {
+          const ex = await import("./work/exercise");
+          const x = ex.exerciseOf(mod);
+          return x ? { screen: ex.screenOf(x), ...ex.standing(input.organizationId, mod.id, ctx.user.id) } : null;
+        })(),
         nextModuleId: view.modules[i + 1]?.id ?? null,
         coach: coach ? { id: coach.id, name: coach.name, kind: coach.kind } : null,
       };
@@ -6447,7 +6452,9 @@ export const appRouter = router({
     addStarter: protectedProcedure.input(orgInput).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId, "admin");
       const tr = await import("./work/training");
-      return { id: tr.addStarter(input.organizationId, ctx.user.name || ctx.user.email, ctx.user.id).id };
+      const id = tr.addStarter(input.organizationId, ctx.user.name || ctx.user.email, ctx.user.id).id;
+      (await import("./work/exercise")).addBuiltIn(input.organizationId, id);
+      return { id };
     }),
     saveModule: protectedProcedure
       .input(
@@ -6533,6 +6540,35 @@ export const appRouter = router({
     calls: protectedProcedure.input(orgInput.extend({ moduleId: z.number().int() })).query(async ({ ctx, input }) => {
       await lessonFor(ctx, input.organizationId, input.moduleId);
       return (await import("./work/practiceCalls")).mine(input.organizationId, input.moduleId, ctx.user.id);
+    }),
+    /** Finish a try at a lesson's exercise: what the person did on the practice screen, graded here. */
+    exerciseSubmit: protectedProcedure
+      .input(orgInput.extend({ moduleId: z.number().int(), seconds: z.number().min(0).max(86_400), events: z.array(z.union([z.object({ t: z.literal("open"), tab: z.string().max(40) }), z.object({ t: z.literal("save"), tab: z.string().max(40), field: z.string().max(40), value: z.string().max(200) }), z.object({ t: z.literal("action"), action: z.string().max(40) }), z.object({ t: z.literal("note"), text: z.string().max(1000) }), z.object({ t: z.literal("answer"), question: z.string().max(40), option: z.number().int().min(0).max(9) })])).max(400) }))
+      .mutation(async ({ ctx, input }) => {
+        const mod = await lessonFor(ctx, input.organizationId, input.moduleId);
+        const got = (await import("./work/exercise")).submit(input.organizationId, mod, ctx.user.id, input.events, input.seconds);
+        if (!got) throw new TRPCError({ code: "NOT_FOUND", message: "This lesson has no exercise." });
+        return got;
+      }),
+    /** The Exercises tab of the course report, for the trainer and admins. */
+    exerciseReport: protectedProcedure.input(orgInput.extend({ courseId: z.number().int() })).query(async ({ ctx, input }) => {
+      const m = await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const c = tr.course(input.organizationId, input.courseId);
+      if (!c || c.archived) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+      if (RANK[m.role] < RANK.admin && c.trainerUserId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN", message: "Only the trainer and admins see this report." });
+      const ex = await import("./work/exercise");
+      const mods = tr.modules(input.organizationId, c.id);
+      return { ...(await ex.resultsFor(input.organizationId, c.id, tr.enrolled(input.organizationId, c.id))), lessons: mods.length, without: mods.filter((x) => !ex.exerciseOf(x) && !x.call).length };
+    }),
+    /** Give every lesson in a course that has none an exercise. The trainer and admins. */
+    addExercises: protectedProcedure.input(orgInput.extend({ courseId: z.number().int() })).mutation(async ({ ctx, input }) => {
+      const m = await requireMember(ctx, input.organizationId, "chat");
+      const tr = await import("./work/training");
+      const c = tr.course(input.organizationId, input.courseId);
+      if (!c || c.archived) throw new TRPCError({ code: "NOT_FOUND", message: "That course is gone." });
+      if (RANK[m.role] < RANK.admin && c.trainerUserId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN", message: "Only the trainer and admins add exercises." });
+      return (await import("./work/exercise")).addForCourse(input.organizationId, c.id);
     }),
     /** The Practice Calls tab of the course report, for the trainer and admins. */
     callReport: protectedProcedure.input(orgInput.extend({ courseId: z.number().int(), userId: z.number().int().optional(), moduleId: z.number().int().optional(), days: z.union([z.literal(7), z.literal(30)]).optional() })).query(async ({ ctx, input }) => {

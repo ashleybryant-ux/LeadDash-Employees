@@ -6,6 +6,7 @@ import { BottomNav, ErrorLine, Rail } from "../ui";
 import { Bar, Done } from "./shared";
 import PracticeCall from "./PracticeCall";
 import CoachChat from "./CoachChat";
+import Exercise from "./Exercise";
 
 /** One lesson: the video, the steps, a quick check and a practice task, with the course outline and the coach beside it. */
 export default function Lesson() {
@@ -106,7 +107,8 @@ export default function Lesson() {
               </section>
             )}
             {m.call && <PracticeCall orgId={currentOrgId} moduleId={moduleId} setup={m.call} coachName={d.coach?.name} startSignal={practiceNow} />}
-            {m.practice && (
+            {d.exercise && <Exercise orgId={currentOrgId} moduleId={moduleId} screen={d.exercise.screen} attempts={d.exercise.attempts} best={d.exercise.best} onChange={refresh} />}
+            {m.practice && !d.exercise && (
               <section className="ld-card tr-pad">
                 <div className="ld-between" style={{ flexWrap: "wrap", alignItems: "flex-start" }}>
                   <div style={{ flex: "1 1 320px", minWidth: 0 }}>
