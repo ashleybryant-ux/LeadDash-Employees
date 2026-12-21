@@ -102,9 +102,10 @@ function Days({ value, onChange }: { value: number[]; onChange?: (d: number[]) =
 const toDraft = (r: Section["rows"][number]): Draft => ({ key: `t${r.taskId}`, home: r.userId, orgId: r.orgId, taskId: r.taskId, name: r.name, userId: r.userId, goalType: r.goalType as GoalType, count: r.count, source: (r.source as Draft["source"]) ?? null, days: r.days, dueBy: r.dueBy, remindAt: r.remindAt, tell: r.tell as Tell });
 const same = (a: Draft, b: Draft) => JSON.stringify({ ...a, key: 0, home: 0 }) === JSON.stringify({ ...b, key: 0, home: 0 });
 
-export function TeamRespPage() {
+export function TeamRespPage({ orgId }: { orgId: number }) {
   const utils = trpc.useUtils();
-  const q = trpc.pj.team.useQuery(undefined, { refetchInterval: 60_000 });
+  // Only the workspace that is open: each business keeps its own responsibilities.
+  const q = trpc.pj.team.useQuery({ organizationId: orgId }, { refetchInterval: 60_000 });
   const save = trpc.pj.saveTeam.useMutation({ onSuccess: async () => { setEditing(null); await Promise.all([utils.pj.team.invalidate(), utils.pj.home.invalidate(), utils.pj.view.invalidate()]); } });
   const [editing, setEditing] = React.useState<Draft[] | null>(null);
   const [adding, setAdding] = React.useState(false);
@@ -169,10 +170,10 @@ export function TeamRespPage() {
         </div>
       )}
       <ErrorLine error={save.error} />
-      {tab === "dash" && !editing && <TeamDash />}
+      {tab === "dash" && !editing && <TeamDash orgId={orgId} />}
       {(tab === "resp" || editing) && (
       <>
-      {!editing && <EhrSetup />}
+      {!editing && <EhrSetup orgId={orgId} />}
       {!d.workspaces.length && <div className="gp-hcard"><div className="gp-hempty">Team Responsibilities is for workspace owners and admins.</div></div>}
       {d.workspaces.length > 0 && !sections.length && (
         <div className="gp-hcard"><div className="gp-hempty">No daily responsibilities yet. Add one to start.</div></div>

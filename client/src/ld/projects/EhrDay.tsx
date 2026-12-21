@@ -162,7 +162,7 @@ export function EhrTeam({ orgId, ehr }: { orgId: number; ehr: Ehr }) {
       <div className="gp-md-h">
         <div>
           <span className="ld-small gp-md-crumb">LeadDash EHR Tasks</span>
-          <h2 className="ld-hl gp-eh-who">{t.name ?? "Not assigned yet"}</h2>
+          <h2 className="ld-hl gp-eh-who">{t.name ?? (t.state === "notConnected" ? "Not connected" : "Not assigned yet")}</h2>
         </div>
         {t.cards.length > 0 && (
           <div className="gp-md-prog">
@@ -171,7 +171,11 @@ export function EhrTeam({ orgId, ehr }: { orgId: number; ehr: Ehr }) {
           </div>
         )}
       </div>
-      {!t.name ? (
+      {t.state === "notConnected" ? (
+        <div className="gp-hcard"><div className="gp-hempty">LeadDash EHR is not connected to this workspace. Connect it on Integrations.</div></div>
+      ) : t.state === "notRead" ? (
+        <div className="gp-hcard"><div className="gp-hempty">LeadDash EHR has not been read yet. Check the connection on Integrations.</div></div>
+      ) : !t.name ? (
         <div className="gp-hcard"><div className="gp-hempty">Assign these on Team Responsibilities.</div></div>
       ) : !t.cards.length ? (
         <div className="gp-hcard"><div className="gp-hempty">Nothing waiting in LeadDash EHR today.</div></div>

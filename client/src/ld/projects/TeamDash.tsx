@@ -121,11 +121,11 @@ function Tasks({ p }: { p: Person }) {
   );
 }
 
-export function TeamDash() {
+export function TeamDash({ orgId }: { orgId: number }) {
   const [range, setRange] = React.useState<Range>("week");
   const [who, setWho] = React.useState("");
   const [open, setOpen] = React.useState<string | null>(null);
-  const q = trpc.pj.teamDash.useQuery({ range }, { refetchInterval: 60_000, placeholderData: (prev) => prev });
+  const q = trpc.pj.teamDash.useQuery({ range, organizationId: orgId }, { refetchInterval: 60_000, placeholderData: (prev) => prev });
   const d = q.data;
   if (!d)
     return (

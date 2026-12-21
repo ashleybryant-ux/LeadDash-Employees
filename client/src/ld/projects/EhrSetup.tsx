@@ -107,8 +107,8 @@ function One({ s }: { s: Setup }) {
   );
 }
 
-export function EhrSetup() {
-  const q = trpc.pj.ehrSetup.useQuery();
+export function EhrSetup({ orgId }: { orgId: number }) {
+  const q = trpc.pj.ehrSetup.useQuery({ organizationId: orgId });
   if (!q.data?.length) return null;
   return <>{q.data.map((s) => <One key={s.orgId} s={s} />)}</>;
 }

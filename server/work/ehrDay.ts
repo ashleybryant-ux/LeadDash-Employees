@@ -316,10 +316,13 @@ export async function forHome(orgId: number, userId: number, mode: NameMode, now
   const cards = mine && b ? pick() : [];
   // An owner or admin sees the same cards on their own Home, under the name of the person working them, to look at only (2026-12-21).
   // With LeadDash EHR read and nobody assigned, Home says so instead of staying empty.
-  let team: { name: string | null; cards: Card[] } | null = null;
-  if (!mine && b && workday(today) && (await managersOf(orgId)).includes(userId)) {
+  // A practice workspace where LeadDash EHR is not connected, or has not been read yet, says that too.
+  let team: { name: string | null; cards: Card[]; state: "ok" | "unassigned" | "notConnected" | "notRead" } | null = null;
+  if (!mine && workday(today) && (await managersOf(orgId)).includes(userId)) {
     const who = cfg.userId ? (await membersOf(orgId)).find((m) => m.userId === cfg.userId)?.name ?? null : null;
-    team = { name: who, cards: cfg.userId ? pick().map((c) => ({ ...c, canAsk: false, canComplete: false, manual: false, lines: c.lines.map((l) => ({ ...l, done: null, remove: false })) })) : [] };
+    if (b) team = { name: who, state: cfg.userId ? "ok" : "unassigned", cards: cfg.userId ? pick().map((c) => ({ ...c, canAsk: false, canComplete: false, manual: false, lines: c.lines.map((l) => ({ ...l, done: null, remove: false })) })) : [] };
+    else if (await connection(orgId)) team = { name: who, state: "notRead", cards: [] };
+    else if ((await db.getOrganizationById(orgId))?.orgType === "healthcare") team = { name: who, state: "notConnected", cards: [] };
   }
   return { cards, toAnswer, team, tz: new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "shortGeneric" }).formatToParts(now).find((x) => x.type === "timeZoneName")?.value ?? "" };
 }
@@ -536,9 +539,9 @@ export function daysFor(orgId: number, from: string, to: string, tz: string) {
 }
 
 /** Team Responsibilities: the setup for every workspace this person runs that has LeadDash EHR connected. */
-export async function setupFor(userId: number) {
+export async function setupFor(userId: number, only?: number) {
   const out = [];
-  for (const o of await (await import("./pjResp")).managed(userId)) {
+  for (const o of await (await import("./pjResp")).managed(userId, only)) {
     // Every practice workspace gets the section, connected or not, so it can be found and set up ahead (2026-12-21).
     const connected = !!(await connection(o.id));
     if (!connected && (await db.getOrganizationById(o.id))?.orgType !== "healthcare") continue;

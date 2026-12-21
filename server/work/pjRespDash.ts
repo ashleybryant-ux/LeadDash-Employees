@@ -48,8 +48,8 @@ type Person = {
   days: Map<string, Day>; tasks: TaskLine[];
 };
 
-export async function dashboard(userId: number, range: Range, now = new Date()) {
-  const orgs = await managed(userId);
+export async function dashboard(userId: number, range: Range, now = new Date(), only?: number) {
+  const orgs = await managed(userId, only);
   const me = await db.getUserById(userId);
   const viewTz = me?.timezone || (orgs[0] ? await zoneOf(orgs[0].id) : "America/Chicago");
   const today = todayYmd(viewTz, now);
@@ -68,7 +68,7 @@ export async function dashboard(userId: number, range: Range, now = new Date()) 
   };
 
   // Today, from the same reading the Responsibilities tab shows.
-  const ov = await overview(userId);
+  const ov = await overview(userId, only);
   for (const s of ov.sections) {
     const p = person(s.orgId, s.orgName, s.userId, s.name);
     const hm = hmIn(now, s.tz);

@@ -697,7 +697,7 @@ export default function Projects() {
         ) : where.scope === "sidebar" ? (
           <SidebarPage orgId={currentOrgId} onDone={() => pick({ scope: "home" })} />
         ) : where.scope === "team" ? (
-          <div className="gp-canvas" style={{ display: "block" }}><TeamRespPage /></div>
+          <div className="gp-canvas" style={{ display: "block" }}><TeamRespPage orgId={currentOrgId} /></div>
         ) : where.scope === "activity" ? (
           <div className="gp-canvas" style={{ display: "block" }}><ActivityPage key={where.listId} orgId={currentOrgId} listId={where.listId} startLog={where.log} onOpenList={() => pick({ scope: "list", listId: where.listId, asList: true } as Where)} /></div>
         ) : (

@@ -240,6 +240,15 @@ describe("LeadDash EHR tasks on My Day", () => {
     const bare = await makeWorkspace("ehrday-bare");
     await caller(bare.owner).organizations.update({ id: bare.orgId, orgType: "healthcare" });
     expect(await caller(bare.owner).pj.ehrSetup()).toMatchObject([{ orgId: bare.orgId, connected: false, userName: null }]);
+    // Its owner's Home says why there is nothing to show (on a weekday).
+    expect((await day.forHome(bare.orgId, bare.owner.id, "show", now)).team).toMatchObject({ state: "notConnected", cards: [] });
+    // Each business keeps its own: asked for one workspace, only that one comes back, and never one the person doesn't run.
+    await db.addOrganizationMember({ organizationId: bare.orgId, userId: owner.id, role: "admin" });
+    expect((await me.pj.ehrSetup()).map((x) => x.orgId).sort()).toEqual([orgId, bare.orgId].sort());
+    expect((await me.pj.ehrSetup({ organizationId: orgId })).map((x) => x.orgId)).toEqual([orgId]);
+    expect((await me.pj.team({ organizationId: bare.orgId })).workspaces.map((w) => w.orgId)).toEqual([bare.orgId]);
+    expect((await me.pj.teamDash({ range: "today", organizationId: orgId })).people.every((p) => p.orgId === orgId)).toBe(true);
+    expect((await them.pj.ehrSetup({ organizationId: orgId }))).toEqual([]);
     // A task turned off on Team Responsibilities leaves My Day.
     const off = await me.pj.saveEhrSetup({ organizationId: orgId, userId: angela.id, watchUserId: owner.id, times: {}, off: ["charge"] });
     expect(off.timeRows.find((r) => r.key === "charge")!.on).toBe(false);

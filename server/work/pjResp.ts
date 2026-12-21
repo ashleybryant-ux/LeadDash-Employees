@@ -43,8 +43,9 @@ export type Row = {
 };
 
 /** The workspaces this person runs (owner or admin member). */
-export async function managed(userId: number) {
-  const orgs = await db.listOrganizationsForUser(userId);
+/** The workspaces this person runs. With `only`, just that one: each business keeps its own Team Responsibilities (2026-12-21). */
+export async function managed(userId: number, only?: number) {
+  const orgs = (await db.listOrganizationsForUser(userId)).filter((o) => !only || o.id === only);
   const out: { id: number; name: string }[] = [];
   for (const o of orgs) {
     const m = await db.getOrganizationMembership(o.id, userId);
@@ -78,10 +79,10 @@ function currentOf(orgId: number) {
 }
 
 /** The page: a section per person per workspace, with today's progress on each row. */
-export async function overview(userId: number) {
+export async function overview(userId: number, only?: number) {
   const daily = await import("./pjDaily");
   const act = await import("./pjActivity");
-  const orgs = await managed(userId);
+  const orgs = await managed(userId, only);
   const workspaces = [];
   const sections = [];
   for (const o of orgs) {

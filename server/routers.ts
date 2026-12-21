@@ -2496,7 +2496,7 @@ export const appRouter = router({
       return (await import("./work/ehrDay")).reachDone(input.organizationId, ctx.user.id, input.id);
     }),
     /** Team Responsibilities, Dashboard tab: today and a span of days for every workspace this person runs. Counts only. */
-    teamDash: protectedProcedure.input(z.object({ range: z.enum(["today", "week", "month", "90"]) })).query(async ({ ctx, input }) => (await import("./work/pjRespDash")).dashboard(ctx.user.id, input.range)),
+    teamDash: protectedProcedure.input(z.object({ range: z.enum(["today", "week", "month", "90"]), organizationId: z.number().int().optional() })).query(async ({ ctx, input }) => (await import("./work/pjRespDash")).dashboard(ctx.user.id, input.range, new Date(), input.organizationId)),
     /** The Dashboard on Team Responsibilities: what is waiting under each LeadDash EHR task today. Owners and admins. */
     ehrItems: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
       const m = await requireMember(ctx, input.organizationId);
@@ -2504,7 +2504,7 @@ export const appRouter = router({
       return (await import("./work/ehrDay")).itemsFor(input.organizationId, (await clientNamesFor(ctx, input.organizationId)).mode);
     }),
     /** LeadDash EHR tasks, set up on Team Responsibilities: who works them, whose calendar is checked, and each card's time. Owners and admins. */
-    ehrSetup: protectedProcedure.query(async ({ ctx }) => (await import("./work/ehrDay")).setupFor(ctx.user.id)),
+    ehrSetup: protectedProcedure.input(z.object({ organizationId: z.number().int().optional() }).optional()).query(async ({ ctx, input }) => (await import("./work/ehrDay")).setupFor(ctx.user.id, input?.organizationId)),
     saveEhrSetup: protectedProcedure
       .input(orgInput.extend({ userId: z.number().int().nullable(), watchUserId: z.number().int().nullable(), times: z.record(z.string(), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)), off: z.array(z.string().max(20)).max(12).optional(), tell: z.enum(["none", "missed"]).optional() }))
       .mutation(async ({ ctx, input }) => {
@@ -2742,7 +2742,8 @@ export const appRouter = router({
       return (await import("./work/projects")).comment(input.organizationId, input.taskId, input.body, pjActor(ctx), input.fileIds);
     }),
     /** Team Responsibilities: every person's daily responsibilities across the workspaces this person runs. */
-    team: protectedProcedure.query(async ({ ctx }) => (await import("./work/pjResp")).overview(ctx.user.id)),
+    /** Team Responsibilities for one workspace: each business keeps its own (2026-12-21). Without a workspace, every one the person runs. */
+    team: protectedProcedure.input(z.object({ organizationId: z.number().int().optional() }).optional()).query(async ({ ctx, input }) => (await import("./work/pjResp")).overview(ctx.user.id, input?.organizationId)),
     saveTeam: protectedProcedure
       .input(
         z.object({
