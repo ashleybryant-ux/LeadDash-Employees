@@ -142,6 +142,8 @@ export async function notify(orgId: number, event: NotifyEvent, notice: Notice, 
   const people: User[] = (await db.notifyRecipients(orgId)).filter((p) => !opts.only || opts.only.includes(p.id));
   const pushIds: number[] = [];
   addPing(people.map((p) => p.id), { orgId, orgName: org?.name ?? "", event, title: notice.title, body: notice.body.slice(0, 240), url: notice.url });
+  // A task notice is kept too, so a person who was away sees it when they next open the app.
+  if (event === "task_assigned") db.addTaskNotices(orgId, people.map((p) => p.id), notice);
   for (const p of people) {
     const prefs = readPrefs(p.notifyPrefs);
     const wantPush = opts.channel === "push" ? true : prefs[event].push;

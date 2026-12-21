@@ -54,6 +54,7 @@ import {
   pressSettings,
   platformFindings,
   pushSubscriptions,
+  taskNotices,
   hrRoles,
   hrPeople,
   hrTeamItems,
@@ -1288,6 +1289,21 @@ export async function listTaskRuns(orgId: number, limit = 50) {
 // ==========================================
 // Push notifications
 // ==========================================
+
+/** Keeps a task notice for each person until they open Project Management in that workspace. */
+export function addTaskNotices(orgId: number, userIds: number[], n: { title: string; body: string; url: string }) {
+  for (const userId of userIds) getDb().insert(taskNotices).values({ organizationId: orgId, userId, title: n.title.slice(0, 200), body: n.body.slice(0, 240), url: n.url.slice(0, 300) }).run();
+}
+
+/** A person's own unread task notices, oldest first, in every workspace. */
+export function unreadTaskNotices(userId: number) {
+  return getDb().select().from(taskNotices).where(and(eq(taskNotices.userId, userId), isNull(taskNotices.readAt))).orderBy(taskNotices.id).limit(200).all();
+}
+
+/** Marks a person's own task notices in one workspace read. */
+export function readTaskNotices(userId: number, orgId: number) {
+  getDb().update(taskNotices).set({ readAt: new Date() }).where(and(eq(taskNotices.userId, userId), eq(taskNotices.organizationId, orgId), isNull(taskNotices.readAt))).run();
+}
 
 export async function listPushSubscriptions(userIds: number[]) {
   if (userIds.length === 0) return [];

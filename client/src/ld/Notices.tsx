@@ -22,6 +22,27 @@ export default function Notices() {
 
   React.useEffect(() => unlockSoundOnFirstTap(), []);
 
+  // Task notices that came while the person was away: they pop up once when the app opens,
+  // and the count on Project Management stays until Project Management is opened there.
+  const utils = trpc.useUtils();
+  const kept = trpc.account.taskNotices.useQuery(undefined, { refetchInterval: 20_000, refetchIntervalInBackground: true });
+  const read = trpc.account.readTaskNotices.useMutation({ onSuccess: () => utils.account.taskNotices.invalidate() });
+  const shownKept = React.useRef(false);
+  const onProjects = location.startsWith("/projects");
+  const unreadHere = kept.data?.byOrg.find((r) => r.orgId === currentOrgId)?.unread ?? 0;
+  React.useEffect(() => {
+    const d = kept.data;
+    if (!d || shownKept.current) return;
+    shownKept.current = true;
+    const missed = d.notices.filter((n) => !(onProjects && n.orgId === currentOrgId)).slice(-3);
+    if (!missed.length) return;
+    setToasts((t) => [...t, ...missed.map((n) => ({ id: -n.id, orgId: n.orgId, title: n.orgId === currentOrgId || !n.orgName ? n.title : `${n.title} · ${n.orgName}`, body: n.body, url: n.url, sounded: false }))]);
+    for (const n of missed) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== -n.id)), 12_000);
+  }, [kept.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    if (onProjects && currentOrgId > 0 && unreadHere > 0 && !read.isPending) read.mutate({ organizationId: currentOrgId });
+  }, [onProjects, currentOrgId, unreadHere]); // eslint-disable-line react-hooks/exhaustive-deps
+
   React.useEffect(() => {
     const d = q.data;
     if (!d) return;

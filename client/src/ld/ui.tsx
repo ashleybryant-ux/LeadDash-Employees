@@ -22,6 +22,13 @@ export function useEmployees() {
   return { ...q, list, byKind };
 }
 
+/** Task notices the person hasn't seen yet in this workspace: the count on Project Management. */
+export function useTaskNoticeCount() {
+  const { currentOrgId, chatOnly } = useTenant();
+  const q = trpc.account.taskNotices.useQuery(undefined, { enabled: !chatOnly, refetchInterval: 20_000, refetchIntervalInBackground: true });
+  return q.data?.byOrg.find((r) => r.orgId === currentOrgId)?.unread ?? 0;
+}
+
 export function useApprovalCount() {
   const { currentOrgId, chatOnly } = useTenant();
   const q = trpc.publishing.listApprovalQueue.useQuery({ organizationId: currentOrgId }, { enabled: currentOrgId > 0 && !chatOnly });
@@ -168,6 +175,7 @@ export type RailKey = "chats" | "training" | "bench" | "calendar" | "goals" | "p
 
 export function Rail({ active }: { active: RailKey }) {
   const count = useApprovalCount();
+  const taskNotices = useTaskNoticeCount();
   const { user, logout } = useAuth();
   const { chatOnly, currentOrg } = useTenant();
   const railUnread = useUnreadElsewhere();
@@ -195,7 +203,7 @@ export function Rail({ active }: { active: RailKey }) {
         {item("chats", "Chat", "/chats", railUnread.total)}
         {!chatOnly && item("training", "Training", "/training")}
         {!chatOnly && item("bench", "AI Team", "/bench")}
-        {!chatOnly && item("projects", "Project Management", "/projects")}
+        {!chatOnly && item("projects", "Project Management", "/projects", taskNotices)}
         {/* Content Studio opens inside this app, with this sidebar still there (2026-12-21). */}
         {!chatOnly && item("studio", "Content Studio", "/content-studio")}
         {!chatOnly && item("calendar", "Calendar", "/calendar")}
@@ -845,6 +853,7 @@ const MoreIcon = I(<><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r=
 
 export function BottomNav({ active }: { active: RailKey }) {
   const count = useApprovalCount();
+  const taskNotices = useTaskNoticeCount();
   const { chatOnly } = useTenant();
   const on = (k: RailKey) => (k === "more" ? ["training", "calendar", "goals", "tasks", "huddle", "activity", "brain", "workspace", "integrations", "team", "account", "more", "studio"].includes(active) : active === k);
   const item = (key: RailKey, label: string, href: string, icon: React.ReactNode, badge?: number) => (
@@ -869,7 +878,7 @@ export function BottomNav({ active }: { active: RailKey }) {
       {item("chats", "Chat", "/chats?list=1", Icons.chats)}
       {item("bench", "AI Team", "/bench", Icons.team)}
       {item("approvals", "Approvals", "/approvals", Icons.approvals, count)}
-      {item("projects", "Projects", "/projects", Icons.projects)}
+      {item("projects", "Projects", "/projects", Icons.projects, taskNotices)}
       {item("more", "More", "/more", MoreIcon)}
     </nav>
   );

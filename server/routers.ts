@@ -5614,6 +5614,24 @@ export const appRouter = router({
         return prefs;
       }),
 
+    /** The person's own unread task notices: a count for each workspace and the notices themselves. */
+    taskNotices: protectedProcedure.query(async ({ ctx }) => {
+      const rows = db.unreadTaskNotices(ctx.user.id);
+      const names = new Map<number, string>();
+      for (const id of Array.from(new Set(rows.map((r) => r.organizationId)))) names.set(id, (await db.getOrganizationById(id))?.name ?? "");
+      const counts = new Map<number, number>();
+      for (const r of rows) counts.set(r.organizationId, (counts.get(r.organizationId) ?? 0) + 1);
+      return {
+        byOrg: Array.from(counts.entries()).map(([orgId, unread]) => ({ orgId, unread })),
+        notices: rows.slice(-20).map((r) => ({ id: r.id, orgId: r.organizationId, orgName: names.get(r.organizationId) ?? "", title: r.title, body: r.body, url: r.url })),
+      };
+    }),
+    /** Opening Project Management in a workspace reads that workspace's task notices. */
+    readTaskNotices: protectedProcedure.input(z.object({ organizationId: z.number().int() })).mutation(async ({ ctx, input }) => {
+      db.readTaskNotices(ctx.user.id, input.organizationId);
+      return { ok: true };
+    }),
+
     /** New in-app notices since the last one the app saw, for the pop-up and the sound. */
     pings: protectedProcedure.input(z.object({ after: z.number().int().min(0) })).query(async ({ ctx, input }) => {
       return pingsFor(ctx.user.id, input.after);

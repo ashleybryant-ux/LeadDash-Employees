@@ -888,6 +888,26 @@ export type PortalLogin = typeof portalLogins.$inferSelect;
 // Push notifications
 // ==========================================
 
+/**
+ * A task notice kept until the person opens Project Management in that workspace,
+ * so someone who was away when a task was assigned still sees it (2026-12-21).
+ * Holds what the pop-up said: task names, days and times, never anything from a chart.
+ */
+export const taskNotices = sqliteTable(
+  "task_notices",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    userId: integer("userId").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    url: text("url").notNull(),
+    readAt: integer("readAt", { mode: "timestamp" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("task_notices_user_idx").on(t.userId, t.readAt)]
+);
+
 /** One row per browser or phone that turned on push. */
 export const pushSubscriptions = sqliteTable(
   "push_subscriptions",
