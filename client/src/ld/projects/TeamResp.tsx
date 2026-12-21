@@ -1,6 +1,7 @@
 import React from "react";
 import { trpc } from "@/lib/trpc";
 import { ErrorLine } from "../ui";
+import { zoneName } from "../meta";
 import { EhrSetup } from "./EhrSetup";
 import type { Outputs } from "../types";
 
@@ -120,7 +121,7 @@ export function TeamRespPage() {
   const personName = (orgId: number, id: number) => ws(orgId)?.people.find((p) => p.id === id)?.name ?? "Team member";
   // Sections: everyone with a responsibility, plus anyone added on this visit.
   const sections: { orgId: number; orgName: string; userId: number; name: string; meta: string; done: number; total: number }[] = [
-    ...d.sections.map((s) => ({ orgId: s.orgId, orgName: s.orgName, userId: s.userId, name: s.name, meta: `${s.orgName} · ${s.ownTz ? s.tz.replace(/_/g, " ").split("/").pop() + " time" : "Workspace time zone"} · ${s.rows.length} responsibilit${s.rows.length === 1 ? "y" : "ies"}`, done: s.done, total: s.total })),
+    ...d.sections.map((s) => ({ orgId: s.orgId, orgName: s.orgName, userId: s.userId, name: s.name, meta: `${s.orgName} · ${s.ownTz ? zoneName(s.tz) + " time" : "Workspace time zone"} · ${s.rows.length} responsibilit${s.rows.length === 1 ? "y" : "ies"}`, done: s.done, total: s.total })),
     ...extra.filter((x) => !d.sections.some((s) => s.orgId === x.orgId && s.userId === x.userId)).map((x) => ({ orgId: x.orgId, orgName: ws(x.orgId).name, userId: x.userId, name: personName(x.orgId, x.userId), meta: `${ws(x.orgId).name} · No responsibilities yet`, done: 0, total: 0 })),
   ];
   const startEdit = () => setEditing(d.sections.flatMap((s) => s.rows.map(toDraft)));
