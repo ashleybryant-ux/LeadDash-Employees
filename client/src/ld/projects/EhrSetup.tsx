@@ -16,7 +16,7 @@ const TIMES = Array.from({ length: 35 }, (_, i) => {
   return { v: `${String(h).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`, label: `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}` };
 });
 
-function One({ s, many }: { s: Setup; many: boolean }) {
+function One({ s }: { s: Setup }) {
   const utils = trpc.useUtils();
   const [edit, setEdit] = React.useState<{ userId: number | null; watchUserId: number | null; times: Record<string, string>; off: string[] } | null>(null);
   const save = trpc.pj.saveEhrSetup.useMutation({ onSuccess: async () => { await Promise.all([utils.pj.ehrSetup.invalidate(), utils.pj.home.invalidate()]); setEdit(null); } });
@@ -24,7 +24,7 @@ function One({ s, many }: { s: Setup; many: boolean }) {
   return (
     <section className="rs-card" aria-label="LeadDash EHR Tasks">
       <div className="rs-person">
-        <span className="rs-who"><b>LeadDash EHR Tasks</b><span>{many ? `${s.orgName} · ` : ""}On My Day, from LeadDash EHR</span></span>
+        <span className="rs-who"><b>LeadDash EHR Tasks</b><span>{s.orgName} · {s.userName ? `Assigned to ${s.userName}` : "Not assigned yet"}</span></span>
         {edit ? (
           <span className="ld-row">
             <button type="button" className="ld-btn" onClick={() => setEdit(null)}>Cancel</button>
@@ -35,6 +35,7 @@ function One({ s, many }: { s: Setup; many: boolean }) {
         )}
       </div>
       <div className="rs-eh">
+        {!s.connected && <div className="rs-eh-off">LeadDash EHR is not connected to this workspace. Connect it on Integrations.</div>}
         <div className="rs-eh-who">
           <label htmlFor={`eh-u-${s.orgId}`}>Assigned To</label>
           {edit ? (
@@ -96,5 +97,5 @@ function One({ s, many }: { s: Setup; many: boolean }) {
 export function EhrSetup() {
   const q = trpc.pj.ehrSetup.useQuery();
   if (!q.data?.length) return null;
-  return <>{q.data.map((s) => <One key={s.orgId} s={s} many={q.data.length > 1} />)}</>;
+  return <>{q.data.map((s) => <One key={s.orgId} s={s} />)}</>;
 }

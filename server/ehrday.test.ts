@@ -201,6 +201,10 @@ describe("LeadDash EHR tasks on My Day", () => {
     expect(s).toMatchObject({ userName: "Angela St. Ville", watchName: "Ashley Bryant" });
     expect(s.timeRows.find((r) => r.key === "file")!.text).toBe("9:30 AM");
     expect((await me.pj.ehrSetup()).map((x) => x.orgId)).toContain(orgId);
+    // A practice workspace that has not connected LeadDash EHR still shows the section, saying so.
+    const bare = await makeWorkspace("ehrday-bare");
+    await caller(bare.owner).organizations.update({ id: bare.orgId, orgType: "healthcare" });
+    expect(await caller(bare.owner).pj.ehrSetup()).toMatchObject([{ orgId: bare.orgId, connected: false, userName: null }]);
     // A task turned off on Team Responsibilities leaves My Day.
     const off = await me.pj.saveEhrSetup({ organizationId: orgId, userId: angela.id, watchUserId: owner.id, times: {}, off: ["charge"] });
     expect(off.timeRows.find((r) => r.key === "charge")!.on).toBe(false);

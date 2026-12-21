@@ -160,6 +160,7 @@ export function TeamRespPage() {
         )}
       </div>
       <ErrorLine error={save.error} />
+      {!editing && <EhrSetup />}
       {!d.workspaces.length && <div className="gp-hcard"><div className="gp-hempty">Team Responsibilities is for workspace owners and admins.</div></div>}
       {d.workspaces.length > 0 && !sections.length && (
         <div className="gp-hcard"><div className="gp-hempty">No daily responsibilities yet. Add one to start.</div></div>
@@ -261,7 +262,6 @@ export function TeamRespPage() {
           </section>
         );
       })}
-      {!editing && <EhrSetup />}
       {adding && <AddResp d={d} onClose={() => setAdding(false)} />}
       {addPerson && <AddPerson d={d} onPick={(orgId, userId) => { setExtra((x) => [...x, { orgId, userId }]); setAddPerson(false); }} onClose={() => setAddPerson(false)} />}
     </div>

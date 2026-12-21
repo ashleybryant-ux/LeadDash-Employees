@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import * as db from "../db";
 import { notify } from "../notify";
 import { partsIn } from "../employees/schedule";
-import { displayName, forScreen, formName, snapshotOf, type EhrDeskSession, type EhrSnapshot, type NameMode } from "../ehr";
+import { connection, displayName, forScreen, formName, snapshotOf, type EhrDeskSession, type EhrSnapshot, type NameMode } from "../ehr";
 import { todayYmd, zoneOf } from "./goals";
 import { clock, managersOf } from "./pjDaily";
 import { addDaysYmd, fmtYmd, parse } from "./projects";
@@ -385,8 +385,10 @@ export async function ehrDayTick(orgId: number, now = new Date()) {
 export async function setupFor(userId: number) {
   const out = [];
   for (const o of await (await import("./pjResp")).managed(userId)) {
-    if (!snapshotOf(o.id)) continue;
-    out.push({ orgId: o.id, orgName: o.name, ...(await settings(o.id)) });
+    // Every practice workspace gets the section, connected or not, so it can be found and set up ahead (2026-12-21).
+    const connected = !!(await connection(o.id));
+    if (!connected && (await db.getOrganizationById(o.id))?.orgType !== "healthcare") continue;
+    out.push({ orgId: o.id, orgName: o.name, ...(await settings(o.id)), connected });
   }
   return out;
 }
