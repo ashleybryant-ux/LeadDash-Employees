@@ -87,8 +87,9 @@ export async function settings(orgId: number) {
   };
 }
 
-export async function saveSettings(orgId: number, input: { userId: number | null; watchUserId: number | null; times: Record<string, string>; off?: string[] }) {
+export async function saveSettings(orgId: number, input: { userId: number | null; watchUserId: number | null; times: Record<string, string>; off?: string[] }, by?: { id: number; name: string }) {
   const people = await membersOf(orgId);
+  const before = configOf(orgId).userId ?? null;
   const ok = (id: number | null) => id === null || people.some((p) => p.userId === id);
   if (!ok(input.userId) || !ok(input.watchUserId)) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose someone on this workspace's team." });
   const times = { ...DEFAULT_TIMES };
@@ -98,7 +99,24 @@ export async function saveSettings(orgId: number, input: { userId: number | null
     times[k] = v;
   }
   db.work.setSetting(orgId, CFG, JSON.stringify({ userId: input.userId, watchUserId: input.watchUserId, times, gapMinutes: configOf(orgId).gapMinutes, off: input.off ? input.off.filter((k) => (CARD_KEYS as readonly string[]).includes(k)) : configOf(orgId).off }));
-  return settings(orgId);
+  const now = await settings(orgId);
+  // The person hears that these are theirs now, once, when they are first given them (2026-12-21).
+  // The task names and times only: nothing from a chart. Nobody is told about assigning themselves.
+  if (input.userId && input.userId !== before && input.userId !== by?.id) {
+    const off = new Set<string>(configOf(orgId).off ?? []);
+    const rows = now.timeRows.filter((r) => !off.has(r.key)).map((r) => ({ name: r.name, when: r.when, at: (now.times as Record<string, string>)[r.key] })).filter((r) => r.at);
+    if (rows.length) {
+      const first = [...rows].sort((a, b) => a.at.localeCompare(b.at))[0];
+      const who = by?.name ? String(by.name).trim().split(/\s+/)[0] : "";
+      await notify(orgId, "task_assigned", {
+        title: who ? `${who} assigned you LeadDash EHR Tasks` : "LeadDash EHR Tasks are assigned to you",
+        body: `${rows.length} ${rows.length === 1 ? "task is" : "tasks are"} on your My Day, the first due at ${clock(first.at)}. ${rows.map((r) => `${r.name}: ${r.when}, ${clock(r.at)}`).join(". ")}.`,
+        url: "/projects",
+        tag: "ehrday-assigned",
+      }, { only: [input.userId] }).catch(() => null);
+    }
+  }
+  return now;
 }
 
 // ==========================================

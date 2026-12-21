@@ -222,4 +222,25 @@ describe("LeadDash EHR tasks on My Day", () => {
     await read({ ...old, claims: [{ id: "c1", name: "Renee Tate", initials: "RT", dos: "2026-12-09", payer: "Aetna", status: "rejected", reason: "Rejected", fix: "", amountCents: 1, url: "https://ehr.leaddash.io/x", at: "" }] });
     expect((await day.forHome(orgId, angela.id, "show", now)).cards.map((c) => c.key)).toEqual(["denied", "calendar"]);
   });
+
+  it("tells the person once when LeadDash EHR Tasks are first assigned to them, with the task names and times only", async () => {
+    const ws = await makeWorkspace("ehrday-assign");
+    const angela = await makeUser("angela@ehrday-assign.test", "user", "Angela St. Ville");
+    await db.addOrganizationMember({ organizationId: ws.orgId, userId: angela.id, role: "member" });
+    const me = caller(ws.owner);
+    const seen = () => pingsFor(angela.id, 0).pings.filter((p) => /LeadDash EHR Tasks/.test(p.title));
+    await me.pj.saveEhrSetup({ organizationId: ws.orgId, userId: angela.id, watchUserId: null, times: {} });
+    expect(seen().length).toBe(1);
+    expect(seen()[0].title).toBe("Owner assigned you LeadDash EHR Tasks");
+    expect(seen()[0].body).toMatch(/^10 tasks are on your My Day, the first due at 8:30 AM\. Charge Today's Sessions: Weekdays, 8:30 AM\./);
+    // Saving again, or changing a time, says nothing more; neither does assigning yourself.
+    await me.pj.saveEhrSetup({ organizationId: ws.orgId, userId: angela.id, watchUserId: null, times: { file: "10:30" } });
+    expect(seen().length).toBe(1);
+    const mine = pingsFor(ws.owner.id, 0).pings.length;
+    await me.pj.saveEhrSetup({ organizationId: ws.orgId, userId: ws.owner.id, watchUserId: null, times: {} });
+    expect(pingsFor(ws.owner.id, 0).pings.length).toBe(mine);
+    // Given back to her after someone else had them, she hears again.
+    await me.pj.saveEhrSetup({ organizationId: ws.orgId, userId: angela.id, watchUserId: null, times: {} });
+    expect(seen().length).toBe(2);
+  });
 });

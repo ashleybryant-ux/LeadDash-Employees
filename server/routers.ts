@@ -2493,7 +2493,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const m = await requireMember(ctx, input.organizationId);
         if (m.role !== "owner" && m.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only an owner or admin can change this." });
-        return (await import("./work/ehrDay")).saveSettings(input.organizationId, input);
+        return (await import("./work/ehrDay")).saveSettings(input.organizationId, input, { id: ctx.user.id, name: ctx.user.name || "" });
       }),
     /** Find time: a time to show for one task, before anything is saved. */
     findTime: protectedProcedure
