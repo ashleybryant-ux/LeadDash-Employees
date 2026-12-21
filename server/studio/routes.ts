@@ -7,6 +7,8 @@ import { connectorUrl } from "./connector";
 import * as A from "./account";
 import * as V from "./video";
 import * as P from "./platform";
+import { writeScript } from "./writer";
+import { authenticateRequest } from "../_core/context";
 
 /**
  * Content Studio (2026-12-20): the screen at /studio and its calls.
@@ -79,7 +81,9 @@ const needStorage = () => { if (!storage.ready()) throw new Fail(503, "Video sto
 
 /* ---------------- the calls ---------------- */
 const whoOf = (p: Pass): V.Who => ({ loc: String(p.loc), name: R.text(p.user.name || "", 120), email: R.text(p.user.email || "", 200), staff: String(p.loc).startsWith("ld-staff-") });
-export async function call(p: Pass, name: string, body: any) {
+export type CallDeps = { write?: typeof writeScript };
+const today = () => new Date().toISOString().slice(0, 10);
+export async function call(p: Pass, name: string, body: any, deps: CallDeps = {}) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
   const loc = String(p.loc);
   const me = String(p.user.id);
@@ -93,6 +97,9 @@ export async function call(p: Pass, name: string, body: any) {
         tones: R.TONES.map((t) => ({ key: t.key, label: t.label, words: t.words })),
         settings: { emailReminders: e.settings.emailReminders !== false, captionsReady: !!ENV.assemblyAiKey },
         connectorUrl: connectorUrl(),
+        voice: e.voice || null,
+        voiceFields: R.VOICE_FIELDS.map((f) => ({ key: f.key, label: f.label })),
+        writesLeft: Math.max(0, R.WRITES_A_DAY - (e.writes && e.writes.day === today() ? e.writes.n : 0)),
         connections: S.forPractice(loc).filter((c) => p.admin || c.userId === me).map((c) => S.view(c, me)),
         scripts: e.scripts.slice().sort((x, y) => String(y.savedAt).localeCompare(String(x.savedAt))),
         videos: e.videos.filter((v) => v.status === "ready").sort((x, y) => String(y.uploadedAt).localeCompare(String(x.uploadedAt))).map(view),
@@ -105,6 +112,33 @@ export async function call(p: Pass, name: string, body: any) {
         if (typeof b.emailReminders === "boolean") e.settings.emailReminders = b.emailReminders;
       });
       return { saved: true };
+    }
+    /* Written here, on the Write tab, in the member's voice (2026-12-21). Nothing is saved until they select Save script. */
+    case "write": {
+      const topic = R.text(b.topic, 1200);
+      if (topic.length < 8) throw new Fail(400, "Say what the video is about first.");
+      const e = S.entry(loc);
+      const used = e.writes && e.writes.day === today() ? e.writes.n : 0;
+      if (used >= R.WRITES_A_DAY) throw new Fail(429, `That is ${R.WRITES_A_DAY} scripts today. Write more tomorrow, or select Paste script.`, "WRITES");
+      const ask = { kind: R.kindOf(b.kind) ? String(b.kind) : "ad", tone: String(b.tone || "warm"), topic, audience: R.text(b.audience, 300), change: R.CHANGES[String(b.change || "")] ? String(b.change) : "", previous: b.change ? String(b.previous || "").slice(0, 6000) : "" };
+      let out;
+      try {
+        out = await (deps.write || writeScript)(ask, e.voice || null);
+      } catch (err: any) {
+        console.error(`[content-studio] write: ${String(err && err.message).slice(0, 200)}`);
+        throw new Fail(503, "The script could not be written right now. Try again in a minute.", "WRITER");
+      }
+      S.change(loc, (x) => { x.writes = { day: today(), n: (x.writes && x.writes.day === today() ? x.writes.n : 0) + 1 }; });
+      const dashes = (s: unknown) => String(s === undefined || s === null ? "" : s).replace(/\s*[\u2013\u2014]\s*/g, ", ");
+      const written = R.readScript({ title: dashes(out && out.title), kind: ask.kind, topic, hooks: Array.isArray(out && out.hooks) ? out.hooks.map(dashes) : [], script: dashes(out && out.script), outline: Array.isArray(out && out.outline) ? out.outline.map((o: any) => ({ title: dashes(o && o.title), detail: dashes(o && o.detail) })) : [] });
+      if (!written.script && !written.hooks.length) throw new Fail(503, "The script came back empty. Try again.", "WRITER");
+      return { written: { ...written, hooks: written.hooks.slice(0, 5) }, voice: !!e.voice, writesLeft: Math.max(0, R.WRITES_A_DAY - used - 1) };
+    }
+    case "voiceSave": {
+      const v = R.readVoice(b, "screen");
+      if (!v) throw new Fail(400, "Fill in at least one line.");
+      S.change(loc, (e) => { e.voice = v; });
+      return { voice: v };
     }
     case "disconnect": {
       const c = S.find(String(b.id || ""));
@@ -316,12 +350,12 @@ export async function sweep(now = Date.now(), mail: (to: string, subject: string
 }
 
 /** The screen's routes. Each one is a call for the signed-in member, whose own Content Studio is the only one it reaches. */
-export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMember; mail?: typeof sendEmail } = {}) {
+export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMember; mail?: typeof sendEmail; write?: typeof writeScript } = {}) {
   const door = A.requireMember(deps.lookup);
   const passOf = (req: A.StudioRequest): Pass => ({ loc: req.member!.key, user: { id: req.member!.key, email: req.member!.email, name: req.member!.name }, admin: true });
   const answer = async (req: A.StudioRequest, res: Response, name: string, body: unknown) => {
     try {
-      res.json({ success: true, ...((await call(passOf(req), name, body)) as object) });
+      res.json({ success: true, ...((await call(passOf(req), name, body, { write: deps.write })) as object) });
     } catch (err) {
       if (err instanceof Fail || err instanceof V.Fail) return res.status(err.status).json({ success: false, error: err.message, code: err.code || undefined });
       console.error("[content-studio] call failed:", err instanceof Error ? err.message : err);
@@ -352,11 +386,26 @@ export function registerStudio(app: Express, deps: { lookup?: typeof A.lookupMem
     if (!session) return res.status(400).json({ success: false, error: "That code did not work. Check it, or send a new one." });
     res.json({ success: true, session });
   });
-  app.get("/studio/api/me", door, (req: A.StudioRequest, res) => res.json({ success: true, name: req.member!.name, email: req.member!.email }));
+  /* A person already signed in to the Employees app opens Content Studio with no second sign-in (2026-12-21).
+   * The Employees session cookie is read here and nowhere else in Content Studio; the answer is this person's own pass. */
+  app.post("/studio/api/sign-in/employees", express.json({ limit: "1kb" }), async (req, res) => {
+    try {
+      const { user } = await authenticateRequest(req as any);
+      const m = user ? await A.employeeMember(user.id) : null;
+      if (!m) return res.status(401).json({ success: false, error: "Sign in to Content Studio.", code: "SIGN_IN" });
+      res.json({ success: true, session: A.sessionFor(m) });
+    } catch (e: any) {
+      console.error(`[content-studio] employees sign-in: ${String(e && e.message).slice(0, 200)}`);
+      res.status(503).json({ success: false, error: "Sign-in is not available right now. Try again in a few minutes." });
+    }
+  });
+  app.get("/studio/api/me", door, (req: A.StudioRequest, res) => res.json({ success: true, name: req.member!.name, email: req.member!.email, employees: A.isEmployeeKey(req.member!.key) }));
 
   route("get", "", "screen", () => ({}));
   route("put", "/settings", "settings", (req) => req.body, "20kb");
   route("delete", "/connections/:id", "disconnect", id);
+  route("post", "/write", "write", (req) => req.body, "40kb");
+  route("put", "/voice", "voiceSave", (req) => req.body, "20kb");
   route("post", "/scripts", "scriptSave", (req) => req.body);
   route("put", "/scripts/:id", "scriptUpdate", withId);
   route("delete", "/scripts/:id", "scriptDelete", id);

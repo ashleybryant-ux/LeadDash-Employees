@@ -120,6 +120,24 @@ export const TOOLS = [
     annotations: { title: "Save a script to Content Studio", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
+    name: "get_voice_profile",
+    title: "Get the member's voice profile",
+    description: "The member's voice profile in Content Studio: how they sound on camera, who they talk to, words they use, words they avoid and how they end a video. Content Studio writes their scripts from it.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: ro("Get the member's voice profile"),
+  },
+  {
+    name: "save_voice_profile",
+    title: "Save the member's voice profile",
+    description: "Save the member's voice profile to Content Studio, which then writes their scripts on its own Write tab in that voice. Write it from what you already know about the member, their practice and how they write, and show it to them first. Use it when the member asks to set up or update their voice in Content Studio. Never put a client's name or details in it. No em dashes.",
+    inputSchema: {
+      type: "object",
+      properties: Object.fromEntries(R.VOICE_FIELDS.map((f) => [f.key, { type: "string", description: f.hint }])),
+      required: ["sound"],
+    },
+    annotations: { title: "Save the member's voice profile", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: "list_scripts",
     title: "List saved scripts",
     description: "List the scripts saved in the member's Content Studio, newest first, with their ids.",
@@ -284,6 +302,16 @@ export async function runTool(name: string, args: any, who: Who, deps: { picture
       const saved: R.Script = { ...s, id: S.uid("scr"), savedAt: new Date().toISOString(), savedBy: by, source: who.app };
       S.change(loc, (e) => { e.scripts = [saved, ...e.scripts].slice(0, 500); });
       return ok(`Saved "${saved.title}" to Content Studio. To record it, open Content Studio (${studioLink()}), choose the script under Saved scripts and press Copy to teleprompter.`, { script: brief(saved), link: studioLink() });
+    }
+    case "get_voice_profile": {
+      const v = S.entry(loc).voice || null;
+      return v ? ok(R.voiceText(v), { voice: v }) : ok("No voice profile is saved in Content Studio yet.", { voice: null });
+    }
+    case "save_voice_profile": {
+      const v = R.readVoice(a, who.app === "chatgpt" || who.app === "claude" ? who.app : "screen");
+      if (!v) return bad("Nothing to save: say how the member sounds.");
+      S.change(loc, (e) => { e.voice = v; });
+      return ok(`Saved the voice profile to Content Studio. Scripts written on the Write tab (${studioLink()}) now use it.`, { voice: v, link: studioLink() });
     }
     case "list_scripts": {
       const q = R.text(a.search, 100).toLowerCase();
@@ -474,7 +502,7 @@ export type Check = { on: boolean };
 /** Is the member still on Growth? null if the LeadDash platform did not answer. */
 export async function askPlatform(c: S.Connection, lookup: typeof A.lookupMember = A.lookupMember): Promise<Check | null> {
   try {
-    const m = await lookup(c.userEmail);
+    const m = await A.memberNow(c.locationId, c.userEmail, lookup);
     return { on: !!m && m.key === c.locationId };
   } catch {
     return null;

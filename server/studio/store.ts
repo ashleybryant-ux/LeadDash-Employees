@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { and, eq, lt } from "drizzle-orm";
 import { getDb } from "../db";
 import { studioClients, studioConnections, studioPractices, studioRefresh } from "../../drizzle/schema";
-import type { Script, Word } from "./rules";
+import type { Script, Voice, Word } from "./rules";
 
 /**
  * Content Studio: the record (2026-12-20).
@@ -36,7 +36,7 @@ export type Ai = {
   episodes?: Record<string, Record<string, any>>;
   platform?: { locationId: string; userId: string; name?: string; linkedAt: string } | null;
 };
-export type Entry = { settings: Settings; scripts: Script[]; videos: Video[]; ai?: Ai };
+export type Entry = { settings: Settings; scripts: Script[]; videos: Video[]; ai?: Ai; voice?: Voice | null; writes?: { day: string; n: number } };
 
 const blank = (): Entry => ({ settings: {}, scripts: [], videos: [] });
 function readRow(locationId: string): Entry {
@@ -44,7 +44,7 @@ function readRow(locationId: string): Entry {
   if (!row) return blank();
   try {
     const d = JSON.parse(row.data) || {};
-    return { settings: d.settings || {}, scripts: d.scripts || [], videos: d.videos || [], ...(d.ai ? { ai: d.ai } : {}) };
+    return { settings: d.settings || {}, scripts: d.scripts || [], videos: d.videos || [], ...(d.ai ? { ai: d.ai } : {}), ...(d.voice ? { voice: d.voice } : {}), ...(d.writes ? { writes: d.writes } : {}) };
   } catch {
     return blank();
   }

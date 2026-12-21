@@ -18,7 +18,12 @@ async function post(path: string, body: unknown, session = '') {
   if (!r.ok || d.success === false) { const e: any = new Error(d.error || 'That did not work. Try again.'); e.code = d.code; throw e; }
   return d;
 }
-async function whoIs(session: string): Promise<{ name: string; email: string } | null> {
+type Me = { name: string; email: string; employees?: boolean };
+/* A person signed in to the Employees app opens Content Studio with no second sign-in (2026-12-21). */
+async function fromEmployees(): Promise<string> {
+  try { const d = await post('/studio/api/sign-in/employees', {}); return String(d.session || ''); } catch { return ''; }
+}
+async function whoIs(session: string): Promise<Me | null> {
   if (!session) return null;
   const r = await fetch('/studio/api/me', { headers: { Authorization: `Bearer ${session}` } }).catch(() => null);
   if (!r || !r.ok) return null;
@@ -105,6 +110,7 @@ function Connect() {
             <li>Read the LeadDash writing guide</li>
             <li>Save scripts to your Content Studio and change them</li>
             <li>Read your saved scripts</li>
+            <li>Save your voice profile, which Content Studio writes your scripts from</li>
             <li>See your Content Studio video names and transcripts</li>
           </ul>
           <p className="st-small">It cannot see anything else in your LeadDash accounts, and it cannot delete anything. Keep client names and details out of what you write. You can disconnect it any time in Content Studio, Settings.</p>
@@ -120,9 +126,23 @@ function Connect() {
 
 function Studio() {
   const [session, setSession] = useState(read());
-  const [me, setMe] = useState<{ name: string; email: string } | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
   const [checking, setChecking] = useState(true);
-  useEffect(() => { setChecking(true); whoIs(session).then((m) => { setMe(m); setChecking(false); }); }, [session]);
+  const tried = React.useRef(false);
+  useEffect(() => {
+    let off = false;
+    setChecking(true);
+    (async () => {
+      const m = await whoIs(session);
+      if (off) return;
+      if (m || tried.current) { setMe(m); setChecking(false); return; }
+      tried.current = true;
+      const s = await fromEmployees();
+      if (off) return;
+      if (s) { keep(s); setSession(s); } else { setMe(null); setChecking(false); }
+    })();
+    return () => { off = true; };
+  }, [session]);
   useEffect(() => {
     const out = () => { setSession(''); setMe(null); };
     window.addEventListener('ld-studio-signed-out', out);

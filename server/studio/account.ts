@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import { ENV } from "../_core/env";
 import { sendEmail } from "../_core/email";
 import * as S from "./store";
+import * as db from "../db";
 
 /**
  * Who may use Content Studio, and their sign-in (2026-12-20).
@@ -29,6 +30,13 @@ import * as S from "./store";
  * Each member's Content Studio is their own, keyed by their contact
  * ("ld-<contact id>"; staff "ld-staff-<hash>"): scripts, videos and
  * connections never cross from one member to another.
+ *
+ * In the Employees app (2026-12-21, Ashley: "just add to the employees app"):
+ * Content Studio is in the Employees app's menu, and a person signed in there
+ * opens it with no second sign-in. Their Content Studio is their own too,
+ * keyed by their Employees user ("emp-u<id>"). They stay in for as long as
+ * they are a person in the Employees app (a member of a workspace, or LeadDash
+ * staff); the Growth tag is not asked of them.
  */
 
 export const GROWTH_TAG = "growth customer";
@@ -62,6 +70,22 @@ export async function lookupMember(email: string, fetcher: typeof fetch = fetch)
   if (!tags.includes(GROWTH_TAG)) return null;
   const name = [c.firstName, c.lastName].filter(Boolean).join(" ").trim() || String(c.contactName || c.companyName || e);
   return { key: `ld-${c.id}`, email: e, name: name.slice(0, 120), contactId: String(c.id) };
+}
+
+/* ---------------- people in the Employees app ---------------- */
+const EMP = /^emp-u(\d+)$/;
+export const isEmployeeKey = (key: unknown) => EMP.test(String(key || ""));
+/** The Content Studio member for a person in the Employees app, or null when they are no longer one. */
+export async function employeeMember(userId: number): Promise<Member | null> {
+  const u = await db.getUserById(Number(userId));
+  if (!u || !u.email) return null;
+  if (u.role !== "admin" && (await db.countMembershipsForUser(u.id)) === 0) return null;
+  return { key: `emp-u${u.id}`, email: low(u.email), name: String(u.name || u.email).slice(0, 120), contactId: "" };
+}
+/** The member as they stand now: a person in the Employees app by their user, anyone else by the Growth tag. */
+export async function memberNow(key: string, email: string, lookup: typeof lookupMember = lookupMember): Promise<Member | null> {
+  const m = EMP.exec(String(key || ""));
+  return m ? employeeMember(Number(m[1])) : lookup(email);
 }
 
 /* ---------------- codes ---------------- */
@@ -115,12 +139,13 @@ export function readSession(token: string): Member | null {
 const checked = new Map<string, { at: number; ok: boolean }>();
 /** Still on Growth, asked at most once an hour. If the platform cannot be asked, the last answer stands (a member is not locked out by an outage). */
 export async function stillMember(m: Member, lookup: typeof lookupMember = lookupMember) {
-  const had = checked.get(m.email);
+  const at = isEmployeeKey(m.key) ? m.key : m.email;
+  const had = checked.get(at);
   if (had && Date.now() - had.at < 3600_000) return had.ok;
   try {
-    const now = await lookup(m.email);
+    const now = await memberNow(m.key, m.email, lookup);
     const ok = !!now && now.key === m.key;
-    checked.set(m.email, { at: Date.now(), ok });
+    checked.set(at, { at: Date.now(), ok });
     return ok;
   } catch {
     return had ? had.ok : true;
@@ -135,7 +160,7 @@ export function requireMember(lookup?: typeof lookupMember) {
     const h = String(req.headers.authorization || "");
     const m = h.startsWith("Bearer ") ? readSession(h.slice(7)) : null;
     if (!m) return res.status(401).json({ success: false, error: "Sign in to Content Studio.", code: "SIGN_IN" });
-    if (!(await stillMember(m, lookup))) return res.status(403).json({ success: false, error: "Content Studio is part of the LeadDash Growth plan, and this account does not have it right now.", code: "NOT_GROWTH" });
+    if (!(await stillMember(m, lookup))) return res.status(403).json({ success: false, error: isEmployeeKey(m.key) ? "This sign-in to the Employees app has ended. Sign in there again." : "Content Studio is part of the LeadDash Growth plan, and this account does not have it right now.", code: "NOT_GROWTH" });
     req.member = m;
     next();
   };

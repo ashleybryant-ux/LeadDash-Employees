@@ -196,6 +196,8 @@ export function Rail({ active }: { active: RailKey }) {
         {!chatOnly && item("training", "Training", "/training")}
         {!chatOnly && item("bench", "AI Team", "/bench")}
         {!chatOnly && item("projects", "Project Management", "/projects")}
+        {/* Content Studio is its own page (/studio); a full page load opens it, signed in from here. */}
+        {!chatOnly && <a href="/studio?from=employees" className="ld-nav"><span className="gp-ell">Content Studio</span></a>}
         {!chatOnly && item("calendar", "Calendar", "/calendar")}
         {!chatOnly && item("goals", "Goals", "/goals")}
         {!chatOnly && item("huddle", "Huddle", "/huddle")}

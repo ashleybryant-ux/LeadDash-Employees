@@ -87,7 +87,9 @@ type Edit = { trimStart: number; trimEnd: number; removeFillers: boolean; remove
 type Video = { id: string; name: string; size: number; type: string; status: string; durationSec: number; width: number; height: number; uploadedAt: string | null; by: string; deletesAt: string | null; daysLeft: number; edited: { size: number; type: string; at: string } | null; edit: Edit | null; hasWords: boolean; transcript: string };
 type Settings = { emailReminders: boolean; captionsReady: boolean };
 type Conn = { id: string; app: 'chatgpt' | 'claude' | 'other'; appLabel: string; userName: string; mine: boolean; connectedAt: string; lastUsedAt: string | null };
-type Data = { admin: boolean; kinds: Kind[]; tones: Tone[]; settings: Settings; connectorUrl: string; connections: Conn[]; scripts: Script[]; videos: Video[]; storage: { ready: boolean; used: number; cap: number; keepDays: number } };
+type VoiceKey = 'sound' | 'audience' | 'use' | 'avoid' | 'close';
+type Voice = Record<VoiceKey, string> & { source: string; updatedAt: string };
+type Data = { admin: boolean; kinds: Kind[]; tones: Tone[]; settings: Settings; connectorUrl: string; voice: Voice | null; voiceFields: { key: VoiceKey; label: string }[]; writesLeft: number; connections: Conn[]; scripts: Script[]; videos: Video[]; storage: { ready: boolean; used: number; cap: number; keepDays: number } };
 type Word = { word: string; start: number; end: number };
 type Tab = 'write' | 'ai' | 'videos' | 'edit' | 'settings';
 
@@ -231,7 +233,7 @@ async function render(src: string, edit: Edit, words: Word[], duration: number, 
 }
 
 /* ============================================================ */
-export default function ContentStudio({ member, onSignOut }: { member?: { name: string; email: string }; onSignOut?: () => void }) {
+export default function ContentStudio({ member, onSignOut }: { member?: { name: string; email: string; employees?: boolean }; onSignOut?: () => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [problem, setProblem] = useState('');
   // Back from the LeadDash platform's Social Planner sign-in, or opened from a member's platform menu: start on Settings or AI Video Studio.
@@ -257,7 +259,6 @@ export default function ContentStudio({ member, onSignOut }: { member?: { name: 
   const openEdit = (id: string) => { setEditId(id); setTab('edit'); };
 
   const nav: [Tab, string, string][] = [['write', 'Write', 'pen'], ['ai', 'AI Video Studio', 'wand'], ['videos', 'Videos', 'film'], ['edit', 'Edit video', 'scissors'], ['settings', 'Settings', 'sliders']];
-  const mineApps = data ? ['ChatGPT', 'Claude'].filter((l) => data.connections.some((c) => c.mine && c.appLabel === l)) : [];
   const name = (member && (member.name || member.email)) || '';
   const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'LD';
   return (
@@ -276,18 +277,19 @@ export default function ContentStudio({ member, onSignOut }: { member?: { name: 
             </div>
             <div className="cs-plan"><Icon n="sparkle" s={15} />Growth plan</div>
             {member && <div className="cs-account"><span className="cs-avatar">{initials}</span><div><b>{member.name || member.email}</b><small>{member.email}</small></div></div>}
-            {onSignOut && <button className="cs-signout" onClick={onSignOut}><Icon n="out" s={15} />Sign out</button>}
+            {member && member.employees ? <a className="cs-signout" href="/chats" style={{ textDecoration: 'none' }}><Icon n="back" s={15} />Employees app</a>
+              : onSignOut && <button className="cs-signout" onClick={onSignOut}><Icon n="out" s={15} />Sign out</button>}
           </div>
         </aside>
         <main className="cs-main">
           <header className="cs-top">
             <div className="cs-crumb">Content Studio <Icon n="chev" s={14} /><b>{nav.filter((x) => x[0] === tab)[0][1]}</b></div>
-            {data && <button className={'cs-status' + (mineApps.length ? ' on' : '')} onClick={() => setTab('settings')}><span />{mineApps.length ? `${mineApps.join(' and ')} connected` : 'AI not connected'}<Icon n="chev" s={13} /></button>}
+            {data && <button className={'cs-status' + (data.voice ? ' on' : '')} onClick={() => setTab('settings')}><span />{data.voice ? 'Voice ready' : 'Voice not set up'}<Icon n="chev" s={13} /></button>}
           </header>
           <div className="cs-content">
             {!data ? (problem ? <p className="cs-note">{problem}</p> : <p className="cs-loading">Loading...</p>) : (
               <>
-                {tab === 'write' && <WriteTab data={data} reload={load} goSettings={() => setTab('settings')} />}
+                {tab === 'write' && <WriteTab data={data} reload={load} />}
                 {tab === 'ai' && <AiVideoStudio goSettings={() => setTab('settings')} goVideos={() => { load(); setTab('videos'); }} />}
                 {tab === 'videos' && <VideosTab data={data} reload={load} openEdit={openEdit} goSettings={() => setTab('settings')} />}
                 {tab === 'edit' && <EditTab data={data} reload={load} videoId={editId} pick={setEditId} goVideos={() => setTab('videos')} />}
@@ -306,19 +308,6 @@ const APPS: { key: 'chatgpt' | 'claude'; label: string; open: (q: string) => str
   { key: 'chatgpt', label: 'ChatGPT', open: (q) => `https://chatgpt.com/?q=${encodeURIComponent(q)}` },
   { key: 'claude', label: 'Claude', open: (q) => `https://claude.ai/new?q=${encodeURIComponent(q)}` },
 ];
-/* The ask, for ChatGPT or Claude. With the connector they read the
- * LeadDash writing guide and save; without it they answer under three
- * headings that Paste a script reads back. */
-function promptFor(kind: Kind | undefined, tone: Tone | undefined, topic: string, audience: string) {
-  return [
-    `Write a ${kind ? kind.label.toLowerCase() : 'video'} script for my practice: ${kind ? kind.length : 'a short video'}.`,
-    `Topic and goal: ${topic.trim()}`,
-    audience.trim() ? `Who it is for: ${audience.trim()}` : '',
-    `Tone: ${tone ? tone.words : 'warm'}.`,
-    'Use the LeadDash Content Studio connector: read the LeadDash writing guide first, then give me 5 hooks, the script and an outline. Save it to my Content Studio when I say I like it.',
-    'If you cannot use the connector, answer under three headings, HOOKS (numbered), SCRIPT, and OUTLINE (numbered, each "title: one sentence"), so I can paste it into Content Studio. Do not use em dashes.',
-  ].filter(Boolean).join('\n');
-}
 /* What ChatGPT or Claude wrote, pasted, read back into hooks, script and outline. */
 export function readPasted(raw: string): { hooks: string[]; script: string; outline: Outline[] } {
   const clean = (t: string) => t.replace(/\s*\u2014\s*/g, ', ').replace(/\*\*/g, '').trim();
@@ -376,12 +365,11 @@ function ConnectSteps({ app, url }: { app: 'chatgpt' | 'claude'; url: string }) 
     </ol>
   );
 }
-function WriteTab({ data, reload, goSettings }: { data: Data; reload: () => void; goSettings: () => void }) {
+function WriteTab({ data, reload }: { data: Data; reload: () => void }) {
   const [kind, setKind] = useState('ad');
   const [tone, setTone] = useState('warm');
   const [topic, setTopic] = useState('');
   const [audience, setAudience] = useState('');
-  const [how, setHow] = useState<'' | 'chatgpt' | 'claude'>('');
   const [hooks, setHooks] = useState<string[]>([]);
   const [script, setScript] = useState('');
   const [outline, setOutline] = useState<Outline[]>([]);
@@ -398,7 +386,6 @@ function WriteTab({ data, reload, goSettings }: { data: Data; reload: () => void
   const [flash, setFlash] = useState('');
   const newest = useRef<string>(data.scripts[0] ? data.scripts[0].id : '');
   const theKind = data.kinds.filter((k) => k.key === kind)[0];
-  const theTone = data.tones.filter((t) => t.key === tone)[0];
 
   const openSaved = useCallback((id: string) => {
     const s = data.scripts.filter((x) => x.id === id)[0]; if (!s) return;
@@ -419,12 +406,19 @@ function WriteTab({ data, reload, goSettings }: { data: Data; reload: () => void
     }
   }, [data.scripts]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const writeIn = async (app: typeof APPS[number]) => {
-    const q = promptFor(theKind, theTone, topic, audience);
-    await copyText(q);
-    window.open(app.open(q), '_blank', 'noopener');
-    setFlash(`Opened ${app.label}. The ask is copied too, if it is not already there.`);
+  /* Written here, in the member's voice. Shorter, More direct and Write again ask for another go on what is on the screen. */
+  const [wrote, setWrote] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const write = async (change = '') => {
+    setBusy(change || 'write'); setProblem('');
+    try {
+      const d = await request('/studio/api/write', 'POST', { kind, tone, topic, audience, change, previous: change ? script : '' });
+      const w = d.written;
+      setHooks(w.hooks || []); setScript(w.script || ''); setOutline(w.outline || []); setSavedId(''); setTitle(w.title || topic.slice(0, 60)); setEditing(false);
+      setView((w.hooks || []).length ? 'hooks' : 'script'); setWrote(true);
+    } catch (e: any) { setProblem(e.message); } finally { setBusy(''); }
   };
+  const writing = busy === 'write' || busy === 'shorter' || busy === 'direct' || busy === 'again';
   const usePasted = () => {
     const r = readPasted(pasted);
     if (!r.script && !r.hooks.length) { setProblem('Nothing to add. Paste the hooks and script from ChatGPT or Claude.'); return; }
@@ -447,14 +441,16 @@ function WriteTab({ data, reload, goSettings }: { data: Data; reload: () => void
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(''), 4000); return () => clearTimeout(t); }, [flash]);
   const kindLabel = theKind ? theKind.label : '';
 
-  const anyConnected = data.connections.some((c) => c.mine);
   const fromApp = (s: Script) => (s.source === 'claude' ? 'Claude' : s.source === 'chatgpt' ? 'ChatGPT' : '');
 
   return (
     <>
-      <Heading title="Create your next script" sub="Write it with your ChatGPT or Claude, then record it with the teleprompter.">
+      <Heading title="Create your next script" sub="Write it here, then record it with the teleprompter.">
         <button className="cs-btn" onClick={() => { setProblem(''); setPasteOpen(true); }}><Icon n="clipboard" />Paste script</button>
       </Heading>
+      {!data.voice && (
+        <div className="cs-callout top"><Icon n="sparkle" />Set up your voice so scripts sound like you.<button className="cs-btn sm go" onClick={() => setVoiceOpen(true)}>Set up voice</button></div>
+      )}
       <div className="cs-write">
         <section className="cs-panel cs-form">
           <div className="cs-ptop"><Icon n="brief" /><h2>Content brief</h2></div>
@@ -472,9 +468,7 @@ function WriteTab({ data, reload, goSettings }: { data: Data; reload: () => void
               {data.tones.map((t) => <button key={t.key} className={'cs-seg' + (tone === t.key ? ' on' : '')} aria-pressed={tone === t.key} onClick={() => setTone(t.key)}>{t.label}</button>)}
             </div>
             <p className="cs-privacy"><Icon n="shield" s={15} />Keep client names and details out of your content.</p>
-            <div className="cs-two">
-              {APPS.map((a) => <button key={a.key} className="cs-btn go" disabled={topic.trim().length < 8} onClick={() => writeIn(a)}><Icon n="sparkle" s={15} />Write in {a.label}</button>)}
-            </div>
+            <button className="cs-btn go full" disabled={topic.trim().length < 8 || writing} onClick={() => write()}><Icon n="sparkle" s={15} />{busy === 'write' ? 'Writing...' : 'Write script'}</button>
           </div>
         </section>
 
@@ -497,11 +491,22 @@ function WriteTab({ data, reload, goSettings }: { data: Data; reload: () => void
               <div className="cs-emptybox">
                 <span className="cs-emptyicon"><Icon n="pen" s={28} /></span>
                 <h2>Your script shows up here</h2>
-                <p>Press Write in ChatGPT or Write in Claude. Scripts you save there appear here on their own.</p>
+                <p>{writing ? 'Writing your script...' : 'Fill in the brief and select Write script.'}</p>
                 <button className="cs-btn" onClick={() => { setProblem(''); setPasteOpen(true); }}><Icon n="clipboard" />Paste script</button>
               </div>
             )}
-            {view === 'hooks' && hooks.length > 0 && <div className="cs-rowhead"><h3>Opening hooks</h3><span className="cs-meta">{hooks.length} to choose from</span></div>}
+            {view === 'hooks' && hooks.length > 0 && (
+              <div className="cs-rowhead">
+                <div><h3>Opening hooks</h3><span className="cs-meta">{hooks.length} to choose from{wrote && data.voice ? ', written in your voice' : ''}</span></div>
+                {wrote && !savedId && script && (
+                  <span className="cs-acts">
+                    <button className="cs-btn sm" disabled={writing} onClick={() => write('shorter')}>{busy === 'shorter' ? 'Writing...' : 'Shorter'}</button>
+                    <button className="cs-btn sm" disabled={writing} onClick={() => write('direct')}>{busy === 'direct' ? 'Writing...' : 'More direct'}</button>
+                    <button className="cs-btn sm" disabled={writing} onClick={() => write('again')}>{busy === 'again' ? 'Writing...' : 'Write again'}</button>
+                  </span>
+                )}
+              </div>
+            )}
             {view === 'hooks' && hooks.length > 0 && hooks.map((h, i) => (
               <div key={i} className="cs-hook">
                 <span className="cs-num">{i + 1}</span>
@@ -539,10 +544,7 @@ function WriteTab({ data, reload, goSettings }: { data: Data; reload: () => void
           {flash && <p className="cs-flash">{flash}</p>}
         </section>
       </div>
-      {!anyConnected && (
-        <div className="cs-callout"><Icon n="link" />Connect ChatGPT or Claude so the scripts they write save here.<button className="cs-btn sm" onClick={() => setHow('claude')}>How to connect</button><button className="cs-btn sm" onClick={goSettings}>Settings</button></div>
-      )}
-      {how && <ConnectDialog first={how} url={data.connectorUrl} onClose={() => setHow('')} />}
+      {voiceOpen && <VoiceDialog data={data} reload={reload} onClose={() => setVoiceOpen(false)} />}
       {copyOpen && <CopyModal text={script} label={`${kindLabel} · about ${wordsIn(script)} words`} onClose={() => setCopyOpen(false)} />}
       {pasteOpen && (
         <div className="cs-lb" role="dialog" aria-modal="true" aria-label="Paste a script">
@@ -865,6 +867,108 @@ function EditTab({ data, reload, videoId, pick, goVideos }: { data: Data; reload
   );
 }
 
+/* ---------------- Voice profile (2026-12-21) ----------------
+ * The member's ChatGPT or Claude is opened once, to write their voice profile
+ * and save it here through the connector. Or they type it themselves. Every
+ * script after that is written on the Write tab. */
+const VOICE_ASK = [
+  'Use the LeadDash Content Studio connector.',
+  'From what you already know about me, my practice and how I write and talk, write my voice profile: how I sound on camera, who I talk to, words I use, words I avoid, and how I end a video.',
+  'Show it to me, then save it to my Content Studio with save_voice_profile.',
+  'Leave out anything about a client. Do not use em dashes.',
+].join('\n');
+const blankVoice = (v: Voice | null): Record<VoiceKey, string> => ({ sound: v?.sound || '', audience: v?.audience || '', use: v?.use || '', avoid: v?.avoid || '', close: v?.close || '' });
+const voiceFrom = (v: Voice) => `${v.source === 'chatgpt' ? 'ChatGPT' : v.source === 'claude' ? 'Claude' : 'Typed here'}, ${day(v.updatedAt)}`;
+function VoiceFields({ fields, value, onChange }: { fields: Data['voiceFields']; value: Record<VoiceKey, string>; onChange: (v: Record<VoiceKey, string>) => void }) {
+  return (
+    <>
+      {fields.map((f) => (
+        <div key={f.key}><label htmlFor={`cs-voice-${f.key}`}>{f.label}</label><input id={`cs-voice-${f.key}`} className="cs-in cs-voicein" maxLength={600} value={value[f.key]} onChange={(e) => onChange({ ...value, [f.key]: e.target.value })} /></div>
+      ))}
+    </>
+  );
+}
+function VoiceDialog({ data, reload, onClose }: { data: Data; reload: () => void; onClose: () => void }) {
+  const mine = (k: string) => data.connections.filter((c) => c.mine && c.app === k)[0];
+  const [tab, setTab] = useState<'chatgpt' | 'claude' | 'own'>(mine('chatgpt') ? 'chatgpt' : mine('claude') ? 'claude' : 'chatgpt');
+  const [own, setOwn] = useState(blankVoice(data.voice));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [opened, setOpened] = useState(false);
+  const had = useRef(data.voice ? data.voice.updatedAt : '');
+  /* The profile ChatGPT or Claude saves shows up here by itself. */
+  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === 'visible') reload(); }, 5000); return () => clearInterval(t); }, [reload]);
+  useEffect(() => { if (data.voice && data.voice.updatedAt !== had.current) onClose(); }, [data.voice]); // eslint-disable-line react-hooks/exhaustive-deps
+  const app = APPS.filter((a) => a.key === tab)[0];
+  const conn = app ? mine(app.key) : undefined;
+  const open = async () => { if (!app) return; await copyText(VOICE_ASK); window.open(app.open(VOICE_ASK), '_blank', 'noopener'); setOpened(true); };
+  const save = async () => {
+    setBusy(true); setProblem('');
+    try { await request('/studio/api/voice', 'PUT', own); reload(); onClose(); } catch (e: any) { setProblem(e.message); setBusy(false); }
+  };
+  return (
+    <div className="cs-lb" role="dialog" aria-modal="true" aria-label="Set up your voice">
+      <div className="cs-lbdim" onClick={onClose} />
+      <div className="cs-lbbox wide">
+        <h3>Set up your voice</h3>
+        <div className="cs-ptabs flat">
+          <button className={'cs-ptab' + (tab === 'chatgpt' ? ' on' : '')} onClick={() => setTab('chatgpt')}>From ChatGPT</button>
+          <button className={'cs-ptab' + (tab === 'claude' ? ' on' : '')} onClick={() => setTab('claude')}>From Claude</button>
+          <button className={'cs-ptab' + (tab === 'own' ? ' on' : '')} onClick={() => setTab('own')}>Write my own</button>
+        </div>
+        {problem && <p className="cs-note">{problem}</p>}
+        {app ? (
+          <>
+            <ol className="cs-steps">
+              <li>Connect {app.label} to Content Studio. {conn ? <b className="cs-okword">Connected {day(conn.connectedAt)}</b> : <b>Not connected yet.</b>}</li>
+              <li>Select Open {app.label}. It writes your voice profile from what it knows about you and saves it here.</li>
+              <li>Come back to this page. You only do this once.</li>
+            </ol>
+            {!conn && <ConnectSteps app={app.key} url={data.connectorUrl} />}
+            {opened && <p className="cs-flash inline">Opened {app.label}. This closes when your profile arrives.</p>}
+            <p className="cs-privacy"><Icon n="shield" s={15} />Your voice profile holds how you write. It never holds client details.</p>
+            <div className="cs-acts end"><button className="cs-btn" onClick={onClose}>Close</button><button className="cs-btn go" disabled={!conn} onClick={open}>Open {app.label}</button></div>
+          </>
+        ) : (
+          <>
+            <div className="cs-rows cs-voiceedit"><VoiceFields fields={data.voiceFields} value={own} onChange={setOwn} /></div>
+            <p className="cs-privacy"><Icon n="shield" s={15} />Your voice profile holds how you write. It never holds client details.</p>
+            <div className="cs-acts end"><button className="cs-btn" onClick={onClose}>Cancel</button><button className="cs-btn go" disabled={busy || !Object.values(own).some((x) => x.trim())} onClick={save}>{busy ? 'Saving...' : 'Save'}</button></div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+function VoicePanel({ data, reload }: { data: Data; reload: () => void }) {
+  const v = data.voice;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(blankVoice(v));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [open, setOpen] = useState(false);
+  const save = async () => {
+    setBusy(true); setProblem('');
+    try { await request('/studio/api/voice', 'PUT', draft); setEditing(false); reload(); } catch (e: any) { setProblem(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="cs-panel">
+      <div className="cs-ptop"><Icon n="sparkle" /><h2>Voice profile</h2>
+        {editing ? <span className="cs-acts"><button className="cs-btn sm" onClick={() => setEditing(false)}>Cancel</button><button className="cs-btn go sm" disabled={busy || !Object.values(draft).some((x) => x.trim())} onClick={save}>{busy ? 'Saving...' : 'Save'}</button></span>
+          : v ? <span className="cs-acts"><button className="cs-btn sm" onClick={() => setOpen(true)}>Update</button><button className="cs-btn sm" onClick={() => { setDraft(blankVoice(v)); setProblem(''); setEditing(true); }}>Edit</button></span>
+            : <button className="cs-btn sm go" onClick={() => setOpen(true)}>Set up voice</button>}
+      </div>
+      <div className="cs-pad">
+        {problem && <p className="cs-note">{problem}</p>}
+        {editing ? <div className="cs-rows cs-voiceedit">{v && <div><span>From</span><b>{voiceFrom(v)}</b></div>}<VoiceFields fields={data.voiceFields} value={draft} onChange={setDraft} /></div>
+          : v ? <div className="cs-rows cs-voice"><div><span>From</span><b>{voiceFrom(v)}</b></div>{data.voiceFields.filter((f) => v[f.key]).map((f) => <div key={f.key}><span>{f.label}</span><b>{v[f.key]}</b></div>)}</div>
+            : <p className="cs-small">Not set up. Scripts are written in the tone you pick.</p>}
+      </div>
+      {open && <VoiceDialog data={data} reload={reload} onClose={() => setOpen(false)} />}
+    </section>
+  );
+}
+
 /* ---------------- Settings ---------------- */
 function SettingsTab({ data, reload }: { data: Data; reload: () => void }) {
   const st = data.settings;
@@ -888,10 +992,11 @@ function SettingsTab({ data, reload }: { data: Data; reload: () => void }) {
   const mine = (k: string) => data.connections.filter((c) => c.mine && c.app === k)[0];
   return (
     <>
-      <Heading title="Settings" sub="AI connections, video storage and the teleprompter." />
+      <Heading title="Settings" sub="Voice, AI connections, video storage and the teleprompter." />
       {problem && <p className="cs-note">{problem}</p>}
       <div className="cs-settings">
         <div className="cs-col">
+          <VoicePanel data={data} reload={reload} />
           <section className="cs-panel">
             <div className="cs-ptop"><Icon n="plug" /><h2>AI connections</h2></div>
             <div className="cs-pad">
@@ -907,7 +1012,7 @@ function SettingsTab({ data, reload }: { data: Data; reload: () => void }) {
               })}
               <label className="cs-lab" htmlFor="cs-link">Connector link</label>
               <div className="cs-linkbox"><input id="cs-link" className="cs-in" readOnly value={data.connectorUrl} onFocus={(e) => e.target.select()} /><button className="cs-btn sm" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button></div>
-              <p className="cs-privacy"><Icon n="shield" s={15} />A connection reaches Content Studio only: scripts, video names and transcripts.</p>
+              <p className="cs-privacy"><Icon n="shield" s={15} />A connection reaches Content Studio only: scripts, voice profile, video names and transcripts.</p>
             </div>
           </section>
           <section className="cs-panel">
@@ -985,7 +1090,7 @@ const CSS = `
 .cs-heading p{margin-top:6px!important;color:var(--soft);font-size:14px}
 .cs-panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(16,61,46,.05);min-width:0}
 .cs-ptop{display:flex;align-items:center;gap:9px;padding:14px 18px;border-bottom:1px solid var(--line2);color:var(--bt)}
-.cs-ptop h2{flex:1}
+.cs-ptop h2{flex:1;white-space:nowrap}
 .cs-pad{padding:18px;display:flex;flex-direction:column;gap:10px}
 .cs-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
 .cs-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;min-width:110px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-weight:650;font-size:13.5px;cursor:pointer;white-space:nowrap;flex:none;font-family:inherit}
@@ -1006,6 +1111,7 @@ const CSS = `
 .cs-in:focus,.cs-area:focus{outline:2px solid #3fa57c;outline-offset:1px;border-color:transparent}
 .cs-in.sm{height:32px;width:96px}
 .cs-pick{width:auto;max-width:280px;height:34px;font-size:13px}
+.cs-ptop .cs-pick{flex:0 1 280px;min-width:0}
 .cs-area{min-height:90px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:14px;line-height:1.5;color:var(--ink);background:var(--paper);resize:vertical;width:100%;font-family:inherit}
 .cs-area.tall{min-height:320px}
 .cs-small{font-size:12.5px;color:var(--text)}
@@ -1059,6 +1165,11 @@ const CSS = `
 .cs-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-top:1px solid var(--line2);flex-wrap:wrap}
 .cs-callout{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--tint);color:var(--bt);font-weight:650;font-size:13.5px;flex-wrap:wrap}
 .cs-callout .cs-btn:first-of-type{margin-left:auto}
+.cs-callout.top{margin:0 0 16px}
+.cs-voice b{max-width:62%;text-align:right;font-weight:650}
+.cs-voiceedit label{color:var(--soft)}
+.cs-voiceedit .cs-voicein{height:32px;width:62%;font-size:13.5px}
+.cs-okword{color:var(--bt)}
 .cs-lb{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center}
 .cs-lbdim{position:absolute;inset:0;background:rgba(8,30,22,.55)}
 .cs-lbbox{position:relative;width:500px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);color:var(--text);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
