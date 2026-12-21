@@ -3642,6 +3642,31 @@ html.ld-next .ld-nextbar .ld-names { display: flex; }
 .gp-md-gbar i { display: block; height: 100%; background: var(--ld-accent); }
 .gp-md-gbar i.met { background: #15803d; }
 .gp-md-left { font-size: 13px; font-weight: 700; }
+.rs-eh { display: flex; flex-direction: column; }
+.rs-eh-who { display: grid; grid-template-columns: 150px minmax(0, 260px); gap: 8px 12px; align-items: center; padding: 12px 16px; font-size: 13.5px; }
+.rs-eh-who label { font-weight: 600; }
+.rs-t.rs-eh-t { min-width: 520px; }
+.rs-t.rs-eh-t td { padding: 9px 12px; border-bottom: 1px solid var(--ld-line); font-size: 13.5px; }
+/* LeadDash EHR tasks on My Day (EhrDay.tsx, 2026-12-21) */
+.gp-eh-sec { grid-column: 1 / -1; font-size: 13px; font-weight: 700; margin: 2px 0 -6px; }
+.gp-md-card.gp-eh-full { grid-column: 1 / -1; }
+.gp-eh-num { display: flex; align-items: baseline; gap: 8px; font-size: 34px; font-weight: 800; line-height: 1; }
+.gp-eh-num small { font-size: 13px; font-weight: 600; }
+.gp-eh-late { color: var(--ld-bad); font-weight: 700; }
+.gp-eh-rows { display: grid; gap: 6px; }
+.gp-eh-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; align-items: center; border: 1px solid var(--ld-line); border-radius: 9px; padding: 8px 10px; font-size: 13.5px; }
+.gp-eh-rows.two > div { grid-template-columns: minmax(0, 1fr) 110px 110px; }
+.gp-eh-rows b { font-weight: 600; display: block; }
+.gp-eh-rows small { display: block; font-size: 12px; margin-top: 1px; overflow-wrap: anywhere; }
+.gp-eh-rows small i { font-style: normal; color: var(--ld-bad); font-weight: 700; }
+.gp-eh-rows .ld-btn { width: 110px; min-width: 0; height: 32px; padding: 0; font-size: 12.5px; justify-content: center; white-space: nowrap; }
+.gp-eh-day { font-size: 12.5px; font-weight: 700; margin-top: 2px; }
+.gp-eh-sched { display: grid; gap: 5px; }
+.gp-eh-sched > div { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 10px; font-size: 13.5px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--ld-line); }
+.gp-eh-sched > div.gap { background: #fff4d6; border-color: #e0b64a; color: #000; font-weight: 700; }
+.gp-eh-note { font-size: 12.5px; font-weight: 600; }
+.gp-eh-ans { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--ld-accent-bg); border: 1px solid var(--ld-accent-line); font-weight: 600; }
+@media (max-width: 700px) { .gp-eh-rows > div, .gp-eh-rows.two > div { grid-template-columns: minmax(0, 1fr); } .gp-eh-rows .ld-btn { width: 100%; } }
 
 /* Team Responsibilities (2026-12-18). */
 .rs-page { width: 100%; display: flex; flex-direction: column; gap: 14px; }

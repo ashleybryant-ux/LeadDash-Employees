@@ -21,6 +21,7 @@ export async function projectsTicks(now = new Date()) {
       if (db.isQuiet(orgId)) await repeatTick(orgId, now, true);
       else await tickOrg(orgId, now);
       await (await import("./pjDaily")).dailyTick(orgId, now);
+      await (await import("./ehrDay")).ehrDayTick(orgId, now);
     } catch (err) {
       console.warn("[projects] check failed:", err instanceof Error ? err.message : err);
     }

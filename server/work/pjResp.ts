@@ -43,7 +43,7 @@ export type Row = {
 };
 
 /** The workspaces this person runs (owner or admin member). */
-async function managed(userId: number) {
+export async function managed(userId: number) {
   const orgs = await db.listOrganizationsForUser(userId);
   const out: { id: number; name: string }[] = [];
   for (const o of orgs) {

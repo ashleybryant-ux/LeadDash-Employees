@@ -4,6 +4,7 @@ import { ErrorLine } from "../ui";
 import { fmtAt, OwnerAvatar } from "../goals/shared";
 import { dueText } from "./bits";
 import { FieldInput } from "./fields";
+import { EhrToday, EhrWeek } from "./EhrDay";
 import { repeatText } from "./TaskModal";
 import type { Outputs } from "../types";
 import type { Where } from "../pages/Projects";
@@ -119,7 +120,11 @@ function MyDay({ orgId, d, onOpenTask, onPick, doneStatus, openStatus, canEdit }
   const up = trpc.pj.update.useMutation({ onSuccess: refresh });
   const rank = (t: Row) => (t.closed ? 2 : t.required.length || t.goal ? 0 : 1);
   const all = [...d.todayTasks].sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? "").localeCompare(b.dueDate ?? "") || a.id - b.id);
-  const done = all.filter((t) => t.closed).length;
+  // LeadDash EHR tasks (EhrDay.tsx) count toward the day with the person's own.
+  const ehr = d.ehr;
+  const ehrN = ehr.cards.length + (ehr.toAnswer ? 1 : 0);
+  const total = all.length + ehrN;
+  const done = all.filter((t) => t.closed).length + ehr.cards.filter((c) => c.done).length;
   // Goals counted from the same activity list (Facebook comments and posts) share one card.
   const groups = new Map<number, Row[]>();
   for (const t of all) if (t.goal?.type === "activity" && t.goal.listId && !t.closed) groups.set(t.goal.listId, [...(groups.get(t.goal.listId) ?? []), t]);
@@ -157,17 +162,19 @@ function MyDay({ orgId, d, onOpenTask, onPick, doneStatus, openStatus, canEdit }
           <span className="ld-small gp-md-crumb">My Day</span>
           <h1 className="ld-hl gp-md-date">{fmtDay(d.today)}</h1>
         </div>
-        {all.length > 0 && (
+        {total > 0 && (
           <div className="gp-md-prog">
-            <b>{done} of {all.length} Done</b>
-            <span className="gp-md-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / all.length) * 100)}%` }} /></span>
+            <b>{done} of {total} Done</b>
+            <span className="gp-md-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / total) * 100)}%` }} /></span>
           </div>
         )}
       </div>
-      {!all.length ? (
+      {!total ? (
         <div className="gp-hcard"><div className="gp-hempty">Nothing due today.</div></div>
       ) : (
         <div className="gp-md-grid">
+          {ehr.cards.length > 0 && <div className="gp-eh-sec">Today, in order</div>}
+          <EhrToday orgId={orgId} ehr={ehr} />
           {Array.from(groups.entries()).map(([listId, ts]) => groupCard(listId, ts))}
           {cards.map((t) => {
             const late = !t.closed && t.dueDate && t.dueDate < d.today;
@@ -215,6 +222,7 @@ function MyDay({ orgId, d, onOpenTask, onPick, doneStatus, openStatus, canEdit }
               </article>
             );
           })}
+          <EhrWeek orgId={orgId} ehr={ehr} />
         </div>
       )}
       <ErrorLine error={up.error} />

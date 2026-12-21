@@ -42,6 +42,15 @@ export type EhrAppointment = { id: string; kind: "booked" | "confirmed" | "cance
 /** An active client with no kept appointment in 30 days and nothing booked ahead. */
 export type EhrLapsed = { id: string; name?: string; initials: string; lastSeen: string; days: number; clinician: string; url: string };
 export type EhrClinicianDocs = { clinician: string; unsigned: number; oldestUnsigned: string | null; plansDue: number; plansDueSoonest: string | null; measuresOverdue: number; url: string };
+/** One session from today through six days on: who holds it, how the client pays, what is due at it, the card on file and the last benefits check. */
+export type EhrDeskSession = { id: string; patientId: string; name?: string; initials: string; day: string; start: string; end: string | null; clinician: string; clinicianEmail: string; pay: "insurance" | "self_pay"; payer: string; dueKind: "copay" | "self_pay" | null; dueCents: number; balanceCents: number; paidTodayCents: number; card: string | null; lastChecked: string | null; benefits: string | null; url: string; billingUrl: string; insuranceUrl: string };
+/** The front desk's work list (2026-12-21): claims to file, the week's sessions, and No Show and Late Cancellation fees a client still owes. */
+export type EhrDesk = {
+  today: string;
+  toFile: { id: string; name?: string; initials: string; dos: string; payer: string; url: string }[];
+  sessions: EhrDeskSession[];
+  fees: { id: string; name?: string; initials: string; kind: "No Show" | "Late Cancellation"; dos: string; cents: number; card: string | null; url: string }[];
+};
 export type EhrSnapshot = {
   generatedAt: string;
   practice: string;
@@ -53,6 +62,8 @@ export type EhrSnapshot = {
   appointments: EhrAppointment[];
   lapsed: EhrLapsed[];
   docs: EhrClinicianDocs[];
+  /** Absent until the practice's LeadDash EHR sends it. */
+  desk?: EhrDesk | null;
   totals: { collectedMonthCents: number; unpaid30Cents: number; balancesCents: number; lapsed: number };
   /** Every client name an employee has seen, from snapshots and reads on request, so it can be shortened or hidden wherever it shows. */
   names: string[];
@@ -187,6 +198,7 @@ function normalize(raw: unknown): EhrSnapshot {
     appointments: arr<EhrAppointment>(r.appointments),
     lapsed: arr<EhrLapsed>(r.lapsed),
     docs: arr<EhrClinicianDocs>(r.docs),
+    desk: r.desk && typeof r.desk === "object" ? { today: String(r.desk.today ?? ""), toFile: arr(r.desk.toFile), sessions: arr(r.desk.sessions), fees: arr(r.desk.fees) } : null,
     totals: { ...base.totals, ...(r.totals ?? {}), lapsed: arr<EhrLapsed>(r.lapsed).length },
     names: arr<string>(r.names).filter((n) => typeof n === "string" && n.trim()).slice(0, 5000),
   };
@@ -253,7 +265,7 @@ export function redactText(mode: NameMode, text: string, names: Iterable<string>
 }
 
 const rowNames = (s: EhrSnapshot | null): string[] =>
-  s ? [...s.claims, ...s.balances, ...s.eligibility, ...s.paperwork, ...s.appointments, ...s.lapsed].map((r) => (r.name ?? "").trim()).filter(Boolean) : [];
+  s ? [...s.claims, ...s.balances, ...s.eligibility, ...s.paperwork, ...s.appointments, ...s.lapsed, ...(s.desk?.toFile ?? []), ...(s.desk?.sessions ?? []), ...(s.desk?.fees ?? [])].map((r) => (r.name ?? "").trim()).filter(Boolean) : [];
 
 /** Every client name this workspace's employees have seen. */
 export function knownNames(orgId: number): string[] {
@@ -298,7 +310,7 @@ export async function viewFor(orgId: number, mode: NameMode) {
   if (!v.snapshot || mode === "show") return v;
   const s = v.snapshot;
   const name = <T extends { name?: string; initials: string }>(r: T): T => ({ ...r, name: displayName(mode, r.name, r.initials) });
-  return { ...v, snapshot: { ...s, claims: s.claims.map(name), balances: s.balances.map(name), eligibility: s.eligibility.map(name), paperwork: s.paperwork.map(name), appointments: s.appointments.map(name), lapsed: s.lapsed.map(name), names: [] } };
+  return { ...v, snapshot: { ...s, claims: s.claims.map(name), balances: s.balances.map(name), eligibility: s.eligibility.map(name), paperwork: s.paperwork.map(name), appointments: s.appointments.map(name), lapsed: s.lapsed.map(name), desk: s.desk ? { ...s.desk, toFile: s.desk.toFile.map(name), sessions: s.desk.sessions.map(name), fees: s.desk.fees.map(name) } : null, names: [] } };
 }
 
 export type Changes = {

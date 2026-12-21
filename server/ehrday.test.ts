@@ -1,0 +1,201 @@
+import { describe, expect, it, vi } from "vitest";
+import { caller, makeUser, makeWorkspace } from "./test/helpers";
+import * as db from "./db";
+import * as ehr from "./ehr";
+import * as day from "./work/ehrDay";
+import { pingsFor } from "./notify";
+
+const at = (ymd: string, hm: string) => `${ymd}T${hm}:00-06:00`;
+const chart = (id: string, tab = "") => `https://ehr.leaddash.io/patients/${id}${tab ? `?tab=${tab}` : ""}`;
+const session = (id: string, patientId: string, name: string, ymd: string, hm: string, x: Record<string, unknown> = {}) => ({
+  id, patientId, name, initials: name.split(" ").map((w) => w[0]).join(""), day: ymd, start: at(ymd, hm), end: null, clinician: "Ashley Bryant", clinicianEmail: "", pay: "insurance", payer: "Aetna",
+  dueKind: "copay", dueCents: 3000, balanceCents: 0, paidTodayCents: 0, card: "Visa ending 4417", lastChecked: null, benefits: null, url: chart(patientId), billingUrl: chart(patientId, "billing"), insuranceUrl: chart(patientId, "insurance"), ...x,
+});
+
+/** A practice workspace with LeadDash EHR connected, Ashley as the owner and Angela working the list. */
+async function setup(slug: string, snapshot: Record<string, unknown>) {
+  const ws = await makeWorkspace(slug);
+  const me = caller(ws.owner);
+  await db.updateUser(ws.owner.id, { name: "Ashley Bryant" } as never);
+  await me.organizations.update({ id: ws.orgId, orgType: "healthcare" });
+  await db.updateOrganization(ws.orgId, { timezone: "America/Chicago" } as never);
+  const angela = await makeUser(`angela@${slug}.test`, "user", "Angela St. Ville");
+  await db.addOrganizationMember({ organizationId: ws.orgId, userId: angela.id, role: "member" });
+  const other = await makeUser(`other@${slug}.test`, "user", "Dana Front");
+  await db.addOrganizationMember({ organizationId: ws.orgId, userId: other.id, role: "member" });
+  let snap = snapshot;
+  vi.spyOn(ehr.tools, "fetchJson").mockImplementation(async (url: string) => {
+    if (url.endsWith("/api/employees/ping")) return { ok: true, practice: "Legacy Family Services", locationId: "loc_1" };
+    if (url.includes("/api/employees/snapshot")) return snap;
+    throw new Error(`not stubbed: ${url}`);
+  });
+  await me.ehr.connect({ organizationId: ws.orgId, url: "https://api.health.leaddash.io", key: "ld-emp-0123456789abcdefghij" });
+  const read = async (next: Record<string, unknown>) => {
+    snap = next;
+    await ehr.refresh(ws.orgId);
+  };
+  await me.pj.saveEhrSetup({ organizationId: ws.orgId, userId: angela.id, watchUserId: null, times: {} });
+  return { ...ws, me, angela, other, them: caller(angela), read };
+}
+
+const MONDAY = "2026-12-21";
+const base = (desk: Record<string, unknown>, more: Record<string, unknown> = {}) => ({ generatedAt: new Date().toISOString(), practice: "Legacy Family Services", claims: [], unpaid: [], balances: [], eligibility: [], paperwork: [], appointments: [], lapsed: [], docs: [], totals: {}, desk: { today: MONDAY, toFile: [], sessions: [], fees: [], ...desk }, ...more });
+
+describe("LeadDash EHR tasks on My Day", () => {
+  it("fills the day of the person who works them, in order, with due times, and nobody else's", async () => {
+    const snap = base(
+      {
+        toFile: [{ id: "ch1", name: "Jordan Marsh", initials: "JM", dos: "2026-12-18", payer: "Aetna", url: "https://ehr.leaddash.io/insurance?tab=to-bill" }],
+        sessions: [
+          session("a1", "p1", "Dana King", MONDAY, "09:00"),
+          session("a2", "p2", "Luis Reyes", MONDAY, "14:00", { pay: "self_pay", payer: "", dueKind: "self_pay", dueCents: 15000, card: null }),
+          session("a3", "p3", "Paid Already", MONDAY, "15:00", { paidTodayCents: 3000 }),
+          session("a4", "p4", "Tasha Ward", "2026-12-22", "09:00", { lastChecked: "2026-06-02" }),
+          session("a5", "p5", "Renee Tate", "2026-12-22", "14:00", { lastChecked: "2026-12-15", benefits: "Coverage not active" }),
+          session("a6", "p6", "Fresh Check", "2026-12-23", "10:00", { lastChecked: "2026-12-10" }),
+          session("a7", "p7", "Next Week", "2026-12-24", "10:00"),
+        ],
+        fees: [{ id: "f1", name: "Priya Shah", initials: "PS", kind: "No Show", dos: "2026-12-18", cents: 7500, card: null, url: chart("p8", "billing") }],
+      },
+      {
+        claims: [{ id: "c9", name: "Renee Tate", initials: "RT", dos: "2026-12-09", payer: "Aetna", status: "denied", reason: "CO-4: Missing modifier", fix: "", amountCents: 15000, url: "https://ehr.leaddash.io/insurance?tab=claims&claim=c9", at: "" }],
+        paperwork: [
+          { id: "w1", name: "Marcus Lee", initials: "ML", what: "Release of Information", sent: "2026-12-10", due: null, status: "overdue", daysOut: 11, url: chart("p9", "forms") },
+          { id: "w2", name: "Tasha Ward", initials: "TW", what: "Intake Questionnaire", packet: "Your paperwork", sent: "2026-12-14", due: null, status: "sent", daysOut: 7, url: chart("p4", "forms") },
+        ],
+        appointments: [
+          { id: "e1", kind: "reschedule_requested", name: "Priya Shah", initials: "PS", clinician: "Ashley Bryant", start: at("2026-12-23", "13:00"), reason: "", at: "", url: chart("p8") },
+          { id: "e2", kind: "booked", name: "Someone New", initials: "SN", clinician: "", start: at("2026-12-23", "13:00"), reason: "", at: "", url: chart("p10") },
+        ],
+        unpaid: [{ payer: "Aetna", count: 3, oldest: "2026-11-02", amountCents: 45000, status: "", url: "https://ehr.leaddash.io/insurance?tab=claims&status=submitted" }],
+      },
+    );
+    const { orgId, angela, other, owner } = await setup("ehrday-cards", snap);
+    // Monday 9:40 AM Central.
+    const now = new Date("2026-12-21T15:40:00Z");
+    const mine = await day.forHome(orgId, angela.id, "show", now);
+    expect(mine.cards.map((c) => [c.key, c.count, c.dueText, c.late])).toEqual([
+      ["charge", 2, "8:30 AM", true],
+      ["resched", 1, "9:00 AM", true],
+      ["file", 1, "10:00 AM", false],
+      ["benefits", 2, "11:00 AM", false],
+      ["paperwork", 2, "12:00 PM", false],
+      ["fees", 1, "1:00 PM", false],
+      ["denied", 1, "2:00 PM", false],
+      ["calendar", 1, "3:00 PM", false],
+      ["unpaid", 1, "5:00 PM", false],
+    ]);
+    const card = (k: string) => mine.cards.find((c) => c.key === k)!;
+    expect(card("charge").lines.map((l) => [l.title, l.sub, l.alert])).toEqual([
+      ["Charge Dana King", "9:00 AM · Copay $30.00 · Visa ending 4417", null],
+      ["Charge Luis Reyes", "2:00 PM · Self-pay $150.00", "No card on file"],
+    ]);
+    expect(card("file").lines[0]).toMatchObject({ title: "File claim for Jordan Marsh", sub: "Session Dec 18, 2026 · Aetna", open: "Open Claims" });
+    expect(card("benefits").lines.map((l) => [l.title, l.sub, l.alert, l.done])).toEqual([
+      ["Check benefits for Tasha Ward", "Session Dec 22, 2026 · Aetna · Last checked Jun 2, 2026", null, null],
+      ["Check benefits for Renee Tate", "Session Dec 22, 2026 · Aetna", "Coverage not active", "Handled"],
+    ]);
+    // Soonest session first; the form by its own name with its packet.
+    expect(card("paperwork").lines.map((l) => [l.title, l.sub])).toEqual([
+      ["Follow up with Tasha Ward", "Intake Questionnaire (in Your paperwork) · Sent Dec 14, 2026 · 7 days out · Session Dec 22, 2026"],
+      ["Follow up with Marcus Lee", "Release of Information · Sent Dec 10, 2026 · 11 days out"],
+    ]);
+    expect(card("fees").lines[0]).toMatchObject({ title: "Charge no show fee for Priya Shah", sub: "No Show · Session Dec 18, 2026 · Fee $75.00", alert: "No card on file" });
+    expect(card("denied").lines[0].title).toBe("Fix denied claim for Renee Tate");
+    expect(card("resched").lines[0]).toMatchObject({ title: "Priya Shah asked to reschedule", sub: "Session Dec 23, 2026 at 1:00 PM", done: "Handled" });
+    expect(card("unpaid")).toMatchObject({ section: "week" });
+    // Tuesday's calendar: 9:00 AM, then open from 10:00 AM until 2:00 PM.
+    expect(card("calendar").sched).toEqual([{ label: "Ashley · Tuesday, Dec 22, 2026", rows: [{ time: "9:00 AM", text: "Tasha Ward", gap: false }, { time: "10:00 AM", text: "Open until 2:00 PM · 4 hours", gap: true }, { time: "2:00 PM", text: "Renee Tate", gap: false }] }]);
+    expect(card("calendar")).toMatchObject({ canAsk: true, done: false, note: "Ask Ashley to complete this task." });
+    // Initials for a person who chose them; nobody else on the team gets the cards.
+    expect((await day.forHome(orgId, angela.id, "initial", now)).cards[0].lines[0].title).toBe("Charge D. King");
+    expect((await day.forHome(orgId, other.id, "show", now)).cards).toEqual([]);
+    expect((await day.forHome(orgId, owner.id, "show", now)).cards).toEqual([]);
+    // Saturday: she doesn't work weekends.
+    expect((await day.forHome(orgId, angela.id, "show", new Date("2026-12-26T15:40:00Z"))).cards).toEqual([]);
+    // Followed Up sets a line aside for the day; Handled for good. Someone else on the team can't.
+    await day.setLineAside(orgId, angela.id, "paperwork", "w1", now);
+    await day.setLineAside(orgId, angela.id, "resched", "e1", now);
+    await expect(day.setLineAside(orgId, other.id, "paperwork", "w2", now)).rejects.toThrow("These tasks belong to someone else.");
+    const after = await day.forHome(orgId, angela.id, "show", now);
+    expect(after.cards.find((c) => c.key === "paperwork")!.count).toBe(1);
+    expect(after.cards.some((c) => c.key === "resched")).toBe(false);
+    const tuesday = await day.forHome(orgId, angela.id, "show", new Date("2026-12-22T15:40:00Z"));
+    expect(tuesday.cards.find((c) => c.key === "paperwork")!.count).toBe(2);
+    expect(tuesday.cards.some((c) => c.key === "resched")).toBe(false);
+    // At a card's time she hears it is due, once, with a count and no client's name.
+    const before = pingsFor(angela.id, 0).pings.length;
+    await day.ehrDayTick(orgId, now);
+    await day.ehrDayTick(orgId, now);
+    const sent = pingsFor(angela.id, 0).pings.slice(before);
+    expect(sent.map((p) => [p.title, p.body])).toEqual([["Charge Today's Sessions is due now", "2 to charge."]]);
+  });
+
+  it("asks about a gap, takes Move Them or Leave It, and on a Friday covers the weekend and its sessions to charge", async () => {
+    const FRI = "2027-01-08";
+    const snap = base({
+      today: FRI,
+      sessions: [
+        session("s1", "p1", "Dana King", "2027-01-09", "09:00", { end: at("2027-01-09", "09:50") }),
+        session("s2", "p2", "Luis Reyes", "2027-01-09", "14:00"),
+        session("s3", "p3", "Other Client", "2027-01-09", "11:00", { clinician: "Someone Else" }),
+        session("s4", "p4", "Monday Client", "2027-01-11", "10:00"),
+      ],
+    });
+    const { orgId, angela, owner, other, them, me } = await setup("ehrday-ask", snap);
+    // Friday 10:42 AM Central.
+    const now = new Date("2027-01-08T16:42:00Z");
+    const cards = (await day.forHome(orgId, angela.id, "show", now)).cards;
+    const cal = cards.find((c) => c.key === "calendar")!;
+    expect(cal).toMatchObject({ name: "Check the Weekend Calendar", dueText: "12:00 PM", count: 1, canAsk: true });
+    expect(cal.sched!.map((s) => s.label)).toEqual(["Ashley · Saturday, Jan 9, 2027", "Ashley · Sunday, Jan 10, 2027", "Ashley · Monday, Jan 11, 2027"]);
+    expect(cal.sched![1].rows).toEqual([{ time: "", text: "No sessions", gap: false }]);
+    // Saturday's sessions are charged on Friday, under their own day.
+    const charge = cards.find((c) => c.key === "charge")!;
+    expect(charge.name).toBe("Charge Sessions Through Sunday");
+    expect(charge.lines.map((l) => [l.title, l.group])).toEqual([["Charge Dana King", "Sessions on Saturday, Jan 9, 2027"], ["Charge Other Client", "Sessions on Saturday, Jan 9, 2027"], ["Charge Luis Reyes", "Sessions on Saturday, Jan 9, 2027"]]);
+    // Only the person who works the list (or an owner or admin) asks.
+    await expect(day.askAboutGaps(orgId, { id: other.id, name: "Dana Front" }, now)).rejects.toThrow("These tasks belong to someone else.");
+    const before = pingsFor(owner.id, 0).pings.length;
+    await day.askAboutGaps(orgId, { id: angela.id, name: "Angela St. Ville" }, now);
+    const ping = pingsFor(owner.id, 0).pings.slice(before)[0];
+    expect(ping.title).toBe("Angela St. Ville asks: move clients on Saturday?");
+    expect(`${ping.title} ${ping.body}`).not.toMatch(/Luis|Reyes|Dana King/);
+    await expect(day.askAboutGaps(orgId, { id: angela.id, name: "Angela St. Ville" }, now)).rejects.toThrow("Ashley was already asked today.");
+    // Ashley sees the question on her own My Day; Angela's card waits.
+    const hers = await day.forHome(orgId, owner.id, "show", now);
+    expect(hers.toAnswer).toMatchObject({ name: "Move Saturday Clients?", by: "Angela St. Ville", offers: ["Luis Reyes: Offer Saturday at 10:00 AM instead of 2:00 PM"] });
+    expect(hers.toAnswer!.sched).toHaveLength(1);
+    expect((await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "calendar")).toMatchObject({ done: false, canAsk: false, note: "Waiting on Ashley." });
+    await expect(day.answerGaps(orgId, { id: other.id, name: "Dana Front" }, "move", now)).rejects.toThrow("This question is for someone else.");
+    await day.answerGaps(orgId, { id: owner.id, name: "Ashley Bryant" }, "move", now);
+    expect((await day.forHome(orgId, owner.id, "show", now)).toAnswer).toBeNull();
+    const moved = (await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "calendar")!;
+    expect(moved).toMatchObject({ done: false });
+    expect(moved.ask).toMatchObject({ answer: "move", reach: [{ title: "Reach out to Luis Reyes", sub: "Offer Saturday at 10:00 AM instead of 2:00 PM", done: false }] });
+    // A person who chose initials sees the reach-out that way too.
+    expect((await day.forHome(orgId, angela.id, "initial", now)).cards.find((c) => c.key === "calendar")!.ask!.reach[0].title).toBe("Reach out to L. Reyes");
+    await day.reachDone(orgId, angela.id, moved.ask!.reach[0].id, now);
+    expect((await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "calendar")).toMatchObject({ done: true });
+    // Through the app: the cards come with Home, and only an owner or admin changes the setup.
+    const h = await them.pj.home({ organizationId: orgId });
+    expect(h.ehr).toHaveProperty("cards");
+    await expect(them.pj.saveEhrSetup({ organizationId: orgId, userId: angela.id, watchUserId: null, times: {} })).rejects.toThrow("Only an owner or admin can change this.");
+    const s = await me.pj.saveEhrSetup({ organizationId: orgId, userId: angela.id, watchUserId: owner.id, times: { file: "09:30" } });
+    expect(s).toMatchObject({ userName: "Angela St. Ville", watchName: "Ashley Bryant" });
+    expect(s.timeRows.find((r) => r.key === "file")!.text).toBe("9:30 AM");
+    expect((await me.pj.ehrSetup()).map((x) => x.orgId)).toContain(orgId);
+  });
+
+  it("with no gap the calendar check is complete on its own, and an older LeadDash EHR with no work list shows what it can", async () => {
+    const { orgId, angela, read } = await setup("ehrday-nogap", base({ sessions: [session("a1", "p1", "Dana King", "2026-12-22", "09:00"), session("a2", "p2", "Luis Reyes", "2026-12-22", "10:00")] }));
+    const now = new Date("2026-12-21T15:40:00Z");
+    const cal = (await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "calendar")!;
+    expect(cal).toMatchObject({ done: true, canAsk: false, count: 0, note: "No gaps of two hours or more." });
+    await expect(day.askAboutGaps(orgId, { id: angela.id, name: "Angela St. Ville" }, now)).rejects.toThrow("There are no gaps to ask about.");
+    const old = base({});
+    delete (old as Record<string, unknown>).desk;
+    await read({ ...old, claims: [{ id: "c1", name: "Renee Tate", initials: "RT", dos: "2026-12-09", payer: "Aetna", status: "rejected", reason: "Rejected", fix: "", amountCents: 1, url: "https://ehr.leaddash.io/x", at: "" }] });
+    expect((await day.forHome(orgId, angela.id, "show", now)).cards.map((c) => c.key)).toEqual(["denied", "calendar"]);
+  });
+});

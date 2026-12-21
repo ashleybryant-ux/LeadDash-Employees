@@ -1,0 +1,151 @@
+import React from "react";
+import { trpc } from "@/lib/trpc";
+import { ErrorLine } from "../ui";
+import type { Outputs } from "../types";
+
+/**
+ * LeadDash EHR tasks on My Day (2026-12-21): a card for each kind of work
+ * waiting in LeadDash EHR, with a count and the time it is due. Open drops
+ * the list down in place; each line opens the place in LeadDash EHR where it
+ * is done. The calendar card shows the next day's sessions with any long gap
+ * marked, and asks the person whose calendar it is before it can be completed.
+ */
+type Ehr = Outputs["pj"]["home"]["ehr"];
+type Card = Ehr["cards"][number];
+
+const openEhr = (url: string) => window.open(url, "_blank", "noopener");
+const clockOf = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+function Sched({ days }: { days: NonNullable<Card["sched"]> }) {
+  return (
+    <>
+      {days.map((d) => (
+        <React.Fragment key={d.label}>
+          <span className="gp-eh-day">{d.label}</span>
+          <div className="gp-eh-sched">
+            {d.rows.map((r, i) => (
+              <div key={i} className={r.gap ? "gap" : ""}><span>{r.time}</span><span>{r.text}</span></div>
+            ))}
+          </div>
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
+  const utils = trpc.useUtils();
+  const refresh = () => utils.pj.home.invalidate();
+  const aside = trpc.pj.ehrLine.useMutation({ onSuccess: refresh });
+  const ask = trpc.pj.ehrAsk.useMutation({ onSuccess: refresh });
+  const reach = trpc.pj.ehrReach.useMutation({ onSuccess: refresh });
+  const [open, setOpen] = React.useState(false);
+  const cal = c.key === "calendar";
+  const meta = (
+    <span className="gp-md-meta">
+      LeadDash EHR · {c.late ? <span className="gp-eh-late">Overdue · {c.dueText}</span> : `Due ${c.dueText}`}{zone ? ` ${zone}` : ""}
+    </span>
+  );
+  if (!open) {
+    return (
+      <article className={`gp-md-card ${c.done ? "done" : ""}`}>
+        {meta}
+        <button type="button" className="gp-md-name ld-hl" onClick={() => setOpen(true)}>{c.name}</button>
+        {c.done ? (
+          <span className="gp-md-ok"><span className="gp-md-sq" />Complete{cal && c.count === 0 ? " · No gaps" : ""}</span>
+        ) : (
+          <span className="gp-eh-num">{c.count}<small>{c.label}</small></span>
+        )}
+        <div className="gp-md-acts">
+          <button type="button" className="ld-btn p gp-md-btn" onClick={() => setOpen(true)}>Open</button>
+        </div>
+      </article>
+    );
+  }
+  let group: string | null = null;
+  return (
+    <article className={`gp-md-card big gp-eh-full ${c.done ? "done" : ""}`}>
+      {meta}
+      <span className="gp-md-name ld-hl">{c.name}</span>
+      {c.sched && <Sched days={c.sched} />}
+      {c.lines.length > 0 && (
+        <div className={`gp-eh-rows ${c.lines.some((l) => l.done) ? "two" : ""}`}>
+          {c.lines.map((l) => {
+            const head = l.group && l.group !== group ? l.group : null;
+            group = l.group;
+            return (
+              <React.Fragment key={l.id}>
+                {head && <span className="gp-eh-day">{head}</span>}
+                <div>
+                  <span><b>{l.title}</b><small>{l.sub}{l.alert && <>{l.sub ? " · " : ""}<i>{l.alert}</i></>}</small></span>
+                  <button type="button" className="ld-btn" onClick={() => openEhr(l.url)}>{l.open}</button>
+                  {l.done && <button type="button" className="ld-btn" disabled={aside.isPending} onClick={() => aside.mutate({ organizationId: orgId, card: c.key as "resched" | "benefits" | "paperwork" | "unpaid", id: l.id })}>{l.done}</button>}
+                </div>
+              </React.Fragment>
+            );
+          })}
+        </div>
+      )}
+      {c.ask && (
+        <div className="gp-eh-ans">
+          Asked {c.watchName} at {clockOf(c.ask.at)}.{c.ask.answer ? ` ${c.watchName} answered: ${c.ask.answer === "move" ? "Move Them" : "Leave It"}.` : ""}
+        </div>
+      )}
+      {c.ask?.answer === "move" && (
+        <div className="gp-eh-rows">
+          {c.ask.reach.map((r) => (
+            <div key={r.id}>
+              <span><b>{r.title}</b><small>{r.sub}</small></span>
+              <button type="button" className="ld-btn" disabled={r.done || reach.isPending} onClick={() => reach.mutate({ organizationId: orgId, id: r.id })}>{r.done ? "Done" : "Mark Done"}</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {c.note && <span className="gp-eh-note">{c.note}</span>}
+      <div className="gp-md-acts">
+        {c.canAsk && <button type="button" className="ld-btn p gp-md-btn" disabled={ask.isPending} onClick={() => ask.mutate({ organizationId: orgId })}>Ask {c.watchName}</button>}
+        <button type="button" className={`ld-btn ${c.canAsk ? "" : "p"} gp-md-btn`} onClick={() => setOpen(false)}>Close</button>
+      </div>
+      <ErrorLine error={aside.error ?? ask.error ?? reach.error} />
+    </article>
+  );
+}
+
+/** The question to the person whose calendar it is: Move Them or Leave It. */
+function Question({ orgId, q }: { orgId: number; q: NonNullable<Ehr["toAnswer"]> }) {
+  const utils = trpc.useUtils();
+  const answer = trpc.pj.ehrAnswer.useMutation({ onSuccess: () => utils.pj.home.invalidate() });
+  return (
+    <article className="gp-md-card big">
+      <span className="gp-md-meta">From {q.by} · {clockOf(q.at)}</span>
+      <span className="gp-md-name ld-hl">{q.name}</span>
+      <Sched days={q.sched} />
+      {q.offers.map((o) => <span key={o} className="gp-eh-note">{o}</span>)}
+      <div className="gp-md-acts">
+        <button type="button" className="ld-btn p gp-md-btn" disabled={answer.isPending} onClick={() => answer.mutate({ organizationId: orgId, answer: "move" })}>Move Them</button>
+        <button type="button" className="ld-btn gp-md-btn" disabled={answer.isPending} onClick={() => answer.mutate({ organizationId: orgId, answer: "leave" })}>Leave It</button>
+      </div>
+      <ErrorLine error={answer.error} />
+    </article>
+  );
+}
+
+/** The cards for My Day's grid: the question first, then today's in the order they are due. */
+export function EhrToday({ orgId, ehr }: { orgId: number; ehr: Ehr }) {
+  return (
+    <>
+      {ehr.toAnswer && <Question orgId={orgId} q={ehr.toAnswer} />}
+      {ehr.cards.filter((c) => c.section === "today").map((c) => <EhrCard key={c.key} orgId={orgId} c={c} zone={ehr.tz} />)}
+    </>
+  );
+}
+export function EhrWeek({ orgId, ehr }: { orgId: number; ehr: Ehr }) {
+  const week = ehr.cards.filter((c) => c.section === "week");
+  if (!week.length) return null;
+  return (
+    <>
+      <div className="gp-eh-sec">This week, on Mondays</div>
+      {week.map((c) => <EhrCard key={c.key} orgId={orgId} c={c} zone={ehr.tz} />)}
+    </>
+  );
+}

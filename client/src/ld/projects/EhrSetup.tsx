@@ -1,0 +1,90 @@
+import React from "react";
+import { trpc } from "@/lib/trpc";
+import { ErrorLine } from "../ui";
+import type { Outputs } from "../types";
+
+/**
+ * LeadDash EHR Tasks on Team Responsibilities (2026-12-21): who works the
+ * LeadDash EHR cards on My Day, whose calendar the calendar check looks at,
+ * and the time each card is due. Read with one Edit; Save or Cancel.
+ */
+type Setup = Outputs["pj"]["ehrSetup"][number];
+
+const TIMES = Array.from({ length: 35 }, (_, i) => {
+  const m = 5 * 60 + i * 30;
+  const h = Math.floor(m / 60);
+  return { v: `${String(h).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`, label: `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}` };
+});
+
+function One({ s, many }: { s: Setup; many: boolean }) {
+  const utils = trpc.useUtils();
+  const [edit, setEdit] = React.useState<{ userId: number | null; watchUserId: number | null; times: Record<string, string> } | null>(null);
+  const save = trpc.pj.saveEhrSetup.useMutation({ onSuccess: async () => { await Promise.all([utils.pj.ehrSetup.invalidate(), utils.pj.home.invalidate()]); setEdit(null); } });
+  const start = () => setEdit({ userId: s.userId, watchUserId: s.watchUserId, times: { ...s.times } });
+  return (
+    <section className="rs-card" aria-label="LeadDash EHR Tasks">
+      <div className="rs-person">
+        <span className="rs-who"><b>LeadDash EHR Tasks</b><span>{many ? `${s.orgName} · ` : ""}On My Day, from LeadDash EHR</span></span>
+        {edit ? (
+          <span className="ld-row">
+            <button type="button" className="ld-btn" onClick={() => setEdit(null)}>Cancel</button>
+            <button type="button" className="ld-btn p" disabled={save.isPending} onClick={() => save.mutate({ organizationId: s.orgId, ...edit })}>{save.isPending ? "Saving" : "Save"}</button>
+          </span>
+        ) : (
+          <button type="button" className="ld-btn p" onClick={start}>Edit</button>
+        )}
+      </div>
+      <div className="rs-eh">
+        <div className="rs-eh-who">
+          <label htmlFor={`eh-u-${s.orgId}`}>Assigned To</label>
+          {edit ? (
+            <select id={`eh-u-${s.orgId}`} className="ld-in xs" value={edit.userId ?? ""} onChange={(e) => setEdit({ ...edit, userId: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">No One</option>
+              {s.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          ) : (
+            <b>{s.userName ?? "No One"}</b>
+          )}
+          <label htmlFor={`eh-w-${s.orgId}`}>Calendar To Check</label>
+          {edit ? (
+            <select id={`eh-w-${s.orgId}`} className="ld-in xs" value={edit.watchUserId ?? ""} onChange={(e) => setEdit({ ...edit, watchUserId: e.target.value ? Number(e.target.value) : null })}>
+              {s.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          ) : (
+            <b>{s.watchName ?? "No One"}</b>
+          )}
+        </div>
+        <div className="rs-scroll">
+          <table className="rs-t rs-eh-t">
+            <thead><tr><th>Task</th><th>Days</th><th>Due By</th></tr></thead>
+            <tbody>
+              {s.timeRows.map((r) => (
+                <tr key={r.key}>
+                  <td><b>{r.name}</b></td>
+                  <td>{r.when}</td>
+                  <td>
+                    {edit ? (
+                      <select className="ld-in xs" aria-label={`${r.name} Due By`} style={{ width: 120 }} value={edit.times[r.key] ?? r.time} onChange={(e) => setEdit({ ...edit, times: { ...edit.times, [r.key]: e.target.value } })}>
+                        {!TIMES.some((t) => t.v === (edit.times[r.key] ?? r.time)) && <option value={edit.times[r.key] ?? r.time}>{r.text}</option>}
+                        {TIMES.map((t) => <option key={t.v} value={t.v}>{t.label}</option>)}
+                      </select>
+                    ) : (
+                      r.text
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <ErrorLine error={save.error} />
+    </section>
+  );
+}
+
+export function EhrSetup() {
+  const q = trpc.pj.ehrSetup.useQuery();
+  if (!q.data?.length) return null;
+  return <>{q.data.map((s) => <One key={s.orgId} s={s} many={q.data.length > 1} />)}</>;
+}

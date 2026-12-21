@@ -2459,8 +2459,37 @@ export const appRouter = router({
     // Home, what needs attention, and changes to many tasks at once
     home: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
       const v = await pjViewer(ctx, input.organizationId);
-      return (await import("./work/pjHome")).home(input.organizationId, v);
+      const h = await (await import("./work/pjHome")).home(input.organizationId, v);
+      // LeadDash EHR tasks on My Day (ehrDay.ts): the cards of the person who works them, and a question waiting on this person.
+      const ehr = v.kind === "member" ? await (await import("./work/ehrDay")).forHome(input.organizationId, ctx.user.id, (await clientNamesFor(ctx, input.organizationId)).mode) : { cards: [], toAnswer: null, tz: "" };
+      return { ...h, ehr };
     }),
+    /** LeadDash EHR tasks: a line set aside (Followed Up, Handled), the calendar question, its answer, and a reach-out marked done. */
+    ehrLine: protectedProcedure.input(orgInput.extend({ card: z.enum(["resched", "benefits", "paperwork", "unpaid"]), id: z.string().min(1).max(200) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).setLineAside(input.organizationId, ctx.user.id, input.card, input.id);
+    }),
+    ehrAsk: protectedProcedure.input(orgInput).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).askAboutGaps(input.organizationId, { id: ctx.user.id, name: personName(ctx.user) });
+    }),
+    ehrAnswer: protectedProcedure.input(orgInput.extend({ answer: z.enum(["move", "leave"]) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).answerGaps(input.organizationId, { id: ctx.user.id, name: personName(ctx.user) }, input.answer);
+    }),
+    ehrReach: protectedProcedure.input(orgInput.extend({ id: z.string().min(1).max(200) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).reachDone(input.organizationId, ctx.user.id, input.id);
+    }),
+    /** LeadDash EHR tasks, set up on Team Responsibilities: who works them, whose calendar is checked, and each card's time. Owners and admins. */
+    ehrSetup: protectedProcedure.query(async ({ ctx }) => (await import("./work/ehrDay")).setupFor(ctx.user.id)),
+    saveEhrSetup: protectedProcedure
+      .input(orgInput.extend({ userId: z.number().int().nullable(), watchUserId: z.number().int().nullable(), times: z.record(z.string(), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)) }))
+      .mutation(async ({ ctx, input }) => {
+        const m = await requireMember(ctx, input.organizationId);
+        if (m.role !== "owner" && m.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only an owner or admin can change this." });
+        return (await import("./work/ehrDay")).saveSettings(input.organizationId, input);
+      }),
     /** Find time: a time to show for one task, before anything is saved. */
     findTime: protectedProcedure
       .input(orgInput.extend({ taskId: z.number().int(), minutes: z.number().int().min(15).max(480), when: z.enum(["first", "tomorrow", "next_week"]), after: z.date().nullable().optional() }))

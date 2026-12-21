@@ -1,6 +1,7 @@
 import React from "react";
 import { trpc } from "@/lib/trpc";
 import { ErrorLine } from "../ui";
+import { EhrSetup } from "./EhrSetup";
 import type { Outputs } from "../types";
 
 /**
@@ -260,6 +261,7 @@ export function TeamRespPage() {
           </section>
         );
       })}
+      {!editing && <EhrSetup />}
       {adding && <AddResp d={d} onClose={() => setAdding(false)} />}
       {addPerson && <AddPerson d={d} onPick={(orgId, userId) => { setExtra((x) => [...x, { orgId, userId }]); setAddPerson(false); }} onClose={() => setAddPerson(false)} />}
     </div>
