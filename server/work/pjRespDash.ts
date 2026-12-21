@@ -39,7 +39,7 @@ const hmIn = (at: Date, tz: string) => {
 };
 
 type Day = { due: number; done: number };
-type TaskLine = { name: string; due: string; state: "done" | "late" | "open" | "off"; text: string; detail: string; /** A LeadDash EHR task with items to list (ehrDay.itemsFor). */ ehr?: string };
+type TaskLine = { name: string; due: string; state: "done" | "late" | "open" | "off"; text: string; detail: string; /** A LeadDash EHR task with items to list (ehrDay.itemsFor). */ ehr?: string; /** When it was started and completed today, if it was. */ startedAt?: string | null; completedAt?: string | null };
 type Person = {
   key: string; orgId: number; orgName: string; userId: number; name: string;
   today: { done: number; total: number }; pastDue: number;
@@ -83,6 +83,8 @@ export async function dashboard(userId: number, range: Range, now = new Date()) 
         state: r.state === "done" ? "done" : r.state === "off" ? "off" : late ? "late" : "open",
         text: r.state === "done" ? "Done" : r.state === "off" ? "Not due today" : late ? "Past due" : `Due ${clock(r.dueBy)}`,
         detail: r.state === "done" || r.state === "off" ? "" : r.today.replace(/^Late, /, "").replace(/^./, (c) => c.toUpperCase()),
+        startedAt: r.startedAt,
+        completedAt: r.completedAt,
       });
     }
   }

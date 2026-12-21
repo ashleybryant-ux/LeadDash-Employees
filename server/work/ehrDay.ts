@@ -136,6 +136,8 @@ export type Card = {
   lines: Line[]; note: string | null; sched: Sched[] | null; ask: Ask | null; canAsk: boolean; watchName: string | null; section: "today" | "week";
   /** Marked complete by a person today (Reopen undoes it); and whether Mark Complete is offered. */
   manual: boolean; canComplete: boolean;
+  /** When the person first opened the card today. */
+  startedAt: string | null;
 };
 
 const money = (cents: number) => `$${(Math.round(cents) / 100).toFixed(2)}`;
@@ -218,6 +220,8 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
   const watched = desk.sessions.filter((s) => watch && ((s.clinicianEmail && s.clinicianEmail === watch.email) || (s.clinician && s.clinician.trim().toLowerCase() === watch.name.toLowerCase())));
   const cards: Card[] = [];
   const marked = new Set(db.work.settingsLike(orgId, `ehrday:done:${today}:`).map((r) => r.key.split(":").pop()));
+  const started: Record<string, string> = {};
+  for (const r of db.work.settingsLike(orgId, `ehrday:start:${today}:`)) started[r.key.split(":").pop()!] = r.value;
   const add = (key: CardKey, all: Line[], extra: Partial<Card> = {}) => {
     if (cfg.off.includes(key)) return;
     // A line a person marked done today, or removed, is off the list.
@@ -227,7 +231,7 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
     const auto = extra.done ?? lines.length === 0;
     const done = auto || manual;
     extra = { ...extra, manual, canComplete: key !== "calendar" && !auto && !manual };
-    cards.push({ key, name: CARD_NAMES[key], meta: "LeadDash EHR", due, dueText: clock(due), late: !done && hm >= due, done, count: lines.length, label: LABELS[key], lines, note: null, sched: null, ask: null, canAsk: false, watchName: watch ? first(watch.name) : null, section: "today", manual: false, canComplete: false, ...extra });
+    cards.push({ key, name: CARD_NAMES[key], meta: "LeadDash EHR", due, dueText: clock(due), late: !done && hm >= due, done, count: lines.length, label: LABELS[key], lines, note: null, sched: null, ask: null, canAsk: false, watchName: watch ? first(watch.name) : null, section: "today", manual: false, canComplete: false, startedAt: started[key] ?? null, ...extra });
   };
   const line = (id: string, title: string, sub: (string | null | false)[], url: string, open: string, x: Partial<Line> = {}): Line => ({ id, title, sub: sub.filter(Boolean).join(" · "), alert: null, url, open, done: "Done", remove: true, group: null, ...x });
 
@@ -415,7 +419,7 @@ export async function ehrDayTick(orgId: number, now = new Date()) {
  * What each day came to, kept as it happens so the Dashboard can look back.
  * Task names, times and whether each was done: no client, no count of clients.
  */
-type DayLog = { by: number | null; closed?: boolean; cards: Record<string, { name: string; due: string; doneAt: string | null; open: boolean }> };
+type DayLog = { by: number | null; closed?: boolean; cards: Record<string, { name: string; due: string; doneAt: string | null; open: boolean; startedAt?: string | null }> };
 const logKey = (day: string) => `ehrday:log:${day}`;
 const logOf = (orgId: number, day: string) => parse<DayLog | null>(db.work.setting(orgId, logKey(day)), null);
 
@@ -469,7 +473,7 @@ export async function statusFor(orgId: number, now = new Date()) {
   const cfg = configOf(orgId);
   const snap = snapshotOf(orgId)?.data ?? null;
   const rows: Record<string, TaskStatus> = {};
-  const none = { assigned: false, userId: cfg.userId, done: 0, total: 0, late: 0, rows, tasks: [] as ({ name: string; due: string; ehr?: CardKey } & TaskStatus)[] };
+  const none = { assigned: false, userId: cfg.userId, done: 0, total: 0, late: 0, rows, tasks: [] as ({ name: string; due: string; ehr?: CardKey; startedAt?: string | null; completedAt?: string | null } & TaskStatus)[] };
   if (!cfg.userId || !snap) return none;
   const b = await build(orgId, snap, "hide", now);
   const friday = weekdayOf(b.today) === 5;
@@ -500,7 +504,7 @@ export async function statusFor(orgId: number, now = new Date()) {
     }
     rows[key] = st;
     // `ehr` lets the Dashboard open the task in place and list what is waiting (itemsFor).
-    if (st.text !== "Off") tasks.push({ name, due: c ? c.dueText : dueText, ...st, ...(c && (c.lines.length || c.sched) ? { ehr: cardKey } : {}) });
+    if (st.text !== "Off") tasks.push({ name, due: c ? c.dueText : dueText, ...st, ...(c && (c.lines.length || c.sched) ? { ehr: cardKey } : {}), startedAt: c?.startedAt ?? null, completedAt: c?.done && (log?.cards[cardKey]?.open || c.manual) ? log?.cards[cardKey]?.doneAt ?? null : null });
   }
   return { assigned: true, userId: cfg.userId, done, total, late, rows, tasks };
 }
@@ -541,4 +545,13 @@ export async function itemsFor(orgId: number, mode: NameMode, now = new Date()) 
   if (!snap) return [];
   const b = await build(orgId, snap, mode, now);
   return b.cards.map((c) => ({ key: c.key, lines: c.lines.map((l) => ({ id: l.id, title: l.title, sub: l.sub, alert: l.alert, url: l.url, open: l.open, group: l.group })), sched: c.sched, note: c.key === "calendar" ? c.note : null }));
+}
+
+/** The first time the person opens a card today is when it was started. */
+export async function startCard(orgId: number, userId: number, card: CardKey, now = new Date()) {
+  const cfg = configOf(orgId);
+  if (cfg.userId !== userId) return { ok: true };
+  const key = `ehrday:start:${todayYmd(await zoneOf(orgId), now)}:${card}`;
+  if (!db.work.setting(orgId, key)) db.work.setSetting(orgId, key, now.toISOString());
+  return { ok: true };
 }

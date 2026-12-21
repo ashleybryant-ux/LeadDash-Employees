@@ -3344,6 +3344,8 @@ export const pjTasks = sqliteTable(
     /** People and employees who follow it without being assigned: JSON like assignees. */
     watchers: text("watchers").notNull().default("[]"),
     sort: integer("sort").notNull().default(0),
+    /** When the person pressed Start (2026-12-21). Kept when the task is completed, so both times can be read back. */
+    startedAt: integer("startedAt", { mode: "timestamp" }),
     closedAt: integer("closedAt", { mode: "timestamp" }),
     createdBy: text("createdBy").notNull().default(""),
     clickupId: text("clickupId"),

@@ -452,6 +452,7 @@ export async function detail(orgId: number, v: Viewer, id: number) {
   return {
     task: { ...taskRow(t, all, c, goals, list.name), description: t.description, checklistItems: parse<CheckItem[]>(t.checklist, []), createdBy: t.createdBy, createdAt: t.createdAt, closedAt: t.closedAt },
     /** Who completed it and when (the last move into its done status). */
+    started: t.startedAt ?? null,
     completed: t.closedAt ? { at: t.closedAt, by: [...comments].reverse().find((x) => x.kind === "activity" && x.body.endsWith(` to ${t.status}`))?.authorName ?? null } : null,
     /** A repeating task's days: this month's counts and the earlier ones. */
     series: t.repeat ? await (await import("./pjDaily")).seriesSummary(orgId, t) : null,
@@ -1162,4 +1163,13 @@ export function listNamed(orgId: number, name: string, v: Viewer = { kind: "syst
   const lists = visibleLists(orgId, v).map((x) => x.list);
   const n = name.trim().toLowerCase();
   return (n && (lists.find((l) => l.name.toLowerCase() === n) ?? lists.find((l) => l.name.toLowerCase().includes(n)))) || null;
+}
+
+/** Start on a task: the time is kept once, and stays when the task is completed (2026-12-21). */
+export async function startTask(orgId: number, id: number) {
+  const t = db.work.tasks.get(orgId, id);
+  if (!t) throw new TRPCError({ code: "NOT_FOUND", message: "That task wasn't found." });
+  if (t.closedAt) throw new TRPCError({ code: "BAD_REQUEST", message: "This task is already complete." });
+  if (!t.startedAt) db.work.tasks.update(orgId, id, { startedAt: new Date() });
+  return { ok: true };
 }

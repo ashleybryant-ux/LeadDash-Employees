@@ -23,6 +23,7 @@ const RANGES: { v: Range; label: string; in: string }[] = [
 ];
 const BAR_COLORS = ["#3ddc84", "#7cc4ff", "#ffb454", "#d7a6ff", "#ff9bb0", "#8ee6e0", "#e6d36a", "#b8c2cc"];
 const AV_COLORS = ["#17634a", "#1f5fa8", "#a8591f", "#6b3fa0", "#a01f4f", "#1f8a8a", "#7a6a12", "#4a5560"];
+const at = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
 function Chart({ d, people, color }: { d: Dash; people: Person[]; color: (key: string) => string }) {
@@ -65,7 +66,7 @@ function Tasks({ p }: { p: Person }) {
   return (
     <>
       <table className="rs-t rs-dtasks">
-        <thead><tr><th>Task</th><th>Due By</th><th>Status</th><th>Details</th>{hasEhr && <th aria-label="Open" />}</tr></thead>
+        <thead><tr><th>Task</th><th>Due By</th><th>Started</th><th>Completed</th><th>Status</th><th>Details</th>{hasEhr && <th aria-label="Open" />}</tr></thead>
         <tbody>
           {p.tasks.map((t, n) => {
             const id = `${n}`;
@@ -75,12 +76,12 @@ function Tasks({ p }: { p: Person }) {
             return (
               <React.Fragment key={n}>
                 <tr className={on ? "open" : ""}>
-                  <td><b>{t.name}</b></td><td>{t.due}</td><td><span className={`rs-st ${t.state}`}>{t.text}</span></td><td>{t.detail}</td>
+                  <td><b>{t.name}</b></td><td>{t.due}</td><td>{t.startedAt ? at(t.startedAt) : ""}</td><td>{t.completedAt ? at(t.completedAt) : ""}</td><td><span className={`rs-st ${t.state}`}>{t.text}</span></td><td>{t.detail}</td>
                   {hasEhr && <td className="rs-dact">{t.ehr && <button type="button" className="ld-btn" aria-expanded={on} onClick={() => setOpen(on ? null : id)}>{on ? "Close" : "Open"}</button>}</td>}
                 </tr>
                 {on && (
                   <tr className="rs-ditems">
-                    <td colSpan={5}>
+                    <td colSpan={7}>
                       {!card && <span className="gp-eh-note">{items.isLoading ? "Loading" : "Nothing waiting."}</span>}
                       {card?.sched?.map((d) => (
                         <React.Fragment key={d.label}>

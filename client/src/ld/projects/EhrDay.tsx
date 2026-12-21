@@ -40,6 +40,9 @@ function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
   const ask = trpc.pj.ehrAsk.useMutation({ onSuccess: refresh });
   const reach = trpc.pj.ehrReach.useMutation({ onSuccess: refresh });
   const mark = trpc.pj.ehrCard.useMutation({ onSuccess: refresh });
+  const begin = trpc.pj.ehrStart.useMutation({ onSuccess: refresh });
+  // Opening a card the first time is when it was started.
+  const openCard = () => { setOpen(true); if (!c.startedAt && !c.done) begin.mutate({ organizationId: orgId, card: c.key }); };
   type LineCard = Parameters<typeof aside.mutate>[0]["card"];
   const complete = c.canComplete && <button type="button" className="ld-btn gp-md-btn" disabled={mark.isPending} onClick={() => mark.mutate({ organizationId: orgId, card: c.key as LineCard, done: true })}>Mark Complete</button>;
   const reopen = c.manual && <button type="button" className="ld-btn gp-md-btn" disabled={mark.isPending} onClick={() => mark.mutate({ organizationId: orgId, card: c.key as LineCard, done: false })}>Reopen</button>;
@@ -47,21 +50,21 @@ function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
   const cal = c.key === "calendar";
   const meta = (
     <span className="gp-md-meta">
-      LeadDash EHR · {c.late ? <span className="gp-eh-late">Overdue · {c.dueText}</span> : `Due ${c.dueText}`}{zone ? ` ${zone}` : ""}
+      LeadDash EHR · {c.late ? <span className="gp-eh-late">Overdue · {c.dueText}</span> : `Due ${c.dueText}`}{zone ? ` ${zone}` : ""}{c.startedAt ? ` · Started ${clockOf(c.startedAt)}` : ""}
     </span>
   );
   if (!open) {
     return (
       <article className={`gp-md-card ${c.done ? "done" : ""}`}>
         {meta}
-        <button type="button" className="gp-md-name ld-hl" onClick={() => setOpen(true)}>{c.name}</button>
+        <button type="button" className="gp-md-name ld-hl" onClick={openCard}>{c.name}</button>
         {c.done ? (
           <span className="gp-md-ok"><span className="gp-md-sq" />Complete{cal && c.count === 0 ? " · No gaps" : ""}</span>
         ) : (
           <span className="gp-eh-num">{c.count}<small>{c.label}</small></span>
         )}
         <div className="gp-md-acts">
-          <button type="button" className="ld-btn p gp-md-btn" onClick={() => setOpen(true)}>Open</button>
+          <button type="button" className="ld-btn p gp-md-btn" onClick={openCard}>Open</button>
           {complete}
           {reopen}
         </div>

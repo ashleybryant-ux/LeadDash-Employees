@@ -2469,6 +2469,15 @@ export const appRouter = router({
       await requireMember(ctx, input.organizationId);
       return (await import("./work/ehrDay")).setLineAside(input.organizationId, ctx.user.id, input.card, input.id, new Date(), input.forGood === true);
     }),
+    /** Start on a task, and the first opening of a LeadDash EHR card: the time each was started. */
+    start: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/projects")).startTask(input.organizationId, input.id);
+    }),
+    ehrStart: protectedProcedure.input(orgInput.extend({ card: z.enum(["charge", "resched", "file", "benefits", "paperwork", "fees", "denied", "calendar", "unpaid"]) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).startCard(input.organizationId, ctx.user.id, input.card);
+    }),
     /** Mark Complete on a LeadDash EHR card for today, or Reopen. */
     ehrCard: protectedProcedure.input(orgInput.extend({ card: z.enum(["charge", "resched", "file", "benefits", "paperwork", "fees", "denied", "unpaid"]), done: z.boolean() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);

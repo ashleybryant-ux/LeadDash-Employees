@@ -100,10 +100,14 @@ export async function overview(userId: number) {
       const list = db.work.lists.get(o.id, t.listId);
       const due = t.dueDate ?? "";
       let todayText: string;
+      // The task today's times are read from: this one, or today's finished one when the next is already made.
+      let at: typeof t = t;
       let state: "done" | "short" | "need" | "off" | "late";
       if (due > today) {
         // Already done today and the next one is made: today reads done.
-        const doneToday = daily.seriesOf(o.id, t).some((x) => x.dueDate === today && x.closedAt);
+        const was = daily.seriesOf(o.id, t).find((x) => x.dueDate === today && x.closedAt);
+        const doneToday = !!was;
+        if (was) at = was;
         todayText = doneToday ? "Done" : "Not today";
         state = doneToday ? "done" : "off";
       } else if (t.closedAt) {
@@ -141,6 +145,8 @@ export async function overview(userId: number) {
         tell: r.tell ?? "none",
         today: todayText,
         state,
+        startedAt: state === "off" || !at.startedAt ? null : new Date(at.startedAt).toISOString(),
+        completedAt: state === "done" && at.closedAt ? new Date(at.closedAt).toISOString() : null,
         listName: list?.name ?? "",
       });
     }

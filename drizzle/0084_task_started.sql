@@ -1,0 +1,1 @@
+ALTER TABLE `pj_tasks` ADD `startedAt` integer;

@@ -193,6 +193,16 @@ describe("LeadDash EHR tasks on My Day", () => {
     expect((await day.forHome(orgId, angela.id, "initial", now)).cards.find((c) => c.key === "calendar")!.ask!.reach[0].title).toBe("Reach out to L. Reyes");
     await day.reachDone(orgId, angela.id, moved.ask!.reach[0].id, now);
     expect((await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "calendar")).toMatchObject({ done: true });
+    // The first opening of a card is when it was started; the Dashboard reads it back with the time it was completed.
+    await day.startCard(orgId, owner.id, "charge", now);
+    expect((await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "charge")!.startedAt).toBeNull();
+    await day.startCard(orgId, angela.id, "charge", now);
+    await day.startCard(orgId, angela.id, "charge", new Date(now.getTime() + 60_000));
+    expect((await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "charge")!.startedAt).toBe(now.toISOString());
+    expect((await day.statusFor(orgId, now)).tasks.find((t) => t.ehr === "charge")).toMatchObject({ startedAt: now.toISOString(), completedAt: null });
+    await day.ehrDayTick(orgId, now);
+    expect((await day.statusFor(orgId, now)).tasks.find((t) => t.name === "Check the Weekend Calendar")).toMatchObject({ state: "done" });
+    expect((await day.statusFor(orgId, now)).tasks.find((t) => t.name === "Check the Weekend Calendar")!.completedAt).toBeTruthy();
     // The Dashboard lists what is waiting under a task, for an owner or admin only, named the way that person chose.
     const st = await day.statusFor(orgId, now);
     expect(st.tasks.find((t) => t.name === "Charge Sessions Through Sunday" || t.name === "Charge Today's Sessions")).toMatchObject({ ehr: "charge" });
@@ -201,6 +211,16 @@ describe("LeadDash EHR tasks on My Day", () => {
     expect(items.find((c) => c.key === "calendar")!.sched).toHaveLength(3);
     expect((await me.pj.ehrItems({ organizationId: orgId })).some((c) => c.key === "charge")).toBe(true);
     await expect(them.pj.ehrItems({ organizationId: orgId })).rejects.toThrow("Only an owner or admin can see this.");
+    // An ordinary task: Start keeps the time once, and it stays when the task is completed.
+    const list = await me.pj.saveList({ organizationId: orgId, name: "Front Desk", folderId: null });
+    const real = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+    const t = await me.pj.create({ organizationId: orgId, listId: list.id, name: "Post Insurance Payments", dueDate: real, assignees: [{ type: "user", id: angela.id, name: "Angela St. Ville" }] });
+    await them.pj.start({ organizationId: orgId, id: t.id });
+    const first = db.work.tasks.get(orgId, t.id)!.startedAt;
+    expect(first).toBeTruthy();
+    await them.pj.start({ organizationId: orgId, id: t.id });
+    expect(db.work.tasks.get(orgId, t.id)!.startedAt).toEqual(first);
+    expect((await them.pj.home({ organizationId: orgId })).todayTasks.find((x) => x.id === t.id)).toMatchObject({ startedAt: new Date(first!).toISOString(), closed: false });
     // Through the app: the cards come with Home, and only an owner or admin changes the setup.
     const h = await them.pj.home({ organizationId: orgId });
     expect(h.ehr).toHaveProperty("cards");

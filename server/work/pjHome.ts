@@ -203,6 +203,7 @@ export async function home(orgId: number, v: Viewer) {
     return {
       id: t.id, name: t.name, listId: t.listId, listName: l.name, status: t.status, priority: t.priority, dueDate: t.dueDate, assignees: who(t), closed: !!t.closedAt, time: times.get(t.id) ?? null,
       closedAt: t.closedAt ? fmtWhen(t.closedAt) : null,
+      startedAt: t.startedAt ? fmtWhen(t.startedAt) : null,
       repeat: r,
       fields: parse<Record<string, unknown>>(t.fields, {}),
       /** What My Day asks for on the card: the required fields, and the earlier one's link. */

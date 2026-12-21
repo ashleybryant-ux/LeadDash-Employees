@@ -118,6 +118,7 @@ function MyDay({ orgId, d, onOpenTask, onPick, doneStatus, openStatus, canEdit }
   const utils = trpc.useUtils();
   const refresh = () => Promise.all([utils.pj.home.invalidate(), utils.pj.view.invalidate(), utils.pj.task.invalidate()]);
   const up = trpc.pj.update.useMutation({ onSuccess: refresh });
+  const start = trpc.pj.start.useMutation({ onSuccess: refresh });
   const rank = (t: Row) => (t.closed ? 2 : t.required.length || t.goal ? 0 : 1);
   const all = [...d.todayTasks].sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? "").localeCompare(b.dueDate ?? "") || a.id - b.id);
   // LeadDash EHR tasks (EhrDay.tsx) count toward the day with the person's own.
@@ -188,7 +189,7 @@ function MyDay({ orgId, d, onOpenTask, onPick, doneStatus, openStatus, canEdit }
                 <span className={`gp-md-meta ${late ? "late" : ""}`}>{meta}</span>
                 <button type="button" className="gp-md-name ld-hl" onClick={() => onOpenTask(t.id)}>{t.name}</button>
                 {t.closed ? (
-                  <span className="gp-md-ok"><span className="gp-md-sq" />Complete{t.closedAt ? ` at ${clock(t.closedAt)}` : ""}</span>
+                  <span className="gp-md-ok"><span className="gp-md-sq" />{t.startedAt ? `Started ${clock(t.startedAt)} · ` : ""}Complete{t.closedAt ? ` at ${clock(t.closedAt)}` : ""}</span>
                 ) : big ? (
                   <>
                     <CardFields key={`${t.id}:${JSON.stringify(t.fields)}`} orgId={orgId} t={t} onSaved={refresh} />
@@ -203,6 +204,7 @@ function MyDay({ orgId, d, onOpenTask, onPick, doneStatus, openStatus, canEdit }
                     {counting && t.goal!.left && <span className="gp-md-left">{t.goal!.left}</span>}
                   </>
                 ) : null}
+                {!t.closed && t.startedAt && <span className="gp-eh-note">Started {clock(t.startedAt)}</span>}
                 {big && t.last && (
                   <span className="ld-small gp-md-last">Last one: <a className="gp-link" href={t.last.url} target="_blank" rel="noreferrer">{fmtShort(t.last.dueDate)}</a></span>
                 )}
@@ -215,6 +217,7 @@ function MyDay({ orgId, d, onOpenTask, onPick, doneStatus, openStatus, canEdit }
                   ) : (
                     <>
                       <button type="button" className="ld-btn p gp-md-btn" disabled={!fin || !canEdit(t.listId) || t.missing.length > 0 || !!t.goal?.left || up.isPending} onClick={() => fin && up.mutate({ organizationId: orgId, id: t.id, patch: { status: fin.name } })}>Mark Complete</button>
+                      {!t.startedAt && <button type="button" className="ld-btn gp-md-btn" disabled={!canEdit(t.listId) || start.isPending} onClick={() => start.mutate({ organizationId: orgId, id: t.id })}>Start</button>}
                       <button type="button" className="ld-btn gp-md-btn" onClick={() => onOpenTask(t.id)}>Open</button>
                     </>
                   )}
@@ -303,7 +306,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
               <b>Needs attention <span className="ld-muted">{d.attentionTotal}</span></b>
               <span className="ld-small ld-muted">Your tasks with no date, past due, or moved 3 times</span>
             </div>
-            {need.map((t) => row({ ...t, closed: false, closedAt: null, repeat: null, fields: {}, required: [], missing: [], last: null, goal: null }, t))}
+            {need.map((t) => row({ ...t, closed: false, closedAt: null, startedAt: null, repeat: null, fields: {}, required: [], missing: [], last: null, goal: null }, t))}
             {fixable.length > 0 && (
               <div className="gp-hsug">
                 <span style={{ minWidth: 0 }}>

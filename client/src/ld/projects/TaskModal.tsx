@@ -186,6 +186,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
         {t.blocked && <span className="gp-xpill red">Waiting</span>}
       </div>
       <h2 className="gp-tt">{t.name}</h2>
+      {d.started && <div className="gp-tdone">Started on {fmtDone(d.started)}</div>}
       {d.completed && <div className="gp-tdone"><span className="gp-tdone-ck">✓</span>Completed{d.completed.by ? ` by ${d.completed.by}` : ""} on {fmtDone(d.completed.at)}{t.dueDate ? (doneDay(d.completed.at) <= t.dueDate ? " (on time)" : " (late)") : ""}</div>}
       {!t.closed && d.missing.length > 0 && <div className="gp-tneed">Add the {d.missing.join(" or ")} before this task can be completed.</div>}
       {!t.closed && !d.missing.length && d.goalLeft && <div className="gp-tneed">{d.goalLeft}</div>}
