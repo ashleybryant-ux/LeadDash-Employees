@@ -29,6 +29,9 @@ const run = promisify(execFile);
 export type App = "chatgpt" | "claude";
 export const MAX_SHOTS = 40;
 export const MAX_CAST = 6;
+/** A series keeps its cast for every episode: how each character looks and sounds, their voice and their portrait. */
+export const MAX_SERIES_CAST = 12;
+export type SeriesChar = { name: string; look: string; gender: string; voice?: string; voiceId?: string | null; voiceName?: string | null; portrait?: string | null };
 const PICTURE_BYTES = 15_000_000;
 const FILM: Record<drama.Ratio, { w: number; h: number; word: string }> = { "9:16": { w: 1080, h: 1920, word: "vertical 9:16" }, "16:9": { w: 1920, h: 1080, word: "widescreen 16:9" }, "1:1": { w: 1080, h: 1080, word: "square 1:1" } };
 
@@ -109,29 +112,34 @@ async function voices(orgId: number, cast: { name: string; look: string; gender:
   const out: drama.SceneCast[] = [];
   for (const c of cast) {
     const was = kept.find((k) => k.name.toLowerCase() === c.name.toLowerCase());
-    if (was && was.look === c.look) { out.push(was); continue; }
+    if (was && was.look === c.look && was.voiceId) { out.push(was); continue; }
     const v = await drama.stockVoiceFor(orgId, `${c.gender === "female" ? "woman" : c.gender === "male" ? "man" : ""} ${c.look}`, out.map((x) => x.voiceId).filter((x): x is string => !!x)).catch(() => null);
     out.push({ name: c.name, role: "In the scene", look: c.look, owner: false, voiceId: v?.id ?? was?.voiceId ?? null, voiceName: v?.name ?? was?.voiceName ?? null, portrait: was && was.look === c.look ? was.portrait ?? null : null, picture: null });
   }
   return out;
 }
 
-/** save_storyboard: the whole storyboard, replacing what was there. Pictures start over. */
-export async function saveStoryboard(o: Own, input: { title?: unknown; logline?: unknown; cast?: unknown; scenes?: unknown }) {
+/**
+ * save_storyboard: the whole storyboard, replacing what was there. Shot pictures start over.
+ * A character already in the member's series keeps the series' look, voice and portrait, whatever was sent.
+ */
+export async function saveStoryboard(o: Own, input: { title?: unknown; logline?: unknown; cast?: unknown; scenes?: unknown }, series: SeriesChar[] = []) {
   const plan = drama.scenePlanOf(o.ep);
-  const castIn = readCast(input.cast);
+  const inSeries = (name: string) => series.find((c) => c.name.toLowerCase() === name.toLowerCase());
+  const castIn = readCast(input.cast).map((c) => { const k = inSeries(c.name); return k ? { name: k.name, look: k.look, gender: k.gender || c.gender } : c; });
   if (!castIn.length) throw new Error("Give the cast: each character's name and how they look.");
   const shots = renumber(readScenes(input.scenes, castIn.map((c) => c.name)));
   if (!shots.length) throw new Error("Give the scenes, each with its shots.");
   if (shots.length > MAX_SHOTS) throw new Error(`That is ${shots.length} shots; an episode holds ${MAX_SHOTS}. Make the shots longer or the episode shorter.`);
-  const sceneCast = await voices(o.orgId, castIn, plan.sceneCast ?? []);
+  const kept: drama.SceneCast[] = series.map((c) => ({ name: c.name, role: "In the scene", look: c.look, owner: false, voiceId: c.voiceId ?? null, voiceName: c.voiceName ?? null, portrait: c.portrait ?? null, picture: null }));
+  const sceneCast = await voices(o.orgId, castIn, [...kept, ...(plan.sceneCast ?? [])]);
   const title = clean(input.title, 120) || o.ep.title;
   db.updateDramaEpisode(o.id, o.orgId, {
     title, logline: clean(input.logline, 400), shots: JSON.stringify(shots),
     plan: JSON.stringify({ ...plan, approved: false, sceneCast }), status: "script", videoUrl: null, versions: "{}", error: null, progress: null,
     costCents: drama.estimateEpisode(shots),
   });
-  return { title, scenes: new Set(shots.map((s) => s.scene)).size, shots: shots.length, cast: sceneCast.map((c) => c.name) };
+  return { title, scenes: new Set(shots.map((s) => s.scene)).size, shots: shots.length, cast: sceneCast.map((c) => c.name), members: sceneCast.map((c) => ({ ...c, gender: castIn.find((x) => x.name === c.name)?.gender || "" })) };
 }
 
 /** save_scene: one scene's shots, replacing that scene. Its pictures start over; the rest keep theirs. */
@@ -211,7 +219,7 @@ export async function saveCharacterPicture(o: Own, name: unknown, image: unknown
   const png = await picture(image, 864, 1152, get);
   const url = (await storagePut(`org-${o.orgId}/drama/scene${o.id}-cast${i + 1}-${Date.now()}.png`, png, "image/png")).url;
   drama.saveSceneCastMember(o.orgId, o.id, i, { portrait: url });
-  return { name: list[i].name };
+  return { name: list[i].name, url };
 }
 
 /* ---------------- what's left, and what ChatGPT or Claude is asked ---------------- */

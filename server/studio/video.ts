@@ -87,7 +87,11 @@ export function zonedToIso(date: string, time: string, zone: string) {
 }
 
 /* ---------------- the member's record ---------------- */
-export type Series = { name: string; characters: string; look: string; voice: string; pronunciation: string };
+export type Series = {
+  name: string; characters: string; look: string; voice: string; pronunciation: string;
+  /** The cast every episode uses, kept from the first storyboard the member's ChatGPT sent (2026-12-20). */
+  cast?: SB.SeriesChar[]; savedAt?: string; from?: SB.App;
+};
 export const SERIES_DEFAULT: Series = { name: "My series", characters: "", look: "", voice: "", pronunciation: "" };
 export type Export = { ratio: Orientation; fit: "crop" | "fit"; res: Resolution; status: "working" | "ready" | "failed"; file?: string; size?: number; videoId?: string; at: string; error?: string; platformUrl?: string };
 export type Post = { id: string; accountId: string; platform: string; name: string; ratio: Orientation; when: string; zone: string; status: "working" | "scheduled" | "failed"; postId?: string; error?: string; at: string };
@@ -97,12 +101,65 @@ export type Ep = {
   exports: Export[]; posts: Post[]; caption?: string;
   /** Where the storyboard is written: the member's ChatGPT or Claude. Pictures always come from ChatGPT. */
   app?: SB.App;
+  /** This episode's storyboard is the one that saved the series. */
+  first?: boolean;
   /** Sent to ChatGPT or Claude to change this scene; cleared when the new scene is saved. */
   revising?: { scene: number; at: string } | null;
 };
 
 const aiOf = (e: S.Entry) => e.ai || {};
-const seriesOf = (e: S.Entry): Series => ({ ...SERIES_DEFAULT, ...((aiOf(e).series as Partial<Series>) || {}) });
+export const seriesOf = (e: S.Entry): Series => {
+  const s: Series = { ...SERIES_DEFAULT, ...((aiOf(e).series as Partial<Series>) || {}) };
+  const cast = Array.isArray(s.cast) ? s.cast : [];
+  return { ...s, cast, characters: cast.length ? cast.map((c) => `${c.name} (${c.look})`).join("; ").slice(0, 1500) : s.characters };
+};
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/**
+ * Keeps an episode's cast as the series cast. The first storyboard saves the series; a later one
+ * only adds a character the series does not have yet. Returns true when this saved the series.
+ */
+export function rememberCast(loc: string, members: (drama.SceneCast & { gender?: string })[], app: SB.App, info: { name?: unknown; look?: unknown; pronunciation?: unknown } = {}) {
+  let first = false;
+  const word = (v: unknown, n: number) => String(v ?? "").replace(/[\u2013\u2014]/g, ", ").replace(/\s+/g, " ").trim().slice(0, n);
+  S.change(loc, (e) => {
+    const s = seriesOf(e);
+    const cast = [...(s.cast || [])];
+    first = !cast.length;
+    for (const m of members) {
+      const i = cast.findIndex((c) => same(c.name, m.name));
+      if (i >= 0) { if (!cast[i].voiceId && m.voiceId) cast[i] = { ...cast[i], voiceId: m.voiceId, voiceName: m.voiceName }; continue; }
+      if (cast.length < SB.MAX_SERIES_CAST) cast.push({ name: m.name, look: m.look, gender: m.gender || "", voice: "", voiceId: m.voiceId, voiceName: m.voiceName, portrait: m.portrait ?? null });
+    }
+    const next: Series = { ...s, cast };
+    if (first) {
+      next.savedAt = new Date().toISOString();
+      next.from = app;
+      if (word(info.name, 80) && (!s.name || s.name === SERIES_DEFAULT.name)) next.name = word(info.name, 80);
+      if (word(info.look, 600) && !s.look) next.look = word(info.look, 600);
+      if (word(info.pronunciation, 600) && !s.pronunciation) next.pronunciation = word(info.pronunciation, 600);
+    }
+    e.ai = { ...(e.ai || {}), series: next };
+  });
+  return first;
+}
+/** A character's portrait is the series' portrait from then on. */
+export function setSeriesPortrait(loc: string, name: string, url: string) {
+  S.change(loc, (e) => {
+    const s = seriesOf(e);
+    const cast = (s.cast || []).map((c) => (same(c.name, name) ? { ...c, portrait: url } : c));
+    e.ai = { ...(e.ai || {}), series: { ...s, cast } };
+  });
+}
+/** The series as the member's screens and the connector show it, with six-hour picture links. */
+export function seriesView(loc: string) {
+  const e = S.entry(loc);
+  const s = seriesOf(e);
+  const orgId = aiOf(e).orgId;
+  return {
+    name: s.name, characters: s.characters, look: s.look, voice: s.voice, pronunciation: s.pronunciation, savedAt: s.savedAt || null, from: s.from || null,
+    cast: (s.cast || []).map((c) => ({ name: c.name, look: c.look, voice: c.voice || "", picture: orgId ? mediaUrl(orgId, c.portrait) : null })),
+  };
+}
 const epOf = (e: S.Entry, id: number): Ep | null => ((aiOf(e).episodes || {})[String(id)] as Ep) || null;
 function changeEp(loc: string, id: number, fn: (x: Ep) => void) {
   S.change(loc, (e) => {
@@ -141,6 +198,20 @@ async function setCap(orgId: number) {
   let s: Record<string, unknown> = {};
   try { s = emp.studio ? JSON.parse(emp.studio) : {}; } catch { s = {}; }
   if (s.limitCents !== ENV.studioAiMonthlyCents) await db.updateEmployee(emp.id, orgId, { studio: JSON.stringify({ ...s, limitCents: ENV.studioAiMonthlyCents }) });
+}
+
+/** A new, empty episode in the member's workspace, for ChatGPT or Claude to write. */
+export async function newEpisode(loc: string, name: string, x: { title: string; brief: string; direction: string; length: number; orientation: Orientation }, app: SB.App) {
+  const orgId = await workspace(loc, name);
+  const ep = db.createDramaEpisode({
+    organizationId: orgId, number: 0, kind: "scene", title: x.title, logline: "", music: "", shots: "[]", costCents: 0, status: "script",
+    plan: JSON.stringify({ approved: false, style: "real", what: x.brief, me: false, sceneCast: [], ratio: ORIENTATIONS[x.orientation].film } satisfies drama.ScenePlan),
+  } as any);
+  S.change(loc, (e) => {
+    e.ai = e.ai || {};
+    e.ai.episodes = { ...(e.ai.episodes || {}), [String(ep.id)]: { ...x, app, approved: [], resolution: "1080p", audio: "separate", fit: "crop", exports: [], posts: [] } satisfies Ep };
+  });
+  return { orgId, id: ep.id as number };
 }
 
 /* ---------------- media passes ---------------- */
@@ -213,6 +284,18 @@ async function episodeView(loc: string, orgId: number, id: number) {
     exports: x.exports.map((t) => ({ ratio: t.ratio, fit: t.fit, res: t.res, status: t.status === "working" && stale(t.at) ? "failed" : t.status, size: t.size || 0, at: t.at, error: t.error || (t.status === "working" && stale(t.at) ? "This stopped. Try again." : null), url: t.status === "ready" ? mediaUrl(orgId, t.file) : null, inLibrary: !!t.videoId })),
     posts: x.posts.map((p) => ({ ...p, status: p.status === "working" && stale(p.at) ? "failed" : p.status })),
   };
+}
+
+/** Where an episode stands, in the words the episode list shows. */
+export function stateOf(ep: NonNullable<ReturnType<typeof db.getDramaEpisode>>, x: Partial<Ep>) {
+  const shots = drama.shotsOf(ep);
+  if (!shots.length) return "Waiting for storyboard";
+  if (ep.status === "making") return "Making video";
+  if (ep.status === "ready") return (x.posts || []).some((p) => p.status === "scheduled") ? "Scheduled" : "Video ready";
+  const m = SB.missing(ep);
+  if (m.shots.length || m.cast.length) return "Pictures";
+  const scenes = new Set(shots.map((s) => s.scene || 1));
+  return (x.approved || []).length >= scenes.size ? "Approved" : "Ready to review";
 }
 
 /* ---------------- background work ---------------- */
@@ -299,13 +382,13 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
       const episodes = orgId
         ? Object.entries(aiOf(e).episodes || {}).map(([id, x]: [string, any]) => {
             const ep = db.getDramaEpisode(Number(id), orgId);
-            return ep && !drama.scenePlanOf(ep).hidden ? { id: Number(id), title: x.title || ep.title, status: ep.status, orientation: x.orientation } : null;
+            return ep && !drama.scenePlanOf(ep).hidden ? { id: Number(id), title: x.title || ep.title, status: ep.status, orientation: x.orientation, at: new Date((ep as any).createdAt || Date.now()).toISOString(), state: stateOf(ep, x) } : null;
           }).filter(Boolean).sort((a: any, b: any) => b.id - a.id)
         : [];
       const spent = orgId ? await drama.spentThisMonth(orgId).catch(() => 0) : 0;
       const pf = P.status();
       return {
-        series: seriesOf(e),
+        series: seriesView(loc),
         episodes,
         spent, limit: ENV.studioAiMonthlyCents, makingReady: !!ENV.falKey,
         orientations: (Object.keys(ORIENTATIONS) as Orientation[]).map((k) => ({ key: k, ...ORIENTATIONS[k], ...sizeFor(k) })),
@@ -314,15 +397,26 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
       };
     }
     case "aiSeries": {
+      const word = (v: unknown, n: number) => String(v ?? "").replace(/[\u2013\u2014]/g, ", ").replace(/\s+/g, " ").trim().slice(0, n);
+      const was = seriesOf(S.entry(loc));
+      // Each row names the character it was (to keep the portrait and voice); a row with no "was" is new.
+      const cast: SB.SeriesChar[] = [];
+      for (const r of (Array.isArray(b.cast) ? b.cast : []) as any[]) {
+        const name = word(r?.name, 60);
+        if (!name || cast.some((c) => same(c.name, name))) continue;
+        const old = (was.cast || []).find((c) => same(c.name, word(r?.was, 60) || name));
+        cast.push({ name, look: word(r?.look, 500) || name, gender: old?.gender || "", voice: word(r?.voice, 200), voiceId: old?.voiceId ?? null, voiceName: old?.voiceName ?? null, portrait: old?.portrait ?? null });
+        if (cast.length >= SB.MAX_SERIES_CAST) break;
+      }
       const s: Series = {
-        name: String(b.name || "").trim().slice(0, 80) || SERIES_DEFAULT.name,
-        characters: String(b.characters || "").trim().slice(0, 600),
-        look: String(b.look || "").trim().slice(0, 600),
-        voice: String(b.voice || "").trim().slice(0, 600),
-        pronunciation: String(b.pronunciation || "").trim().slice(0, 600),
+        ...was,
+        name: word(b.name, 80) || SERIES_DEFAULT.name,
+        look: word(b.look, 600),
+        pronunciation: word(b.pronunciation, 600),
+        cast: Array.isArray(b.cast) ? cast : was.cast,
       };
       S.change(loc, (e) => { e.ai = { ...(e.ai || {}), series: s }; });
-      return { series: s };
+      return { series: seriesView(loc) };
     }
     case "aiDraft": {
       // The episode starts empty; the member's ChatGPT or Claude writes it and saves it with save_storyboard.
@@ -332,16 +426,8 @@ export async function call(w: Who, name: string, b: any, lib: Lib | null = null,
       const x = { title: String(b.title || "").trim().slice(0, 120), brief: String(b.brief || "").trim().slice(0, 4000), direction: String(b.direction || "").trim().slice(0, 1000), length, orientation };
       if (!x.title) throw new Fail(400, "Give the episode a title.");
       if (x.brief.length < 10) throw new Fail(400, "Say what should happen in the episode.");
-      const orgId = await workspace(loc, w.name);
-      const ep = db.createDramaEpisode({
-        organizationId: orgId, number: 0, kind: "scene", title: x.title, logline: "", music: "", shots: "[]", costCents: 0, status: "script",
-        plan: JSON.stringify({ approved: false, style: "real", what: x.brief, me: false, sceneCast: [], ratio: ORIENTATIONS[orientation].film } satisfies drama.ScenePlan),
-      } as any);
-      S.change(loc, (e) => {
-        e.ai = e.ai || {};
-        e.ai.episodes = { ...(e.ai.episodes || {}), [String(ep.id)]: { ...x, app, approved: [], resolution: "1080p", audio: "separate", fit: "crop", exports: [], posts: [] } satisfies Ep };
-      });
-      return { episode: await episodeView(loc, orgId, ep.id), ask: askFor(loc, ep.id, "write", { app }) };
+      const made = await newEpisode(loc, w.name, x, app);
+      return { episode: await episodeView(loc, made.orgId, made.id), ask: askFor(loc, made.id, "write", { app }) };
     }
   }
 

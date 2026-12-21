@@ -20,10 +20,11 @@ import './aiStudio.css';
 
 type Orientation = '9:16' | '16:9' | '1:1' | '4:5' | '2.39:1';
 type OrientationInfo = { key: Orientation; label: string; use: string; w: number; h: number; film: string };
-type Series = { name: string; characters: string; look: string; voice: string; pronunciation: string };
+type Character = { name: string; look: string; voice: string; picture: string | null };
+type Series = { name: string; look: string; pronunciation: string; savedAt: string | null; from: 'chatgpt' | 'claude' | null; cast: Character[] };
 type Platform = { ready: boolean; staff: boolean; configured: boolean; authorized: boolean; authorizedAt: string | null; linked: { locationId: string; userId: string; name?: string; linkedAt: string } | null };
 type Screen = {
-  series: Series; episodes: { id: number; title: string; status: string; orientation: Orientation }[];
+  series: Series; episodes: { id: number; title: string; status: string; orientation: Orientation; at: string; state: string }[];
   spent: number; limit: number; makingReady: boolean; orientations: OrientationInfo[]; zones: { key: string; label: string }[]; platform: Platform;
 };
 type Shot = { n: number; see: string; who: string; line: string; sound: string; camera: string; seconds: number; still: string | null; clip: string | null; status: string; error: string | null };
@@ -136,8 +137,11 @@ export default function AiVideoStudio({ goSettings, goVideos }: { goSettings: ()
     try { const d = await request(`/studio/api/ai/episodes/${id}`); setEp(d.episode); return d.episode as Episode; } catch (e: any) { setProblem(e.message); return null; }
   }, []);
   useEffect(() => {
+    // The series page comes first. A link from the ChatGPT panel (?episode=12) opens that episode.
     loadScreen().then((d) => {
-      if (d && d.episodes.length) { setEpId(d.episodes[0].id); }
+      let want = 0;
+      try { want = Number(new URLSearchParams(window.location.search).get('episode')) || 0; } catch { /* no address */ }
+      if (d && want && d.episodes.some((x) => x.id === want)) setEpId(want);
     });
   }, [loadScreen]);
   useEffect(() => {
@@ -156,7 +160,7 @@ export default function AiVideoStudio({ goSettings, goVideos }: { goSettings: ()
   if (!screen) return problem ? <p className="cs-note">{problem}</p> : <p className="cs-loading">Loading...</p>;
   const s = screen;
   const onEp = (e: Episode) => setEp(e);
-  const newEpisode = () => { setEpId(null); setEp(null); setStep('concept'); };
+  const home = () => { setEpId(null); setEp(null); setStep('concept'); loadScreen(); };
   const allApproved = !!ep && ep.scenes.length > 0 && ep.approvedCount === ep.scenes.length;
   const ready = !!ep && ep.status === 'ready' && !!ep.video;
   const can: Record<Step, boolean> = { concept: true, storyboard: !!ep && ep.scenes.length > 0, production: !!ep && allApproved, review: ready, export: ready, schedule: ready };
@@ -166,17 +170,17 @@ export default function AiVideoStudio({ goSettings, goVideos }: { goSettings: ()
       <div className="heading">
         <div>
           <div className="ai-crumb"><Icon n="wand" s={14} /> AI Video Studio</div>
-          <h1>{ep ? ep.title : 'New episode'}</h1>
-          <p>{s.series.name}{ep ? ` · ${ep.seconds || ep.length}-second storyboard` : ''}</p>
+          <h1>{ep ? ep.title : s.series.name}</h1>
+          <p>{ep ? `${s.series.name} · ${ep.seconds || ep.length}-second storyboard` : `Series · ${s.episodes.length} ${s.episodes.length === 1 ? 'episode' : 'episodes'}`}</p>
         </div>
         <div className="avs-headacts">
           {s.episodes.length > 0 && (
             <select aria-label="Episode" className="avs-pick" value={epId ?? ''} onChange={(e) => setEpId(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">New episode</option>
+              <option value="">Series</option>
               {s.episodes.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
             </select>
           )}
-          {ep && <button className="secondary" onClick={newEpisode}><Icon n="pen" s={15} /> New episode</button>}
+          {ep && <button className="secondary" onClick={home}><Icon n="back" s={15} /> Series</button>}
           <button className="secondary" onClick={() => setAssets(true)}><Icon n="users" s={15} /> Series assets</button>
         </div>
       </div>
@@ -188,7 +192,7 @@ export default function AiVideoStudio({ goSettings, goVideos }: { goSettings: ()
 
       {step === 'concept' && (ep && waiting(ep)
         ? <Writing ep={ep} onProblem={setProblem} review={() => setStep('storyboard')} />
-        : <Concept screen={s} ep={ep} onCreated={async (e) => { await loadScreen(); setEp(e); setEpId(e.id); setStep('concept'); }} onProblem={setProblem} />)}
+        : <SeriesHome screen={s} open={(id) => setEpId(id)} onProblem={setProblem} />)}
       {step === 'storyboard' && ep && <Storyboard ep={ep} onEp={onEp} onProblem={setProblem} next={() => setStep('production')} />}
       {step === 'production' && ep && <Production screen={s} ep={ep} onEp={onEp} onProblem={setProblem} back={() => setStep('storyboard')} next={() => setStep('review')} />}
       {step === 'review' && ep && <Review screen={s} ep={ep} goExport={() => setStep('export')} goSchedule={() => setStep('schedule')} />}
@@ -199,60 +203,56 @@ export default function AiVideoStudio({ goSettings, goVideos }: { goSettings: ()
         <div className="avs-epfoot">
           <button className="ghost danger" onClick={async () => {
             if (!window.confirm(`Delete "${ep.title}"? Its storyboard, pictures and video are removed from AI Video Studio. Videos already in your library stay there.`)) return;
-            try { await request(`/studio/api/ai/episodes/${ep.id}`, 'DELETE'); const d = await loadScreen(); setEpId(d && d.episodes.length ? d.episodes[0].id : null); if (!d || !d.episodes.length) setStep('concept'); }
+            try { await request(`/studio/api/ai/episodes/${ep.id}`, 'DELETE'); await loadScreen(); setEpId(null); setStep('concept'); }
             catch (e: any) { setProblem(e.message); }
           }}><Icon n="trash" s={15} /> Delete episode</button>
         </div>
       )}
-      {assets && <SeriesAssets series={s.series} onClose={() => setAssets(false)} onSaved={(x) => setScreen({ ...s, series: x })} />}
+      {assets && <SeriesAssets series={s.series} onClose={() => setAssets(false)} episodes={s.episodes.length} onSaved={(x) => setScreen({ ...s, series: x })} />}
     </div>
   );
 }
 
-/* ---------------- 1. Concept ---------------- */
-function Concept({ screen, ep, onCreated, onProblem }: { screen: Screen; ep: Episode | null; onCreated: (e: Episode) => void; onProblem: (m: string) => void }) {
-  // A new episode starts empty; the example text shows as placeholders only.
-  const [title, setTitle] = useState('');
-  const [brief, setBrief] = useState('');
-  const [length, setLength] = useState(30);
-  const [orientation, setOrientation] = useState<Orientation>(ep ? ep.orientation : '9:16');
-  const [direction, setDirection] = useState('');
-  const [busy, setBusy] = useState<'' | 'chatgpt' | 'claude'>('');
-  const write = async (app: 'chatgpt' | 'claude') => {
-    setBusy(app); onProblem('');
-    try {
-      let made: Episode | null = null;
-      await openAsk(async () => { const d = await request('/studio/api/ai/drafts', 'POST', { title, brief, length, orientation, direction, app }); made = d.episode; return d.ask; });
-      if (made) onCreated(made);
-    } catch (e: any) { onProblem(e.message); } finally { setBusy(''); }
-  };
+/* ---------------- 1. The series: start an episode from the series chat ---------------- */
+const SAY = 'Make the next episode about (your idea) and send it to Content Studio.';
+const Portrait = ({ c }: { c: Character }) => (c.picture ? <img src={c.picture} alt={c.name} /> : <span className="avs-wait"><Icon n="clock" s={16} />No picture yet</span>);
+function SeriesHome({ screen, open, onProblem }: { screen: Screen; open: (id: number) => void; onProblem: (m: string) => void }) {
+  const [copied, setCopied] = useState(false);
   const s = screen.series;
-  const art = ep && ep.scenes[0]?.shots.find((x) => x.still)?.still;
+  const withPictures = s.cast.filter((c) => c.picture).length;
+  const art = s.cast.find((c) => c.picture)?.picture;
+  const copy = async () => { try { await navigator.clipboard.writeText(SAY); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { onProblem('Copy did not work in this browser. Select the words and copy them.'); } };
   return (
     <div className="panel ai-concept pad">
       <div className="ai-concept-left">
-        <h2>Develop your concept</h2>
-        <label className="label" htmlFor="ai-title">Episode title</label><input id="ai-title" type="text" value={title} placeholder="The 2 A.M. Worry" onChange={(e) => setTitle(e.target.value)} />
-        <label className="label" htmlFor="ai-brief">What should happen?</label><textarea id="ai-brief" rows={6} value={brief} placeholder="Maya can't sleep. Her worry shows up as a pushy gray cloud that keeps listing what-ifs. She tries a grounding skill and the cloud shrinks. End with an invite to book a first session." onChange={(e) => setBrief(e.target.value)} />
-        <label className="label" htmlFor="ai-length">Target length</label>
-        <select id="ai-length" value={length} onChange={(e) => setLength(Number(e.target.value))}><option value={30}>30 seconds</option><option value={60}>60 seconds</option><option value={90}>90 seconds</option></select>
-        <label className="label">Video orientation</label>
-        <Tiles value={orientation} onPick={setOrientation} />
-        <label className="label" htmlFor="ai-style">Style and direction</label><textarea id="ai-style" rows={3} value={direction} placeholder="Warm and hopeful, with a little humor. Natural dialogue, soft night lighting." onChange={(e) => setDirection(e.target.value)} />
-        <div className="avs-pick2">
-          <button className="primary" disabled={!!busy} onClick={() => write('chatgpt')}><Icon n="sparkle" s={15} /> {busy === 'chatgpt' ? 'Opening...' : 'Write in ChatGPT'}</button>
-          <button className="secondary" disabled={!!busy} onClick={() => write('claude')}><Icon n="sparkle" s={15} /> {busy === 'claude' ? 'Opening...' : 'Write in Claude'}</button>
+        <h2>Start an episode</h2>
+        <div className="avs-start">
+          <b>In your series chat in ChatGPT, send this</b>
+          <div className="avs-say">
+            <code>{SAY}</code>
+            <button className="secondary" onClick={copy}><Icon n="clipboard" s={15} /> {copied ? 'Copied' : 'Copy'}</button>
+            <a className="primary" href="https://chatgpt.com/" target="_blank" rel="noreferrer"><Icon n="external" s={15} /> Open ChatGPT</a>
+          </div>
         </div>
-        <p className="muted" style={{ marginTop: 8 }}>Written in your brand and voice. Pictures are made in ChatGPT.</p>
+        <div className="avs-subhead"><b>Cast</b></div>
+        {s.cast.length ? (
+          <>
+            <div className="avs-cast">{s.cast.map((c) => <div key={c.name} className="avs-castcard"><div className="avs-castpic"><Portrait c={c} /></div><div className="avs-casttext"><b>{c.name}</b><small>{c.look}</small></div></div>)}</div>
+            <div className="avs-castnote"><Icon n="lock" s={15} /> Every episode in this series uses this cast and these pictures.</div>
+          </>
+        ) : <p className="muted">Your cast shows here after ChatGPT sends the first episode.</p>}
+        <div className="avs-subhead"><b>Episodes</b></div>
+        {screen.episodes.length ? (
+          <div className="avs-eps">{screen.episodes.map((x) => <div key={x.id}><b>{x.title}</b><span>{day(x.at)}</span><span>{x.state}</span><button className="secondary" onClick={() => open(x.id)}>Open</button></div>)}</div>
+        ) : <p className="muted">No episodes yet.</p>}
       </div>
       <div className="ai-series-card">
         <div className="avs-seriesart">{art ? <img src={art} alt={`${s.name} reference`} /> : <span className="avs-arttext"><Icon n="image" s={22} /><b>Series art appears after the first pictures</b></span>}</div>
         <div className="pad">
-          <h2>{s.name}</h2><p className="muted">Saved series reference</p>
-          <div className="ai-refline"><Icon n="users" s={15} /> {s.characters ? `Characters: ${s.characters}` : 'No characters saved'}</div>
+          <h2>{s.name}</h2><p className="muted">{s.savedAt ? `Saved from your ${s.from === 'claude' ? 'Claude' : 'ChatGPT'} chat · ${day(s.savedAt)}` : 'Not saved yet'}</p>
+          <div className="ai-refline"><Icon n="users" s={15} /> {s.cast.length ? (withPictures === s.cast.length ? `${s.cast.length} characters with pictures` : `${withPictures} of ${s.cast.length} characters have pictures`) : 'No characters saved'}</div>
           <div className="ai-refline"><Icon n="image" s={15} /> {s.look || 'No look saved'}</div>
-          <div className="ai-refline"><Icon n="sparkle" s={15} /> Brand and voice from your ChatGPT or Claude</div>
-          {s.pronunciation && <div className="ai-refline"><Icon n="sparkle" s={15} /> {s.pronunciation}</div>}
+          <div className="ai-refline"><Icon n="sparkle" s={15} /> {screen.episodes.length} {screen.episodes.length === 1 ? 'episode' : 'episodes'} so far</div>
         </div>
       </div>
     </div>
@@ -687,33 +687,62 @@ function ScheduleStep({ screen, ep, onEp, onProblem, goSettings }: { screen: Scr
 }
 
 /* ---------------- Series assets ---------------- */
-function SeriesAssets({ series, onClose, onSaved }: { series: Series; onClose: () => void; onSaved: (s: Series) => void }) {
+type Row = { was: string; name: string; look: string; voice: string; picture: string | null };
+function SeriesAssets({ series, episodes, onClose, onSaved }: { series: Series; episodes: number; onClose: () => void; onSaved: (s: Series) => void }) {
   const [editing, setEditing] = useState(false);
-  const [v, setV] = useState<Series>(series);
+  const [v, setV] = useState({ name: series.name, look: series.look, pronunciation: series.pronunciation });
+  const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const rows: [keyof Series, string][] = [['characters', 'Characters'], ['look', 'Visual identity'], ['voice', 'Voice direction'], ['pronunciation', 'Pronunciation']];
+  const edit = () => { setV({ name: series.name, look: series.look, pronunciation: series.pronunciation }); setRows(series.cast.map((c) => ({ was: c.name, ...c }))); setProblem(''); setEditing(true); };
+  const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const save = async () => {
+    if (rows.some((r) => !r.name.trim())) { setProblem('Give every character a name.'); return; }
     setBusy(true); setProblem('');
-    try { const d = await request('/studio/api/ai/series', 'PUT', v); onSaved(d.series); setV(d.series); setEditing(false); } catch (e: any) { setProblem(e.message); } finally { setBusy(false); }
+    try { const d = await request('/studio/api/ai/series', 'PUT', { ...v, cast: rows.map((r) => ({ was: r.was, name: r.name, look: r.look, voice: r.voice })) }); onSaved(d.series); setEditing(false); } catch (e: any) { setProblem(e.message); } finally { setBusy(false); }
   };
+  const voices = series.cast.filter((c) => c.voice).map((c) => `${c.name}: ${c.voice}`).join('. ');
   return (
     <div className="cs-lb" role="dialog" aria-modal="true" aria-label="Series assets">
       <div className="cs-lbdim" onClick={onClose} />
-      <div className="dialog avs-dialog">
-        <div className="avs-dhead"><h2>{editing ? 'Series assets' : `${series.name} series assets`}</h2>{!editing && <button className="secondary" onClick={() => { setV(series); setEditing(true); }}>Edit</button>}</div>
+      <div className={`dialog avs-dialog avs-series${editing ? ' wide' : ''}`}>
+        <div className="avs-dhead"><h2>{series.name}</h2>{!editing && <button className="secondary" onClick={edit}>Edit</button>}</div>
         {problem && <p className="cs-note">{problem}</p>}
         {editing ? (
-          <div className="avs-form">
-            <label className="label" htmlFor="sa-name">Series name</label><input id="sa-name" type="text" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
-            {rows.map(([k, l]) => <React.Fragment key={k}><label className="label" htmlFor={`sa-${k}`}>{l}</label><textarea id={`sa-${k}`} rows={2} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></React.Fragment>)}
-          </div>
+          <>
+            <div className="avs-subhead"><b>Characters</b><button className="secondary" disabled={rows.length >= 12} onClick={() => setRows([...rows, { was: '', name: '', look: '', voice: '', picture: null }])}>Add character</button></div>
+            <div className="avs-ecast">
+              {rows.map((r, i) => (
+                <div key={i}>
+                  <div className="avs-epic"><Portrait c={r} /></div>
+                  <input type="text" aria-label="Name" placeholder="Name" value={r.name} onChange={(e) => setRow(i, { name: e.target.value })} />
+                  <input type="text" aria-label="Look" placeholder="How they look" value={r.look} onChange={(e) => setRow(i, { look: e.target.value })} />
+                  <input type="text" aria-label="Voice" placeholder="How they sound" value={r.voice} onChange={(e) => setRow(i, { voice: e.target.value })} />
+                  <button className="secondary" onClick={() => setRows(rows.filter((_x, j) => j !== i))}>Remove</button>
+                </div>
+              ))}
+            </div>
+            <div className="avs-erows">
+              <label htmlFor="sa-name">Series name</label><input id="sa-name" type="text" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
+              <label htmlFor="sa-look">Look</label><input id="sa-look" type="text" value={v.look} onChange={(e) => setV({ ...v, look: e.target.value })} />
+              <label htmlFor="sa-say">Pronunciation</label><input id="sa-say" type="text" value={v.pronunciation} onChange={(e) => setV({ ...v, pronunciation: e.target.value })} />
+            </div>
+          </>
         ) : (
-          <div className="notice avs-notice">
-            {rows.map(([k, l]) => <p key={k}><b>{l}</b><br />{series[k] || 'Not set'}</p>)}
-          </div>
+          <>
+            {series.savedAt && <div className="avs-from"><Icon n="check" s={16} /><b>Saved from your {series.from === 'claude' ? 'Claude' : 'ChatGPT'} chat</b><span>{day(series.savedAt)}</span></div>}
+            <div className="avs-subhead"><b>Characters</b></div>
+            {series.cast.length
+              ? <div className="avs-cast">{series.cast.map((c) => <div key={c.name} className="avs-castcard"><div className="avs-castpic"><Portrait c={c} /></div><div className="avs-casttext"><b>{c.name}</b><small>{c.look}</small></div></div>)}</div>
+              : <p className="muted">Your cast shows here after ChatGPT sends the first episode.</p>}
+            <div className="avs-rows">
+              <div><span>Look</span><div>{series.look || 'Not set'}</div></div>
+              <div><span>Voices</span><div>{voices || 'Not set'}</div></div>
+              <div><span>Pronunciation</span><div>{series.pronunciation || 'Not set'}</div></div>
+              <div><span>Episodes</span><div>{episodes} so far</div></div>
+            </div>
+          </>
         )}
-        <p className="muted" style={{ marginTop: 10 }}>Every new storyboard in this series is written with these.</p>
         <div className="dialog-actions">
           {editing ? <><button className="secondary" onClick={() => setEditing(false)}>Cancel</button><button className="primary" disabled={busy} onClick={save}>{busy ? 'Saving...' : 'Save'}</button></> : <button className="primary" onClick={onClose}>Close</button>}
         </div>

@@ -5,6 +5,8 @@ import * as R from "./rules";
 import * as S from "./store";
 import * as A from "./account";
 import * as SB from "./storyboard";
+import * as V from "./video";
+import * as PN from "./panel";
 
 /**
  * Content Studio's ChatGPT and Claude connector (2026-12-20).
@@ -164,6 +166,21 @@ export const TOOLS = [
     annotations: ro("List AI Video Studio episodes"),
   },
   {
+    name: "get_series",
+    title: "Read the member's series",
+    description: "Read the member's saved video series: its name, look, pronunciation and cast, with how each character looks and sounds and whether their picture is saved. Read it before writing an episode, and use that cast exactly as saved.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: ro("Read the member's series"),
+  },
+  {
+    name: "show_episode",
+    title: "Show an episode in Content Studio",
+    description: "Show the member the Content Studio panel for an AI Video Studio episode: the series, the storyboard, the pictures saved so far and the review button. Call it once after save_storyboard, and again when every picture is saved.",
+    inputSchema: { type: "object", properties: { episode_id: { type: "integer" } }, required: ["episode_id"], additionalProperties: false },
+    annotations: ro("Show an episode in Content Studio"),
+    _meta: { ui: { resourceUri: PN.PANEL_URI }, "openai/outputTemplate": PN.PANEL_URI, "openai/widgetAccessible": true, "openai/toolInvocation/invoking": "Opening Content Studio", "openai/toolInvocation/invoked": "Content Studio" },
+  },
+  {
     name: "get_storyboard",
     title: "Read an episode's storyboard",
     description: "Read an AI Video Studio episode: its idea, shape, cast, scenes and shots, and which character and shot pictures are still missing. Read it before saving a scene or making pictures.",
@@ -173,13 +190,18 @@ export const TOOLS = [
   {
     name: "save_storyboard",
     title: "Save an episode's storyboard",
-    description: "Save the whole storyboard of an AI Video Studio episode: the cast, then the scenes, each with its shots. It replaces what was saved, and every picture is made again. Write it in the member's own brand and voice. Never use a client's name or details.",
+    description: "Save the whole storyboard of an AI Video Studio episode: the cast, then the scenes, each with its shots. Leave episode_id out to start a new episode, which is what to do when the member asks you to make an episode and send it to Content Studio. With an episode_id it replaces that episode's storyboard and its shot pictures are made again. Use the member's own series and cast from this chat, or from get_series. A character already saved in the series keeps its saved look, voice and picture. Write it in the member's own brand and voice. Never use a client's name or details.",
     inputSchema: {
       type: "object",
       properties: {
-        episode_id: { type: "integer" },
-        title: { type: "string" },
+        episode_id: { type: "integer", description: "Leave out to start a new episode." },
+        title: { type: "string", description: "The episode title. Needed for a new episode." },
         logline: { type: "string", description: "One sentence." },
+        orientation: { type: "string", enum: ["9:16", "16:9", "1:1", "4:5", "2.39:1"], description: "For a new episode. 9:16 (vertical) if the member did not say." },
+        length_seconds: { type: "integer", enum: [30, 60, 90], description: "For a new episode. 30 if the member did not say." },
+        series: { type: "string", description: "The series name, the first time an episode of it is sent." },
+        look: { type: "string", description: "The series' visual style in a sentence, the first time." },
+        pronunciation: { type: "string", description: "How to say any unusual names, the first time." },
         cast: { type: "array", maxItems: 6, items: { type: "object", properties: { name: { type: "string" }, look: { type: "string", description: "How they look, the same words every time: age, hair, skin, clothes." }, gender: { type: "string", enum: ["female", "male", "other"] } }, required: ["name", "look"] } },
         scenes: { type: "array", items: { type: "object", properties: { title: { type: "string", description: "Where and when, a few words." }, shots: { type: "array", items: { type: "object", properties: {
           seconds: { type: "integer", minimum: 3, maximum: 7 },
@@ -191,7 +213,7 @@ export const TOOLS = [
           camera: { type: "string", description: "Framing, then movement, e.g. Close-up, slow push in." },
         }, required: ["seconds", "visual"] } } }, required: ["title", "shots"] } },
       },
-      required: ["episode_id", "cast", "scenes"],
+      required: ["cast", "scenes"],
     },
     annotations: { title: "Save an episode's storyboard", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
@@ -316,14 +338,58 @@ export async function runTool(name: string, args: any, who: Who, deps: { picture
       const idea = { brief: x.brief || "", direction: x.direction || "", length_seconds: x.length || 30 };
       return ok(JSON.stringify({ ...sb, idea }, null, 1), { ...sb, idea });
     }
+    case "get_series": {
+      const v = V.seriesView(loc);
+      const cast = v.cast.map((c) => ({ name: c.name, look: c.look, voice: c.voice, hasPicture: !!c.picture }));
+      const data = { series: v.cast.length ? v.name : "", look: v.look, pronunciation: v.pronunciation, cast };
+      if (!cast.length) return ok("No series is saved yet. The first storyboard you save with save_storyboard saves the series and its cast. Use the member's series, characters and pictures from this chat.", data);
+      return ok([`Series: ${v.name}.`, v.look && `Look: ${v.look}.`, v.pronunciation && `Pronunciation: ${v.pronunciation}.`, "Cast (use these names and looks exactly):", ...cast.map((c) => `- ${c.name}: ${c.look}${c.voice ? `. Sounds: ${c.voice}` : ""}${c.hasPicture ? "" : " (picture still missing)"}`)].filter(Boolean).join("\n"), data);
+    }
+    case "show_episode": {
+      const p = PN.panelFor(loc, a.episode_id, base());
+      if (!p) return bad("No AI Video Studio episode has that id. Use list_video_episodes to find it.");
+      return ok(PN.panelText(p), p);
+    }
     case "save_storyboard": {
-      const o = SB.own(loc, a.episode_id);
-      if (!o) return bad("No AI Video Studio episode has that id. Use list_video_episodes to find it.");
-      if (o.ep.status === "making") return bad("This episode's video is being made right now. Try again when it is done.");
+      const app: SB.App = who.app === "claude" ? "claude" : "chatgpt";
+      let o = a.episode_id === undefined || a.episode_id === null || a.episode_id === "" ? null : SB.own(loc, a.episode_id);
+      const fresh = !o && (a.episode_id === undefined || a.episode_id === null || a.episode_id === "");
+      if (!o && !fresh) return bad("No AI Video Studio episode has that id. Leave episode_id out to start a new episode, or use list_video_episodes to find it.");
+      if (o && o.ep.status === "making") return bad("This episode's video is being made right now. Try again when it is done.");
+      if (fresh) {
+        // Checked before the episode is made, so a storyboard that cannot be saved leaves nothing behind.
+        const title = R.text(a.title, 120);
+        if (!title) return bad("Give the episode a title.");
+        const names = SB.readCast(a.cast).map((c) => c.name);
+        if (!names.length) return bad("Give the cast: each character's name and how they look.");
+        const count = SB.readScenes(a.scenes, names).length;
+        if (!count) return bad("Give the scenes, each with its shots.");
+        if (count > SB.MAX_SHOTS) return bad(`That is ${count} shots; an episode holds ${SB.MAX_SHOTS}. Make the shots longer or the episode shorter.`);
+        const made = await V.newEpisode(loc, who.userName, {
+          title, brief: R.text(a.logline, 4000) || title, direction: "",
+          length: [30, 60, 90].includes(Number(a.length_seconds)) ? Number(a.length_seconds) : 30,
+          orientation: V.isOrientation(a.orientation) ? a.orientation : "9:16",
+        }, app);
+        o = SB.own(loc, made.id);
+        if (!o) return bad("That did not work. Try again in a minute.");
+      }
+      const own = o!;
       try {
-        const r = await SB.saveStoryboard(o, a);
-        S.change(loc, (e) => { const t = e.ai?.episodes?.[String(o.id)]; if (t) { t.approved = []; t.revising = null; if (a.title) t.title = r.title; } });
-        return ok(`Saved "${r.title}": ${r.scenes} scenes, ${r.shots} shots, cast ${r.cast.join(", ")}. ${who.app === "chatgpt" ? "Now make the portraits (save_character_picture) and one picture per shot (save_shot_picture)." : "The pictures are made in ChatGPT next; the member opens it from Content Studio."}`, { ...r, episode_id: o.id });
+        const r = await SB.saveStoryboard(own, a, V.seriesOf(S.entry(loc)).cast || []);
+        const first = V.rememberCast(loc, r.members, app, { name: a.series, look: a.look, pronunciation: a.pronunciation });
+        S.change(loc, (e) => { const t = e.ai?.episodes?.[String(own.id)]; if (t) { t.approved = []; t.revising = null; if (a.title) t.title = r.title; if (first) t.first = true; } });
+        const need = r.members.filter((c) => !c.portrait).map((c) => c.name);
+        const has = r.members.filter((c) => c.portrait).map((c) => c.name);
+        const next = who.app === "chatgpt"
+          ? [
+              need.length ? `Send the picture of each of these characters with save_character_picture, using the one already in this chat if there is one: ${need.join(", ")}.` : "",
+              has.length ? `${has.join(", ")} ${has.length === 1 ? "uses its" : "use their"} saved series picture, so send no new one.` : "",
+              "Then make one picture per shot and send each with save_shot_picture, keeping every character exactly as in their picture.",
+              `Call show_episode (episode_id ${own.id}) now so the member sees it, and again when every picture is saved.`,
+            ].filter(Boolean).join(" ")
+          : "The pictures are made in ChatGPT next; the member opens it from Content Studio.";
+        const { members: _m, ...out } = r;
+        return ok(`Saved "${r.title}" as episode ${own.id}${first ? `, and saved the series with its cast` : ""}: ${r.scenes} scenes, ${r.shots} shots, cast ${r.cast.join(", ")}. ${next}`, { ...out, episode_id: own.id, seriesSaved: first, picturesNeeded: need });
       } catch (e: any) { return bad(e.message); }
     }
     case "save_scene": {
@@ -353,7 +419,8 @@ export async function runTool(name: string, args: any, who: Who, deps: { picture
       if (!o) return bad("No AI Video Studio episode has that id. Use list_video_episodes to find it.");
       if (o.ep.status === "making") return bad("This episode's video is being made right now. Try again when it is done.");
       try {
-        const r = await SB.saveCharacterPicture(o, a.name, a.image, deps.picture);
+        const { url, ...r } = await SB.saveCharacterPicture(o, a.name, a.image, deps.picture);
+        V.setSeriesPortrait(loc, r.name, url);
         const left = SB.missing(SB.own(loc, o.id)!.ep);
         return ok(`Saved ${r.name}'s portrait.${left.cast.length ? ` Portraits still missing: ${left.cast.join(", ")}.` : ""}${left.shots.length ? ` Shot pictures still missing: ${left.shots.join(", ")}.` : ""}`, { ...r, missing: left });
       } catch (e: any) { return bad(e.message); }
@@ -378,9 +445,9 @@ export async function handle(msg: any, who: Who, deps: Parameters<typeof runTool
       const asked = String(p.protocolVersion || "");
       return reply({
         protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: "leaddash-content-studio", title: "LeadDash Content Studio", version: "1.0.0" },
-        instructions: "LeadDash Content Studio holds this member's marketing video scripts, videos and AI Video Studio episodes. Read get_writing_guide before writing a script, show the member what you wrote, and save it with save_script when they ask. For an AI Video Studio episode, write the storyboard in the member's own brand and voice and save it with save_storyboard; in ChatGPT, then make each character's portrait and each shot's picture and send them with save_character_picture and save_shot_picture. Never put a client's name or details in anything. This connection reaches Content Studio only.",
+        instructions: "LeadDash Content Studio holds this member's marketing video scripts, videos and AI Video Studio episodes. Read get_writing_guide before writing a script, show the member what you wrote, and save it with save_script when they ask. When the member asks you to make an episode and send it to Content Studio, use the series, cast and character pictures already in this chat (or read get_series), write the storyboard in the member's own brand and voice, and save it with save_storyboard, leaving episode_id out for a new episode. In ChatGPT, then send each character picture it asks for with save_character_picture and one picture per shot with save_shot_picture, and call show_episode so the member sees it arrive. Never put a client's name or details in anything. This connection reaches Content Studio only.",
       });
     }
     case "ping": return reply({});
@@ -390,7 +457,13 @@ export async function handle(msg: any, who: Who, deps: Parameters<typeof runTool
       if (!TOOLS.some((t) => t.name === name)) return error(-32602, `Unknown tool: ${name}`);
       try { return reply(await runTool(name, p.arguments, who, deps)); } catch { return reply(bad("That did not work. Try again in a minute.")); }
     }
-    case "resources/list": return reply({ resources: [] });
+    case "resources/list": return reply({ resources: [{ uri: PN.PANEL_URI, name: "Content Studio episode", mimeType: PN.PANEL_MIME }] });
+    case "resources/templates/list": return reply({ resourceTemplates: [] });
+    case "resources/read": {
+      if (String(p.uri || "") !== PN.PANEL_URI) return error(-32002, "Resource not found");
+      const csp = [base()];
+      return reply({ contents: [{ uri: PN.PANEL_URI, mimeType: PN.PANEL_MIME, text: PN.panelHtml(), _meta: { ui: { prefersBorder: true, csp: { resourceDomains: csp, connectDomains: [] } }, "openai/widgetPrefersBorder": true, "openai/widgetCSP": { resource_domains: csp, connect_domains: [] } } }] });
+    }
     case "prompts/list": return reply({ prompts: [] });
     default: return error(-32601, `Method not found: ${msg.method}`);
   }

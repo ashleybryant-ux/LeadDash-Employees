@@ -61,3 +61,44 @@
 .avs .avs-pics img{width:100%;height:100%;object-fit:cover;display:block}
 .avs .avs-wait{width:100%;height:100%;display:grid;place-items:center;align-content:center;gap:6px;color:#cfe6da;font-size:11px;font-weight:600;border:1px dashed #4d6d62;border-radius:6px;text-align:center;padding:4px}
 @media(max-width:780px){.avs .avs-write{grid-template-columns:1fr}}
+/* The series: started from the member's series chat, with a saved cast (2026-12-20). */
+.avs .avs-start{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--a-soft)}
+.avs .avs-start b{font-size:13px}
+.avs .avs-say{display:flex;gap:8px;align-items:center;margin-top:8px}
+.avs .avs-say code{flex:1;background:var(--a-surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:12.5px/1.4 inherit;font-family:inherit;color:var(--ink)}
+.avs .avs-say button,.avs .avs-say a{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.avs .avs-subhead{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+.avs .avs-subhead b{font-size:13px}
+.avs .avs-subhead button{padding:6px 10px;font-size:12px}
+.avs .avs-cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
+.avs .avs-castcard{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--a-surface)}
+.avs .avs-castpic{aspect-ratio:3 / 4;background:#13251f}
+.avs .avs-castpic img,.avs .avs-epic img{width:100%;height:100%;object-fit:cover;display:block}
+.avs .avs-casttext{padding:8px 10px}
+.avs .avs-casttext b{display:block;font-size:12.5px}
+.avs .avs-casttext small{display:block;color:var(--a-muted);font-size:11px;line-height:1.4;margin-top:2px}
+.avs .avs-castnote{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--a-muted)}
+.avs .avs-eps{display:grid;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:8px}
+.avs .avs-eps>div{display:grid;grid-template-columns:1fr 110px 150px 84px;gap:12px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);font-size:12.5px}
+.avs .avs-eps>div:first-child{border-top:0}
+.avs .avs-eps span{color:var(--a-muted)}
+.avs .avs-eps button{width:84px;padding:7px 0;font-size:12px}
+.avs .avs-dialog.avs-series{width:760px;max-width:calc(100vw - 32px)}
+.avs .avs-dialog.avs-series.wide{width:900px}
+.avs .avs-dhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.avs .avs-from{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--a-soft);border:1px solid var(--line);border-radius:10px;font-size:12.5px}
+.avs .avs-from b{flex:1}
+.avs .avs-from span{color:var(--a-muted)}
+.avs .avs-rows{display:grid;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:14px}
+.avs .avs-rows>div{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:10px 14px;border-top:1px solid var(--line);font-size:12.5px}
+.avs .avs-rows>div:first-child{border-top:0}
+.avs .avs-rows span{color:var(--a-muted);font-weight:600}
+.avs .avs-ecast{display:grid;gap:8px;margin-top:8px}
+.avs .avs-ecast>div{display:grid;grid-template-columns:52px 140px 1fr 1fr 84px;gap:8px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 8px}
+.avs .avs-epic{width:52px;height:68px;border-radius:6px;overflow:hidden;background:#13251f}
+.avs .avs-epic .avs-wait{font-size:0;gap:0;border:0}
+.avs .avs-ecast input,.avs .avs-erows input{width:100%;margin:0;border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit;font-size:12.5px}
+.avs .avs-ecast button{width:84px;padding:7px 0;font-size:12px}
+.avs .avs-erows{display:grid;grid-template-columns:130px 1fr;gap:8px 12px;align-items:center;margin-top:14px;font-size:12.5px}
+.avs .avs-erows label{color:var(--a-muted);font-weight:600;margin:0}
+@media(max-width:780px){.avs .avs-cast{grid-template-columns:repeat(2,minmax(0,1fr))}.avs .avs-say{flex-wrap:wrap}.avs .avs-eps>div{grid-template-columns:1fr 84px}.avs .avs-eps span{display:none}.avs .avs-ecast>div{grid-template-columns:52px 1fr}}

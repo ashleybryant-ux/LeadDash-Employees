@@ -12,7 +12,7 @@ import * as A from "./studio/account";
 import * as V from "./studio/video";
 import * as P from "./studio/platform";
 import * as SB from "./studio/storyboard";
-import { runTool, TOOLS } from "./studio/connector";
+import { handle, runTool, TOOLS } from "./studio/connector";
 import { registerStudio } from "./studio/routes";
 
 /**
@@ -225,6 +225,62 @@ describe("AI Video Studio through the ChatGPT and Claude connector", () => {
     expect(ep.scenes[1].shots.length).toBe(2);
     expect(ep.scenes[0].shots.every((x: any) => x.still)).toBe(true);
     expect(ep.stillsLeft).toBe(2);
+  });
+
+  it("starts an episode from the member's series chat, saves the series the first time and reuses its cast and pictures after", async () => {
+    const B = "maker.b@example.test";
+    const none: any = await runTool("get_series", {}, who("ld-makerB"), { picture });
+    expect(none.structuredContent.cast).toEqual([]);
+    const scenes = [{ title: "Late", shots: [{ seconds: 4, visual: "Maya stares at her phone.", cast: ["Maya"], who: "Maya", line: "Why did I send that?" }, { seconds: 4, visual: "The cloud reads over her shoulder.", cast: ["Worry"] }] }];
+    const maya = { name: "Maya", look: "woman in her 30s, curly dark hair, gray hoodie", gender: "female" };
+
+    // No title: nothing is saved and no episode is left behind.
+    const before = (await api("GET", "/ai", B)).body.episodes.length;
+    const untitled: any = await runTool("save_storyboard", { cast: [maya], scenes }, who("ld-makerB"), { picture });
+    expect(untitled.isError).toBe(true);
+    expect((await api("GET", "/ai", B)).body.episodes.length).toBe(before);
+
+    // The first episode sent from the chat starts the episode and saves the series.
+    const one: any = await runTool("save_storyboard", { title: "The 3 A.M. Text", series: "Worry Talks Back", look: "Soft night light, warm tones", orientation: "16:9", cast: [maya, { name: "Worry", look: "small gray cloud with a grumpy face" }], scenes }, who("ld-makerB"), { picture });
+    expect(one.isError).toBeFalsy();
+    const id1 = one.structuredContent.episode_id;
+    expect([one.structuredContent.seriesSaved, one.structuredContent.picturesNeeded]).toEqual([true, ["Maya", "Worry"]]);
+    for (const n of ["Maya", "Worry"]) await runTool("save_character_picture", { episode_id: id1, name: n, image: { download_url: `https://files.example.test/${n}.png`, file_id: n } }, who("ld-makerB"), { picture });
+    let screen = (await api("GET", "/ai", B)).body;
+    expect([screen.series.name, screen.series.look, screen.series.from]).toEqual(["Worry Talks Back", "Soft night light, warm tones", "chatgpt"]);
+    expect(screen.series.cast.map((c: any) => [c.name, !!c.picture])).toEqual([["Maya", true], ["Worry", true]]);
+    expect(screen.series.savedAt).toBeTruthy();
+    expect([screen.episodes[0].title, screen.episodes[0].state, screen.episodes[0].orientation]).toEqual(["The 3 A.M. Text", "Pictures", "16:9"]);
+
+    // A later episode: the saved cast keeps its look and picture whatever is sent; only a new character needs one.
+    const two: any = await runTool("save_storyboard", { title: "The Interview", series: "Something Else", cast: [{ name: "maya", look: "a completely different person" }, { name: "Sam", look: "roommate in his 30s, short locs" }], scenes: [{ title: "Lobby", shots: [{ seconds: 5, visual: "Maya waits with Sam.", cast: ["Maya", "Sam"] }] }] }, who("ld-makerB"), { picture });
+    const id2 = two.structuredContent.episode_id;
+    expect([two.structuredContent.seriesSaved, two.structuredContent.picturesNeeded]).toEqual([false, ["Sam"]]);
+    const ep2 = (await api("GET", `/ai/episodes/${id2}`, B)).body.episode;
+    expect(ep2.characters.map((c: any) => [c.name, c.look, !!c.picture])).toEqual([["Maya", maya.look, true], ["Sam", "roommate in his 30s, short locs", false]]);
+    screen = (await api("GET", "/ai", B)).body;
+    expect([screen.series.name, screen.series.cast.map((c: any) => c.name)]).toEqual(["Worry Talks Back", ["Maya", "Worry", "Sam"]]);
+    const read: any = await runTool("get_series", {}, who("ld-makerB"), { picture });
+    expect(read.content[0].text).toContain("Maya: woman in her 30s");
+
+    // The panel shown in the chat: this member's episode only, with picture links from this server.
+    const show: any = TOOLS.find((t) => t.name === "show_episode");
+    expect(show._meta["openai/outputTemplate"]).toBe("ui://content-studio/episode.html");
+    expect(show._meta.ui.resourceUri).toBe("ui://content-studio/episode.html");
+    const p1: any = await runTool("show_episode", { episode_id: id1 }, who("ld-makerB"), { picture });
+    expect([p1.structuredContent.first, p1.structuredContent.charactersSaved, p1.structuredContent.shotsSaved, p1.structuredContent.shots]).toEqual([true, 2, 0, 2]);
+    expect(p1.structuredContent.pictures[0].url).toMatch(/\/studio\/media\//);
+    expect(p1.structuredContent.review).toContain(`episode=${id1}`);
+    expect(((await runTool("show_episode", { episode_id: id2 }, who("ld-makerB"), { picture })) as any).structuredContent.first).toBe(false);
+    expect(((await runTool("show_episode", { episode_id: id1 }, who("ld-makerA"), { picture })) as any).isError).toBe(true);
+    const page: any = await handle({ jsonrpc: "2.0", id: 1, method: "resources/read", params: { uri: "ui://content-studio/episode.html" } }, who("ld-makerB"));
+    expect(page.result.contents[0].mimeType).toBe("text/html;profile=mcp-app");
+    expect(page.result.contents[0].text).toContain("show_episode");
+    expect(page.result.contents[0].text).not.toMatch(/<script[^>]+src=|[\u2013\u2014]/);
+
+    // Series assets: a renamed character keeps its picture, a removed one is gone, a new one has none yet.
+    const put = await api("PUT", "/ai/series", B, { name: "Worry Talks Back", look: "Soft night light", pronunciation: "", cast: [{ was: "Maya", name: "Maya R.", look: maya.look, voice: "warm, a little tired" }, { was: "Sam", name: "Sam", look: "roommate" }, { was: "", name: "Dr. Rivera", look: "counselor in her 40s" }] });
+    expect(put.body.series.cast.map((c: any) => [c.name, !!c.picture, c.voice])).toEqual([["Maya R.", true, "warm, a little tired"], ["Sam", false, ""], ["Dr. Rivera", false, ""]]);
   });
 
   it("never lets one member's ChatGPT reach another member's episode", async () => {
