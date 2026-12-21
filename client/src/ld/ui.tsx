@@ -164,7 +164,7 @@ export const Icons = {
 // Rail
 // ==========================================
 
-export type RailKey = "chats" | "training" | "bench" | "calendar" | "goals" | "projects" | "huddle" | "activity" | "approvals" | "tasks" | "brain" | "workspace" | "integrations" | "team" | "account" | "more";
+export type RailKey = "chats" | "training" | "bench" | "calendar" | "goals" | "projects" | "huddle" | "activity" | "approvals" | "tasks" | "brain" | "workspace" | "integrations" | "team" | "account" | "more" | "studio";
 
 export function Rail({ active }: { active: RailKey }) {
   const count = useApprovalCount();
@@ -196,8 +196,8 @@ export function Rail({ active }: { active: RailKey }) {
         {!chatOnly && item("training", "Training", "/training")}
         {!chatOnly && item("bench", "AI Team", "/bench")}
         {!chatOnly && item("projects", "Project Management", "/projects")}
-        {/* Content Studio is its own page (/studio); a full page load opens it, signed in from here. */}
-        {!chatOnly && <a href="/studio?from=employees" className="ld-nav"><span className="gp-ell">Content Studio</span></a>}
+        {/* Content Studio opens inside this app, with this sidebar still there (2026-12-21). */}
+        {!chatOnly && item("studio", "Content Studio", "/content-studio")}
         {!chatOnly && item("calendar", "Calendar", "/calendar")}
         {!chatOnly && item("goals", "Goals", "/goals")}
         {!chatOnly && item("huddle", "Huddle", "/huddle")}
@@ -846,7 +846,7 @@ const MoreIcon = I(<><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r=
 export function BottomNav({ active }: { active: RailKey }) {
   const count = useApprovalCount();
   const { chatOnly } = useTenant();
-  const on = (k: RailKey) => (k === "more" ? ["training", "calendar", "goals", "tasks", "huddle", "activity", "brain", "workspace", "integrations", "team", "account", "more"].includes(active) : active === k);
+  const on = (k: RailKey) => (k === "more" ? ["training", "calendar", "goals", "tasks", "huddle", "activity", "brain", "workspace", "integrations", "team", "account", "more", "studio"].includes(active) : active === k);
   const item = (key: RailKey, label: string, href: string, icon: React.ReactNode, badge?: number) => (
     <Link key={key} href={href} className={`ld-bn-item ${on(key) ? "on" : ""}`} aria-current={on(key) ? "page" : undefined}>
       <span style={{ position: "relative", display: "flex" }}>

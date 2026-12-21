@@ -20,6 +20,7 @@ export default function More() {
     ["Huddle", "/huddle", Icons.huddle],
     ["Activity", "/activity", Icons.activity],
     ["Brain", "/brain", Icons.brain],
+    ["Content Studio", "/content-studio", Icons.brain],
     ["Settings", "/workspace", Icons.workspace],
     ["Handbook", "/handbook", Icons.workspace],
     ["Integrations", "/integrations", Icons.integrations],

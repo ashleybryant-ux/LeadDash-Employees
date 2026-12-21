@@ -133,13 +133,16 @@ function Studio() {
     let off = false;
     setChecking(true);
     (async () => {
+      /* A person signed in to the Employees app uses Content Studio inside that app, with its sidebar: send them there. */
+      if (!tried.current) {
+        tried.current = true;
+        const s = await fromEmployees();
+        if (off) return;
+        if (s) { keep(s); window.location.replace(`/content-studio${window.location.search}`); return; }
+      }
       const m = await whoIs(session);
       if (off) return;
-      if (m || tried.current) { setMe(m); setChecking(false); return; }
-      tried.current = true;
-      const s = await fromEmployees();
-      if (off) return;
-      if (s) { keep(s); setSession(s); } else { setMe(null); setChecking(false); }
+      setMe(m); setChecking(false);
     })();
     return () => { off = true; };
   }, [session]);

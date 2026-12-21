@@ -114,6 +114,7 @@ function Router() {
       <Route path="/approvals" component={Approvals} />
       <Route path="/tasks" component={Tasks} />
       <Route path="/brain" component={Brain} />
+      <Route path="/content-studio" component={EmployeesStudio} />
       <Route path="/workspace" component={Workspace} />
       <Route path="/integrations" component={Integrations} />
       <Route path="/team" component={Team} />
@@ -208,6 +209,9 @@ function NewVersionBar() {
 }
 
 const StudioApp = React.lazy(() => import("./ld/studio/StudioApp"));
+/* Content Studio inside the Employees app, with the Employees sidebar (2026-12-21). */
+const EmployeesStudioPage = React.lazy(() => import("./ld/studio/EmployeesStudio"));
+const EmployeesStudio = () => <React.Suspense fallback={<Spinner />}><EmployeesStudioPage /></React.Suspense>;
 
 export default function App() {
   /* Content Studio (/studio) is for LeadDash Growth members, with its own sign-in: not the Employees app. */

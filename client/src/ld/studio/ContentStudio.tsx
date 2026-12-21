@@ -233,7 +233,7 @@ async function render(src: string, edit: Edit, words: Word[], duration: number, 
 }
 
 /* ============================================================ */
-export default function ContentStudio({ member, onSignOut }: { member?: { name: string; email: string; employees?: boolean }; onSignOut?: () => void }) {
+export default function ContentStudio({ member, onSignOut, embedded, dark }: { member?: { name: string; email: string; employees?: boolean }; onSignOut?: () => void; /** Inside the Employees app: no sidebar of its own, its menu as tabs, and the Employees Light or Dark. */ embedded?: boolean; dark?: boolean }) {
   const [data, setData] = useState<Data | null>(null);
   const [problem, setProblem] = useState('');
   // Back from the LeadDash platform's Social Planner sign-in, or opened from a member's platform menu: start on Settings or AI Video Studio.
@@ -262,10 +262,10 @@ export default function ContentStudio({ member, onSignOut }: { member?: { name: 
   const name = (member && (member.name || member.email)) || '';
   const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'LD';
   return (
-    <div className={'cs' + (theme === 'dark' ? ' dark' : '')}>
+    <div className={'cs' + ((embedded ? dark : theme === 'dark') ? ' dark' : '') + (embedded ? ' embed' : '')}>
       <style>{CSS}</style>
       <div className="cs-shell">
-        <aside className="cs-side">
+        {!embedded && <aside className="cs-side">
           <div className="cs-brand"><img src="/brand/leaddash-logo.svg" alt="LeadDash" /></div>
           <div className="cs-navlabel">Content Studio</div>
           <nav className="cs-navs" aria-label="Content Studio">
@@ -280,10 +280,12 @@ export default function ContentStudio({ member, onSignOut }: { member?: { name: 
             {member && member.employees ? <a className="cs-signout" href="/chats" style={{ textDecoration: 'none' }}><Icon n="back" s={15} />Employees app</a>
               : onSignOut && <button className="cs-signout" onClick={onSignOut}><Icon n="out" s={15} />Sign out</button>}
           </div>
-        </aside>
+        </aside>}
         <main className="cs-main">
           <header className="cs-top">
-            <div className="cs-crumb">Content Studio <Icon n="chev" s={14} /><b>{nav.filter((x) => x[0] === tab)[0][1]}</b></div>
+            {embedded
+              ? <nav className="cs-tabs" aria-label="Content Studio">{nav.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{l}</button>)}</nav>
+              : <div className="cs-crumb">Content Studio <Icon n="chev" s={14} /><b>{nav.filter((x) => x[0] === tab)[0][1]}</b></div>}
             {data && <button className={'cs-status' + (data.voice ? ' on' : '')} onClick={() => setTab('settings')}><span />{data.voice ? 'Voice ready' : 'Voice not set up'}<Icon n="chev" s={13} /></button>}
           </header>
           <div className="cs-content">
@@ -1086,6 +1088,13 @@ const CSS = `
 .cs-status.on span{background:#22a06b}
 .cs-content{padding:30px 32px 40px;max-width:1400px;width:100%}
 .cs-loading{font-weight:600}
+/* Inside the Employees app (2026-12-21): the Employees sidebar is the only sidebar; this menu is folder tabs. */
+.cs.embed .cs-shell{grid-template-columns:minmax(0,1fr)}
+.cs.embed .cs-top{height:auto;align-items:flex-end;padding:14px 28px 0;position:static}
+.cs.embed .cs-status{margin-bottom:8px}
+.cs-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.cs-tabs button{padding:10px 16px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--bg);color:var(--ink);font:600 13.5px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.cs-tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .cs-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 20px;flex-wrap:wrap}
 .cs-heading p{margin-top:6px!important;color:var(--soft);font-size:14px}
 .cs-panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(16,61,46,.05);min-width:0}
