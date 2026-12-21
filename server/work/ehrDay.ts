@@ -504,7 +504,7 @@ export async function statusFor(orgId: number, now = new Date()) {
     }
     rows[key] = st;
     // `ehr` lets the Dashboard open the task in place and list what is waiting (itemsFor).
-    if (st.text !== "Off") tasks.push({ name, due: c ? c.dueText : dueText, ...st, ...(c && (c.lines.length || c.sched) ? { ehr: cardKey } : {}), startedAt: c?.startedAt ?? null, completedAt: c?.done && (log?.cards[cardKey]?.open || c.manual) ? log?.cards[cardKey]?.doneAt ?? null : null });
+    if (st.text !== "Off") tasks.push({ name, due: c ? c.dueText : dueText, ...st, ...(c && (c.lines.length || c.sched) ? { ehr: cardKey } : {}), startedAt: c?.startedAt ?? null, completedAt: c?.done && (log?.cards[cardKey]?.open || c.manual || (cardKey === "calendar" && c.ask)) ? log?.cards[cardKey]?.doneAt ?? null : null });
   }
   return { assigned: true, userId: cfg.userId, done, total, late, rows, tasks };
 }
