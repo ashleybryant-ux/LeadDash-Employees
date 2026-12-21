@@ -18,9 +18,9 @@ const TIMES = Array.from({ length: 35 }, (_, i) => {
 
 function One({ s, many }: { s: Setup; many: boolean }) {
   const utils = trpc.useUtils();
-  const [edit, setEdit] = React.useState<{ userId: number | null; watchUserId: number | null; times: Record<string, string> } | null>(null);
+  const [edit, setEdit] = React.useState<{ userId: number | null; watchUserId: number | null; times: Record<string, string>; off: string[] } | null>(null);
   const save = trpc.pj.saveEhrSetup.useMutation({ onSuccess: async () => { await Promise.all([utils.pj.ehrSetup.invalidate(), utils.pj.home.invalidate()]); setEdit(null); } });
-  const start = () => setEdit({ userId: s.userId, watchUserId: s.watchUserId, times: { ...s.times } });
+  const start = () => setEdit({ userId: s.userId, watchUserId: s.watchUserId, times: { ...s.times }, off: s.timeRows.filter((r) => r.canTurnOff && !r.on).map((r) => r.key) });
   return (
     <section className="rs-card" aria-label="LeadDash EHR Tasks">
       <div className="rs-person">
@@ -56,7 +56,7 @@ function One({ s, many }: { s: Setup; many: boolean }) {
         </div>
         <div className="rs-scroll">
           <table className="rs-t rs-eh-t">
-            <thead><tr><th>Task</th><th>Days</th><th>Due By</th></tr></thead>
+            <thead><tr><th>Task</th><th>Days</th><th>Due By</th><th>On My Day</th></tr></thead>
             <tbody>
               {s.timeRows.map((r) => (
                 <tr key={r.key}>
@@ -70,6 +70,16 @@ function One({ s, many }: { s: Setup; many: boolean }) {
                       </select>
                     ) : (
                       r.text
+                    )}
+                  </td>
+                  <td>
+                    {edit && r.canTurnOff ? (
+                      <select className="ld-in xs" aria-label={`${r.name} On My Day`} style={{ width: 90 }} value={edit.off.includes(r.key) ? "off" : "on"} onChange={(e) => setEdit({ ...edit, off: e.target.value === "off" ? [...edit.off, r.key] : edit.off.filter((k) => k !== r.key) })}>
+                        <option value="on">On</option>
+                        <option value="off">Off</option>
+                      </select>
+                    ) : (
+                      (edit ? !edit.off.includes("calendar") : r.on) ? "On" : "Off"
                     )}
                   </td>
                 </tr>

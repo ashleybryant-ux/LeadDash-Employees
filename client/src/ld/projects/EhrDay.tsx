@@ -39,6 +39,10 @@ function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
   const aside = trpc.pj.ehrLine.useMutation({ onSuccess: refresh });
   const ask = trpc.pj.ehrAsk.useMutation({ onSuccess: refresh });
   const reach = trpc.pj.ehrReach.useMutation({ onSuccess: refresh });
+  const mark = trpc.pj.ehrCard.useMutation({ onSuccess: refresh });
+  type LineCard = Parameters<typeof aside.mutate>[0]["card"];
+  const complete = c.canComplete && <button type="button" className="ld-btn gp-md-btn" disabled={mark.isPending} onClick={() => mark.mutate({ organizationId: orgId, card: c.key as LineCard, done: true })}>Mark Complete</button>;
+  const reopen = c.manual && <button type="button" className="ld-btn gp-md-btn" disabled={mark.isPending} onClick={() => mark.mutate({ organizationId: orgId, card: c.key as LineCard, done: false })}>Reopen</button>;
   const [open, setOpen] = React.useState(false);
   const cal = c.key === "calendar";
   const meta = (
@@ -58,7 +62,10 @@ function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
         )}
         <div className="gp-md-acts">
           <button type="button" className="ld-btn p gp-md-btn" onClick={() => setOpen(true)}>Open</button>
+          {complete}
+          {reopen}
         </div>
+        <ErrorLine error={mark.error} />
       </article>
     );
   }
@@ -69,7 +76,7 @@ function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
       <span className="gp-md-name ld-hl">{c.name}</span>
       {c.sched && <Sched days={c.sched} />}
       {c.lines.length > 0 && (
-        <div className={`gp-eh-rows ${c.lines.some((l) => l.done) ? "two" : ""}`}>
+        <div className={`gp-eh-rows ${c.lines.some((l) => l.remove) ? "three" : c.lines.some((l) => l.done) ? "two" : ""}`}>
           {c.lines.map((l) => {
             const head = l.group && l.group !== group ? l.group : null;
             group = l.group;
@@ -79,7 +86,8 @@ function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
                 <div>
                   <span><b>{l.title}</b><small>{l.sub}{l.alert && <>{l.sub ? " · " : ""}<i>{l.alert}</i></>}</small></span>
                   <button type="button" className="ld-btn" onClick={() => openEhr(l.url)}>{l.open}</button>
-                  {l.done && <button type="button" className="ld-btn" disabled={aside.isPending} onClick={() => aside.mutate({ organizationId: orgId, card: c.key as "resched" | "benefits" | "paperwork" | "unpaid", id: l.id })}>{l.done}</button>}
+                  {l.done && <button type="button" className="ld-btn" disabled={aside.isPending} onClick={() => aside.mutate({ organizationId: orgId, card: c.key as LineCard, id: l.id })}>{l.done}</button>}
+                  {l.remove && <button type="button" className="ld-btn danger" disabled={aside.isPending} onClick={() => window.confirm(`Remove "${l.title}" from this list? It won't come back.`) && aside.mutate({ organizationId: orgId, card: c.key as LineCard, id: l.id, forGood: true })}>Remove</button>}
                 </div>
               </React.Fragment>
             );
@@ -105,8 +113,10 @@ function EhrCard({ orgId, c, zone }: { orgId: number; c: Card; zone: string }) {
       <div className="gp-md-acts">
         {c.canAsk && <button type="button" className="ld-btn p gp-md-btn" disabled={ask.isPending} onClick={() => ask.mutate({ organizationId: orgId })}>Ask {c.watchName}</button>}
         <button type="button" className={`ld-btn ${c.canAsk ? "" : "p"} gp-md-btn`} onClick={() => setOpen(false)}>Close</button>
+        {complete}
+        {reopen}
       </div>
-      <ErrorLine error={aside.error ?? ask.error ?? reach.error} />
+      <ErrorLine error={aside.error ?? ask.error ?? reach.error ?? mark.error} />
     </article>
   );
 }

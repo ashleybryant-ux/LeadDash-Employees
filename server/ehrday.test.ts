@@ -92,8 +92,8 @@ describe("LeadDash EHR tasks on My Day", () => {
     ]);
     expect(card("file").lines[0]).toMatchObject({ title: "File claim for Jordan Marsh", sub: "Session Dec 18, 2026 · Aetna", open: "Open Claims" });
     expect(card("benefits").lines.map((l) => [l.title, l.sub, l.alert, l.done])).toEqual([
-      ["Check benefits for Tasha Ward", "Session Dec 22, 2026 · Aetna · Last checked Jun 2, 2026", null, null],
-      ["Check benefits for Renee Tate", "Session Dec 22, 2026 · Aetna", "Coverage not active", "Handled"],
+      ["Check benefits for Tasha Ward", "Session Dec 22, 2026 · Aetna · Last checked Jun 2, 2026", null, "Done"],
+      ["Check benefits for Renee Tate", "Session Dec 22, 2026 · Aetna", "Coverage not active", "Done"],
     ]);
     // Soonest session first; the form by its own name with its packet.
     expect(card("paperwork").lines.map((l) => [l.title, l.sub])).toEqual([
@@ -123,6 +123,22 @@ describe("LeadDash EHR tasks on My Day", () => {
     const tuesday = await day.forHome(orgId, angela.id, "show", new Date("2026-12-22T15:40:00Z"));
     expect(tuesday.cards.find((c) => c.key === "paperwork")!.count).toBe(2);
     expect(tuesday.cards.some((c) => c.key === "resched")).toBe(false);
+    // Every line has Done (today) and Remove (for good); a card has Mark Complete and Reopen; the calendar check never completes that way.
+    expect(after.cards.find((c) => c.key === "file")).toMatchObject({ canComplete: true, manual: false, lines: [{ done: "Done", remove: true }] });
+    await day.setLineAside(orgId, angela.id, "fees", "f1", now);
+    await day.setLineAside(orgId, angela.id, "denied", "c9", now, true);
+    await day.setCardDone(orgId, angela.id, "file", true, now);
+    await expect(day.setCardDone(orgId, other.id, "file", false, now)).rejects.toThrow("These tasks belong to someone else.");
+    await expect(day.setCardDone(orgId, angela.id, "calendar", true, now)).rejects.toThrow("Ask about the gaps to complete the calendar check.");
+    const marked = await day.forHome(orgId, angela.id, "show", now);
+    expect(marked.cards.find((c) => c.key === "file")).toMatchObject({ done: true, manual: true, canComplete: false, late: false, count: 1 });
+    expect(marked.cards.some((c) => c.key === "fees" || c.key === "denied")).toBe(false);
+    const next = await day.forHome(orgId, angela.id, "show", new Date("2026-12-22T15:40:00Z"));
+    expect(next.cards.find((c) => c.key === "file")).toMatchObject({ done: false, manual: false });
+    expect(next.cards.some((c) => c.key === "fees")).toBe(true);
+    expect(next.cards.some((c) => c.key === "denied")).toBe(false);
+    await day.setCardDone(orgId, angela.id, "file", false, now);
+    expect((await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "file")).toMatchObject({ done: false, canComplete: true });
     // At a card's time she hears it is due, once, with a count and no client's name.
     const before = pingsFor(angela.id, 0).pings.length;
     await day.ehrDayTick(orgId, now);
@@ -185,6 +201,10 @@ describe("LeadDash EHR tasks on My Day", () => {
     expect(s).toMatchObject({ userName: "Angela St. Ville", watchName: "Ashley Bryant" });
     expect(s.timeRows.find((r) => r.key === "file")!.text).toBe("9:30 AM");
     expect((await me.pj.ehrSetup()).map((x) => x.orgId)).toContain(orgId);
+    // A task turned off on Team Responsibilities leaves My Day.
+    const off = await me.pj.saveEhrSetup({ organizationId: orgId, userId: angela.id, watchUserId: owner.id, times: {}, off: ["charge"] });
+    expect(off.timeRows.find((r) => r.key === "charge")!.on).toBe(false);
+    expect((await day.forHome(orgId, angela.id, "show", now)).cards.some((c) => c.key === "charge")).toBe(false);
   });
 
   it("with no gap the calendar check is complete on its own, and an older LeadDash EHR with no work list shows what it can", async () => {

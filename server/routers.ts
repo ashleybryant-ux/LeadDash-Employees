@@ -2465,9 +2465,14 @@ export const appRouter = router({
       return { ...h, ehr };
     }),
     /** LeadDash EHR tasks: a line set aside (Followed Up, Handled), the calendar question, its answer, and a reach-out marked done. */
-    ehrLine: protectedProcedure.input(orgInput.extend({ card: z.enum(["resched", "benefits", "paperwork", "unpaid"]), id: z.string().min(1).max(200) })).mutation(async ({ ctx, input }) => {
+    ehrLine: protectedProcedure.input(orgInput.extend({ card: z.enum(["charge", "resched", "file", "benefits", "paperwork", "fees", "denied", "unpaid"]), id: z.string().min(1).max(200), forGood: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);
-      return (await import("./work/ehrDay")).setLineAside(input.organizationId, ctx.user.id, input.card, input.id);
+      return (await import("./work/ehrDay")).setLineAside(input.organizationId, ctx.user.id, input.card, input.id, new Date(), input.forGood === true);
+    }),
+    /** Mark Complete on a LeadDash EHR card for today, or Reopen. */
+    ehrCard: protectedProcedure.input(orgInput.extend({ card: z.enum(["charge", "resched", "file", "benefits", "paperwork", "fees", "denied", "unpaid"]), done: z.boolean() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).setCardDone(input.organizationId, ctx.user.id, input.card, input.done);
     }),
     ehrAsk: protectedProcedure.input(orgInput).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);
@@ -2484,7 +2489,7 @@ export const appRouter = router({
     /** LeadDash EHR tasks, set up on Team Responsibilities: who works them, whose calendar is checked, and each card's time. Owners and admins. */
     ehrSetup: protectedProcedure.query(async ({ ctx }) => (await import("./work/ehrDay")).setupFor(ctx.user.id)),
     saveEhrSetup: protectedProcedure
-      .input(orgInput.extend({ userId: z.number().int().nullable(), watchUserId: z.number().int().nullable(), times: z.record(z.string(), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)) }))
+      .input(orgInput.extend({ userId: z.number().int().nullable(), watchUserId: z.number().int().nullable(), times: z.record(z.string(), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)), off: z.array(z.string().max(20)).max(12).optional() }))
       .mutation(async ({ ctx, input }) => {
         const m = await requireMember(ctx, input.organizationId);
         if (m.role !== "owner" && m.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only an owner or admin can change this." });
