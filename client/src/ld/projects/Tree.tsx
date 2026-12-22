@@ -138,7 +138,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
   const guest = !!tree?.guest;
   const [searching, setSearching] = React.useState(false);
   // Spaces: groups of folders. Owners and admins add them and choose who is on a private one.
-  const { currentOrg, organizations, switchOrganization } = useTenant();
+  const { currentOrg } = useTenant();
   const admin = currentOrg?.role === "owner" || currentOrg?.role === "admin" || (!guest && !currentOrg?.role);
   const [space, setSpace] = React.useState<{ id?: number; name: string; color: string; private: boolean; userIds: number[] } | null>(null);
   const [toSpace, setToSpace] = React.useState<{ folderId: number; spaceId: string } | null>(null);
@@ -198,7 +198,6 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
     { id: null as number | null, name: currentOrg?.name ?? "This Workspace", color: "var(--ld-accent-text)", private: false },
     ...(tree?.spaces ?? []),
   ];
-  const others = organizations.filter((o) => o.id !== orgId);
   const archivedQ = trpc.pj.archived.useQuery({ organizationId: orgId }, { enabled: showArchived && !guest });
   const archiveList = trpc.pj.archiveList.useMutation({ onSuccess: async () => { await refresh(); void archivedQ.refetch(); } });
   const archiveFolder = trpc.pj.archiveFolder.useMutation({ onSuccess: async () => { await refresh(); void archivedQ.refetch(); } });
@@ -438,12 +437,6 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
         ))}
           </div>
         ))}
-        {!guest && others.length > 0 && (
-          <>
-            <div className="ph2" style={{ marginTop: 10 }}><span>Other Workspaces</span></div>
-            {others.map((o) => <OtherWorkspace key={o.id} org={o} onOpen={(w) => { switchOrganization(o.id); pickAnd(w); }} />)}
-          </>
-        )}
         {((tree?.loose.length ?? 0) > 0 || (tree?.looseItems.length ?? 0) > 0) && <div className="ph2" style={{ marginTop: 8 }}><span>{guest ? "Lists" : "Not in a folder"}</span></div>}
         {tree?.loose.map((l) => listRow(l, null))}
         {tree?.looseItems.map((i) => itemRow(i))}
@@ -497,58 +490,3 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
   );
 }
 
-/**
- * Another workspace the person is on, shown under their Spaces: its Spaces,
- * folders and lists. Opening one switches to that workspace and goes there.
- * The server sends only what this person can open in that workspace.
- */
-function OtherWorkspace({ org, onOpen }: { org: { id: number; name: string }; onOpen: (w: Where) => void }) {
-  const [open, setOpen] = React.useState(false);
-  const q = trpc.pj.tree.useQuery({ organizationId: org.id }, { enabled: open });
-  const t = q.data;
-  const ids = new Set((t?.spaces ?? []).map((x) => x.id));
-  const groups = t ? [{ id: null as number | null, name: org.name, color: "#3f4e48", private: false }, ...t.spaces] : [];
-  const list = (l: { id: number; name: string; open: number }, pad: number) => (
-    <button key={`l${l.id}`} type="button" className="gp-tl" style={{ paddingLeft: pad }} onClick={() => onOpen({ scope: "list", listId: l.id })}>
-      <span className="gp-ell">{l.name}</span>
-      {l.open > 0 && <span className="n">{l.open}</span>}
-    </button>
-  );
-  return (
-    <div className="gp-space">
-      <button type="button" className="gp-space-h gp-space-other" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span className="gp-space-sq" style={{ background: "#3f4e48" }} />
-        <span className="gp-ell">{org.name}</span>
-        <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-      </button>
-      {open && q.isLoading && <span className="ld-small" style={{ padding: "4px 12px" }}>Loading...</span>}
-      {open && <ErrorLine error={q.error} />}
-      {open && t && !t.folders.length && !t.loose.length && <span className="ld-small" style={{ padding: "4px 12px" }}>Nothing here yet.</span>}
-      {open && t && groups.map((g) => {
-        const folders = t.folders.filter((f) => (g.id === null ? !f.spaceId || !ids.has(f.spaceId) : f.spaceId === g.id));
-        if (g.id !== null && !folders.length) return null;
-        return (
-          <div key={g.id ?? 0}>
-            {g.id !== null && (
-              <div className="gp-space-h" style={{ paddingLeft: 22 }}>
-                <span className="gp-space-sq" style={{ background: g.color }} />
-                <span className="gp-ell">{g.name}</span>
-                {g.private && <span className="gp-space-lock" title="Private" aria-label="Private">🔒</span>}
-              </div>
-            )}
-            {folders.map((f) => (
-              <div key={f.id}>
-                <div className="gp-space-h" style={{ paddingLeft: g.id === null ? 22 : 34, fontWeight: 600 }}>
-                  <span className="gp-fi" style={{ background: f.color }} />
-                  <span className="gp-ell">{f.name}</span>
-                </div>
-                {f.lists.map((l) => list(l, g.id === null ? 46 : 58))}
-              </div>
-            ))}
-            {g.id === null && t.loose.map((l) => list(l, 34))}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
