@@ -32,6 +32,7 @@ import { DEFAULT_COLUMNS, type ColKey } from "../projects/Columns";
 import { FolderOverview } from "../projects/Overview";
 import { DocsHub } from "../projects/DocsHub";
 import { HomePage } from "../projects/Home";
+import { AiTeamPage } from "../projects/AiTeam";
 import { BulkBar } from "../projects/Bulk";
 import { PortfolioPage, PortfoliosPage } from "../projects/Portfolios";
 import { StatusPill, StatusUpdate } from "../projects/StatusUpdate";
@@ -75,6 +76,7 @@ export type Where =
   | { scope: "portfolio"; id: number }
   | { scope: "sidebar" }
   | { scope: "team" }
+  | { scope: "ai" }
   | { scope: "activity"; listId: number; log?: boolean };
 export type PjCtx = {
   orgId: number;
@@ -111,7 +113,7 @@ export type PjCtx = {
   portfolioId?: number | null;
 };
 
-const PAGES = ["doc", "board", "form", "dash", "time", "templates", "docs", "portfolios", "portfolio", "sidebar", "team"] as const;
+const PAGES = ["doc", "board", "form", "dash", "time", "templates", "docs", "portfolios", "portfolio", "sidebar", "team", "ai"] as const;
 function readUrl(): { where: Where; view: View; savedId: number | null; task: number | null; hadView: boolean } {
   const p = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
   const list = Number(p.get("list"));
@@ -130,7 +132,7 @@ function readUrl(): { where: Where; view: View; savedId: number | null; task: nu
         ? { scope: "dash", id }
         : page === "docs"
           ? { scope: "docs", tab: p.get("tab") === "boards" || p.get("tab") === "forms" ? (p.get("tab") as "boards" | "forms") : undefined }
-        : page === "time" || page === "templates" || page === "portfolios" || page === "sidebar" || page === "team"
+        : page === "time" || page === "templates" || page === "portfolios" || page === "sidebar" || page === "team" || page === "ai"
           ? { scope: page }
           : list
             ? { scope: "list", listId: list }
@@ -246,7 +248,7 @@ export default function Projects() {
   React.useEffect(() => {
     const s: ViewSettings | undefined = saved ? saved.settings : views.data?.builtin[view];
     // All tasks is everyone's work by owner.
-    setGroup(where.scope === "all" ? "assignee" : s?.group ?? (where.scope === "list" ? "status" : "project"));
+    setGroup(where.scope === "all" ? "assignee" : s?.group ?? (where.scope === "list" ? "status" : where.scope === "mine" ? "due" : "project"));
     setDir(s?.dir ?? "asc");
     setSort((s?.sort as PjCtx["sort"]) ?? "manual");
     setSortDir(s?.sortDir ?? "asc");
@@ -275,7 +277,7 @@ export default function Projects() {
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
-  const refresh = () => Promise.all([utils.pj.view.invalidate(), utils.pj.tree.invalidate(), utils.pj.task.invalidate(), utils.pj.me.invalidate(), utils.pj.views.invalidate(), utils.pj.overview.invalidate()]);
+  const refresh = () => Promise.all([utils.pj.view.invalidate(), utils.pj.tree.invalidate(), utils.pj.task.invalidate(), utils.pj.me.invalidate(), utils.pj.views.invalidate(), utils.pj.overview.invalidate(), utils.pj.home.invalidate(), utils.pj.homeMore.invalidate(), utils.pj.aiTeam.invalidate()]);
   const data = v.data;
   const tasks = React.useMemo(() => {
     if (!data) return [];
@@ -290,7 +292,7 @@ export default function Projects() {
   }, [data, q, who, priority, meQ.data?.userId, subtaskMode]);
   const level = data?.list?.level ?? data?.folder?.level ?? (guest ? "view" : "edit");
   const pickedColumns = columnsLocal ?? (saved ? saved.settings.columns : views.data?.builtin[view]?.columns);
-  const columns: ColKey[] = pickedColumns ?? DEFAULT_COLUMNS[view === "table" ? "table" : "list"];
+  const columns: ColKey[] = pickedColumns ?? DEFAULT_COLUMNS[view === "table" ? "table" : where.scope === "mine" ? "mine" : "list"];
   const settingsNow: ViewSettings = { group, dir: dir === "desc" ? "desc" : undefined, sort: sort === "manual" ? undefined : sort, sortDir: sortDir === "desc" ? "desc" : undefined, subtasks: subtaskMode === "collapsed" ? undefined : subtaskMode, who: who || undefined, priority: priority || undefined, closed: closed || undefined, q: q || undefined, columns: pickedColumns, ...Object.fromEntries(Object.entries(opts).filter(([, v]) => v)) };
   // Customize view: one place to change any setting; flags live on the view row.
   const patchSettings = (p: Partial<ViewSettings>) => {
@@ -476,19 +478,16 @@ export default function Projects() {
         {guest && <GuestBar name={currentOrg?.name ?? ""} />}
         {home ? (
           <>
-            <div className="gp-head" style={{ paddingBottom: 14 }}>
+            <div className="gp-head gp-show-sm" style={{ paddingBottom: 14 }}>
               <div className="gp-hrow">
                 <span className="gp-ttl" style={{ fontSize: 18 }}>
-                  <button type="button" className="ld-btn sm gp-auto gp-show-sm" onClick={() => setDrawer(true)} aria-label="Folders and Lists">☰</button>
+                  <button type="button" className="ld-btn sm gp-auto" onClick={() => setDrawer(true)} aria-label="Folders and Lists">☰</button>
                   Home
-                </span>
-                <span className="ld-row">
-                  <button type="button" className="ld-btn p" onClick={() => { pick({ scope: "everything" }); setAdding(true); }}>+ Task</button>
                 </span>
               </div>
             </div>
             <div className="gp-canvas">
-              <HomePage orgId={currentOrgId} onOpenTask={(id) => { setTaskId(id); setTaskFull(true); }} onPick={pick} onNewTask={() => { pick({ scope: "everything" }); setAdding(true); }} />
+              <HomePage orgId={currentOrgId} onOpenTask={(id) => { setTaskId(id); setTaskFull(true); }} onPick={pick} onNewTask={() => { pick({ scope: "everything" }); setAdding(true); }} onNewList={guest ? undefined : () => setAsk({ kind: "list", n: Date.now() })} />
             </div>
           </>
         ) : isList || where.scope === "import" || overview ? (
@@ -698,6 +697,8 @@ export default function Projects() {
           <SidebarPage orgId={currentOrgId} onDone={() => pick({ scope: "home" })} />
         ) : where.scope === "team" ? (
           <div className="gp-canvas" style={{ display: "block" }}><TeamRespPage orgId={currentOrgId} /></div>
+        ) : where.scope === "ai" ? (
+          <div className="gp-canvas" style={{ display: "block" }}><AiTeamPage orgId={currentOrgId} onOpenTask={(id) => { setTaskId(id); setTaskFull(true); }} /></div>
         ) : where.scope === "activity" ? (
           <div className="gp-canvas" style={{ display: "block" }}><ActivityPage key={where.listId} orgId={currentOrgId} listId={where.listId} startLog={where.log} onOpenList={() => pick({ scope: "list", listId: where.listId, asList: true } as Where)} /></div>
         ) : (

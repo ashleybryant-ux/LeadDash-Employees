@@ -51,7 +51,7 @@ export function TaskModal({ orgId, id, onClose, onOpen, onEditFields, onSaveTemp
           </div>
         ) : (
           <>
-            <div className="tml">{editing ? <EditTask orgId={orgId} d={d} onDone={() => setEditing(false)} onClose={onClose} /> : <ReadTask orgId={orgId} d={d} onEdit={() => setEditing(true)} onOpen={onOpen} onEditFields={onEditFields} onSaveTemplate={onSaveTemplate} />}</div>
+            <div className="tml">{editing ? <EditTask orgId={orgId} d={d} onDone={() => setEditing(false)} onClose={onClose} /> : <ReadTask orgId={orgId} d={d} onEdit={() => setEditing(true)} onOpen={onOpen} onClose={onClose} onEditFields={onEditFields} onSaveTemplate={onSaveTemplate} />}</div>
             <Activity orgId={orgId} d={d} onClose={onClose} panel />
           </>
         )}
@@ -68,7 +68,7 @@ export function TaskModal({ orgId, id, onClose, onOpen, onEditFields, onSaveTemp
           </div>
         ) : (
           <>
-            <div className="tml">{editing ? <EditTask orgId={orgId} d={d} onDone={() => setEditing(false)} onClose={onClose} /> : <ReadTask orgId={orgId} d={d} onEdit={() => setEditing(true)} onOpen={onOpen} onEditFields={onEditFields} onSaveTemplate={onSaveTemplate} />}</div>
+            <div className="tml">{editing ? <EditTask orgId={orgId} d={d} onDone={() => setEditing(false)} onClose={onClose} /> : <ReadTask orgId={orgId} d={d} onEdit={() => setEditing(true)} onOpen={onOpen} onClose={onClose} onEditFields={onEditFields} onSaveTemplate={onSaveTemplate} />}</div>
             <Activity orgId={orgId} d={d} onClose={onClose} />
           </>
         )}
@@ -123,7 +123,7 @@ function useTick(on: boolean) {
   }, [on]);
 }
 
-function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { orgId: number; d: Detail; onEdit: () => void; onOpen: (id: number) => void; onEditFields?: () => void; onSaveTemplate?: (id: number) => void }) {
+function ReadTask({ orgId, d, onEdit, onOpen, onClose, onEditFields, onSaveTemplate }: { orgId: number; d: Detail; onEdit: () => void; onOpen: (id: number) => void; onClose: () => void; onEditFields?: () => void; onSaveTemplate?: (id: number) => void }) {
   const utils = trpc.useUtils();
   const me = trpc.pj.me.useQuery({ organizationId: orgId });
   const t = d.task;
@@ -135,6 +135,22 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
   const [sub, setSub] = React.useState("");
   const [item, setItem] = React.useState("");
   const [preview, setPreview] = React.useState<PreviewFile | null>(null);
+  // The task menu (2026-12-22): one thing at a time opens under the header, with Save and Cancel.
+  const [act, setAct] = React.useState<"" | "move" | "tags" | "merge" | "under">("");
+  const [pick, setPick] = React.useState<number | "">("");
+  const [tagText, setTagText] = React.useState("");
+  const [depAsk, setDepAsk] = React.useState(0);
+  const subRef = React.useRef<HTMLInputElement>(null);
+  const filesRef = React.useRef<HTMLDivElement>(null);
+  const lists = trpc.pj.movableLists.useQuery({ organizationId: orgId }, { enabled: act === "move" });
+  const done = () => { setAct(""); setPick(""); };
+  const patch = trpc.pj.update.useMutation({ onSuccess: async () => { done(); await refresh(); } });
+  // Close first: asking again for a task that is gone would only hold the window open.
+  const remove = trpc.pj.remove.useMutation({ onSuccess: () => { onClose(); void utils.pj.view.invalidate(); void utils.pj.tree.invalidate(); void utils.pj.home.invalidate(); void utils.pj.homeMore.invalidate(); } });
+  const dup = trpc.pj.duplicate.useMutation({ onSuccess: async (r) => { await refresh(); onOpen(r.id); } });
+  const follow = trpc.pj.followUp.useMutation({ onSuccess: async (r) => { await refresh(); onOpen(r.id); } });
+  const merge = trpc.pj.merge.useMutation({ onSuccess: async () => { done(); await refresh(); } });
+  const start = (a: typeof act) => { setPick(""); setTagText(d.task.tags.join(", ")); setAct(a); };
   const canEdit = RANK[d.level] >= RANK.edit;
   const canComment = RANK[d.level] >= RANK.comment;
   const status = d.list.statuses.find((s) => s.name === t.status);
@@ -166,18 +182,84 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
             </button>
           )}
           {canEdit && <button type="button" className="ld-btn sm" onClick={onEdit}>Edit</button>}
-          {onSaveTemplate && (
-            <Menu label="Task Options">
-              {(close) => (
-                <>
-                  <button type="button" role="menuitem" onClick={() => { onSaveTemplate(t.id); close(); }}>Save as a Template</button>
-                  <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?task=${t.id}`); close(); }}>Copy Link</button>
-                </>
-              )}
-            </Menu>
-          )}
+          <Menu label="Task Options">
+            {(close) => (
+              <>
+                {canEdit && <button type="button" role="menuitem" onClick={() => { start("move"); close(); }}>Move to List</button>}
+                {canEdit && !t.parentId && <button type="button" role="menuitem" onClick={() => { close(); subRef.current?.scrollIntoView({ block: "center" }); subRef.current?.focus(); }}>Add Subtask</button>}
+                {canEdit && <button type="button" role="menuitem" onClick={() => { setDepAsk((n) => n + 1); close(); }}>Add Dependency</button>}
+                {canEdit && <button type="button" role="menuitem" onClick={() => { start("tags"); close(); }}>Add Tags</button>}
+                {canEdit && <button type="button" role="menuitem" onClick={() => { close(); filesRef.current?.scrollIntoView({ block: "center" }); filesRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click(); }}>Attach Files</button>}
+                {canEdit && <button type="button" role="menuitem" disabled={follow.isPending} onClick={() => { follow.mutate({ organizationId: orgId, id: t.id }); close(); }}>Create Follow-up Task</button>}
+                {canEdit && !t.parentId && <button type="button" role="menuitem" onClick={() => { start("merge"); close(); }}>Merge Duplicate Tasks</button>}
+                {canEdit && !t.parentId && !d.subtasks.length && <button type="button" role="menuitem" onClick={() => { start("under"); close(); }}>Make It a Subtask</button>}
+                {canEdit && !!t.parentId && <button type="button" role="menuitem" onClick={() => { patch.mutate({ organizationId: orgId, id: t.id, patch: { parentId: null } }); close(); }}>Make It a Task</button>}
+                {canEdit && <button type="button" role="menuitem" disabled={dup.isPending} onClick={() => { dup.mutate({ organizationId: orgId, id: t.id }); close(); }}>Duplicate Task</button>}
+                {onSaveTemplate && <button type="button" role="menuitem" onClick={() => { onSaveTemplate(t.id); close(); }}>Save as a Template</button>}
+                <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/projects?task=${t.id}`); close(); }}>Copy Link</button>
+                <button type="button" role="menuitem" onClick={() => { close(); window.setTimeout(() => window.print(), 50); }}>Print</button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="danger"
+                    disabled={remove.isPending}
+                    onClick={() => {
+                      close();
+                      if (window.confirm(`Delete "${t.name}"${d.subtasks.length ? ` and its ${d.subtasks.length} subtasks` : ""}? This can't be undone.`)) remove.mutate({ organizationId: orgId, id: t.id });
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
+              </>
+            )}
+          </Menu>
         </span>
       </div>
+      {act && (
+        <div className="gp-tact">
+          {act === "move" && (
+            <>
+              <label htmlFor="ta-move">Move to list</label>
+              <select id="ta-move" className="ld-in xs" value={pick} onChange={(e) => setPick(e.target.value ? Number(e.target.value) : "")}>
+                <option value="">Pick a list</option>
+                {(lists.data ?? []).filter((l) => l.id !== d.list.id).map((l) => <option key={l.id} value={l.id}>{l.folderName ? `${l.folderName} / ` : ""}{l.name}</option>)}
+              </select>
+              <button type="button" className="ld-btn p sm" disabled={!pick || patch.isPending} onClick={() => pick && patch.mutate({ organizationId: orgId, id: t.id, patch: { listId: pick } })}>Save</button>
+            </>
+          )}
+          {act === "tags" && (
+            <>
+              <label htmlFor="ta-tags">Tags</label>
+              <input id="ta-tags" className="ld-in xs" autoFocus placeholder="website, launch" value={tagText} onChange={(e) => setTagText(e.target.value)} />
+              <button type="button" className="ld-btn p sm" disabled={patch.isPending} onClick={() => patch.mutate({ organizationId: orgId, id: t.id, patch: { tags: tagText.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 20) } })}>Save</button>
+            </>
+          )}
+          {act === "merge" && (
+            <>
+              <label htmlFor="ta-merge">Duplicate task</label>
+              <select id="ta-merge" className="ld-in xs" value={pick} onChange={(e) => setPick(e.target.value ? Number(e.target.value) : "")}>
+                <option value="">Pick the duplicate</option>
+                {d.pickable.map((x) => <option key={x.id} value={x.id}>{x.name}{x.listName ? ` (${x.listName})` : ""}</option>)}
+              </select>
+              <button type="button" className="ld-btn p sm" disabled={!pick || merge.isPending} onClick={() => pick && window.confirm("Merge it into this task? Its comments, files, time and subtasks move here, and the duplicate is removed.") && merge.mutate({ organizationId: orgId, id: t.id, otherId: pick })}>Merge</button>
+            </>
+          )}
+          {act === "under" && (
+            <>
+              <label htmlFor="ta-under">Subtask of</label>
+              <select id="ta-under" className="ld-in xs" value={pick} onChange={(e) => setPick(e.target.value ? Number(e.target.value) : "")}>
+                <option value="">Pick a task in {d.list.name}</option>
+                {d.pickable.filter((x) => x.listId === d.list.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+              <button type="button" className="ld-btn p sm" disabled={!pick || patch.isPending} onClick={() => pick && patch.mutate({ organizationId: orgId, id: t.id, patch: { parentId: pick } })}>Save</button>
+            </>
+          )}
+          <button type="button" className="ld-btn sm" onClick={done}>Cancel</button>
+        </div>
+      )}
+      <ErrorLine error={patch.error || remove.error || dup.error || follow.error || merge.error || lists.error} />
       <div className="ld-row" style={{ flexWrap: "wrap" }}>
         <StatusCell q={q} t={t} color={status?.color ?? "var(--ld-soft3)"} />
         {t.priority && <Flag p={t.priority} />}
@@ -237,7 +319,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
         {d.task.description ? <p className="gp-desc">{d.task.description}</p> : <span className="ld-small ld-muted">No description.</span>}
       </div>
       {d.series && <Series orgId={orgId} d={d} onOpen={onOpen} canComment={canComment} manager={me.data?.role === "owner" || me.data?.role === "admin"} />}
-      <Waits orgId={orgId} d={d} canEdit={canEdit} onOpen={onOpen} person={person} refresh={refresh} />
+      <Waits orgId={orgId} d={d} canEdit={canEdit} onOpen={onOpen} person={person} refresh={refresh} ask={depAsk} />
       <Linked orgId={orgId} d={d} canEdit={canEdit} onOpen={onOpen} refresh={refresh} />
       <TimeBox orgId={orgId} d={d} canEdit={canEdit} me={meW} person={person} refresh={refresh} />
       {!t.parentId && (
@@ -261,7 +343,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
           ))}
           {canEdit && (
             <div className="ld-row" style={{ marginTop: 6 }}>
-              <input className="ld-in xs" aria-label="New Subtask" placeholder="Add a subtask, then Enter" value={sub} onChange={(e) => setSub(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && sub.trim()) { create.mutate({ organizationId: orgId, listId: d.list.id, parentId: t.id, name: sub }); setSub(""); } }} />
+              <input ref={subRef} className="ld-in xs" aria-label="New Subtask" placeholder="Add a subtask, then Enter" value={sub} onChange={(e) => setSub(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && sub.trim()) { create.mutate({ organizationId: orgId, listId: d.list.id, parentId: t.id, name: sub }); setSub(""); } }} />
             </div>
           )}
         </div>
@@ -276,7 +358,7 @@ function ReadTask({ orgId, d, onEdit, onOpen, onEditFields, onSaveTemplate }: { 
         ))}
         {canEdit && <input className="ld-in xs" aria-label="New Checklist Item" placeholder="Add an item, then Enter" value={item} onChange={(e) => setItem(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && item.trim()) { up.mutate({ organizationId: orgId, id: t.id, patch: { checklist: [...d.task.checklistItems, { text: item.trim(), done: false }] } }); setItem(""); } }} />}
       </div>
-      <div>
+      <div ref={filesRef}>
         <b className="gp-sub-h ld-between">
           Attachments
           {canEdit && <AddFiles orgId={orgId} label="Drop files here · + Add" onAdded={(ids) => attach.mutate({ organizationId: orgId, taskId: t.id, fileIds: ids })} />}
@@ -383,15 +465,22 @@ function Series({ orgId, d, onOpen, canComment, manager }: { orgId: number; d: D
 }
 
 /** Waiting on and blocking: other tasks this one depends on, or holds up. */
-function Waits({ orgId, d, canEdit, onOpen, person, refresh }: { orgId: number; d: Detail; canEdit: boolean; onOpen: (id: number) => void; person: (a: Assignee) => { type: "user" | "employee" | "name"; id: number; name: string }; refresh: () => Promise<unknown> }) {
+function Waits({ orgId, d, canEdit, onOpen, person, refresh, ask = 0 }: { orgId: number; d: Detail; canEdit: boolean; onOpen: (id: number) => void; person: (a: Assignee) => { type: "user" | "employee" | "name"; id: number; name: string }; refresh: () => Promise<unknown>; ask?: number }) {
   const [adding, setAdding] = React.useState(false);
+  const box = React.useRef<HTMLDivElement>(null);
+  // Add Dependency on the task menu opens the picker here.
+  React.useEffect(() => {
+    if (!ask) return;
+    setAdding(true);
+    box.current?.scrollIntoView({ block: "center" });
+  }, [ask]);
   const [kind, setKind] = React.useState<"waits" | "blocks">("waits");
   const [other, setOther] = React.useState<number | "">("");
   const add = trpc.pj.addLink.useMutation({ onSuccess: async () => { setAdding(false); setOther(""); await refresh(); } });
   const rows = [...d.links.waitingOn.map((x) => ({ ...x, kind: "Waiting on" as const })), ...d.links.blocking.map((x) => ({ ...x, kind: "Blocking" as const }))];
   if (!rows.length && !canEdit) return null;
   return (
-    <div className="gp-xsec">
+    <div className="gp-xsec" ref={box}>
       <b className="gp-sub-h ld-between">
         Waiting on and blocking
         {canEdit && !adding && <button type="button" className="gp-link" onClick={() => setAdding(true)}>+ Add</button>}
@@ -962,6 +1051,24 @@ function Activity({ orgId, d, onClose, panel }: { orgId: number; d: Detail; onCl
       await utils.pj.task.invalidate();
     },
   });
+  // Tagging: type @ (or press Tag Someone) and pick a person or an employee; the server tells whoever is named.
+  const box = React.useRef<HTMLTextAreaElement>(null);
+  const [at, setAt] = React.useState<{ from: number; q: string } | null>(null);
+  const look = (value: string, caret: number) => {
+    const m = /(^|\s)@([\w'-]*)$/.exec(value.slice(0, caret));
+    setAt(m ? { from: caret - m[2].length - 1, q: m[2].toLowerCase() } : null);
+  };
+  const matches = at ? d.people.filter((p) => p.name.toLowerCase().startsWith(at.q) || p.name.split(/\s+/)[0].toLowerCase().startsWith(at.q)).slice(0, 8) : [];
+  const tag = (name: string) => {
+    if (!at) return;
+    const first = name.split(/\s+/)[0];
+    const el = box.current;
+    const end = el ? el.selectionStart : text.length;
+    const next = `${text.slice(0, at.from)}@${first} ${text.slice(end)}`;
+    setText(next);
+    setAt(null);
+    window.setTimeout(() => { el?.focus(); const c = at.from + first.length + 2; el?.setSelectionRange(c, c); }, 0);
+  };
   const acts = React.useRef<HTMLDivElement>(null);
   // The newest comment shows: only the activity box scrolls, never the page or the panel around it.
   React.useEffect(() => {
@@ -1000,9 +1107,51 @@ function Activity({ orgId, d, onClose, panel }: { orgId: number; d: Detail; onCl
       </div>
       {canComment ? (
         <div className="gp-cbox">
-          <textarea className="ld-ta" rows={3} aria-label="Comment" placeholder="Comment, or @mention a person or an employee" value={text} onChange={(e) => setText(e.target.value)} />
+          <span className="gp-atwrap">
+            <textarea
+              ref={box}
+              className="ld-ta"
+              rows={3}
+              aria-label="Comment"
+              placeholder="Comment, or type @ to tag a person or an employee"
+              value={text}
+              onChange={(e) => { setText(e.target.value); look(e.target.value, e.target.selectionStart); }}
+              onKeyDown={(e) => {
+                if (at && e.key === "Escape") { e.stopPropagation(); setAt(null); }
+                if (at && e.key === "Enter" && matches.length) { e.preventDefault(); tag(matches[0].name); }
+              }}
+            />
+            {at && matches.length > 0 && (
+              <span className="gp-atlist" role="listbox" aria-label="Tag Someone">
+                {matches.map((p) => (
+                  <button key={`${p.type}:${p.id}`} type="button" role="option" aria-selected="false" onMouseDown={(e) => { e.preventDefault(); tag(p.name); }}>
+                    <OwnerAvatar o={p} size={22} />
+                    <span className="gp-ell">{p.name}</span>
+                    <span className="ld-small">{p.type === "employee" ? "AI employee" : ""}</span>
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
           <span className="ld-between">
             <span className="ld-row">
+              {d.people.length > 0 && (
+                <button
+                  type="button"
+                  className="ld-btn sm gp-auto"
+                  onClick={() => {
+                    const el = box.current;
+                    const caret = el ? el.selectionStart : text.length;
+                    const gap = caret > 0 && !/\s$/.test(text.slice(0, caret)) ? " " : "";
+                    const next = `${text.slice(0, caret)}${gap}@${text.slice(caret)}`;
+                    setText(next);
+                    setAt({ from: caret + gap.length, q: "" });
+                    window.setTimeout(() => { el?.focus(); const c = caret + gap.length + 1; el?.setSelectionRange(c, c); }, 0);
+                  }}
+                >
+                  @ Tag Someone
+                </button>
+              )}
               <AddFiles orgId={orgId} label="Attach" onAdded={(ids) => setFileIds([...fileIds, ...ids])} />
               {fileIds.length > 0 && <span className="ld-small ld-muted">{fileIds.length} attached</span>}
             </span>

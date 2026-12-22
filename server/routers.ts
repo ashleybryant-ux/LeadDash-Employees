@@ -2464,6 +2464,43 @@ export const appRouter = router({
       const ehr = v.kind === "member" ? await (await import("./work/ehrDay")).forHome(input.organizationId, ctx.user.id, (await clientNamesFor(ctx, input.organizationId)).mode) : { cards: [], toAnswer: null, team: null, tz: "" };
       return { ...h, ehr };
     }),
+    /** The rest of Home: what the person completed, what they gave to others, their private note, and how much the AI team has waiting. */
+    homeMore: protectedProcedure.input(orgInput.extend({ range: z.enum(["today", "week", "month"]).default("week") })).query(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjHomeMore")).extras(input.organizationId, v, input.range);
+    }),
+    saveNote: protectedProcedure.input(orgInput.extend({ text: z.string().max(5000) })).mutation(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjHomeMore")).saveNote(input.organizationId, v, input.text);
+    }),
+    /** AI Team: what waits on a person, what each employee is on, and what they finished. */
+    aiTeam: protectedProcedure.input(orgInput.extend({ range: z.enum(["today", "week", "month"]).default("today") })).query(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      const role = v.kind === "member" ? v.role : "guest";
+      return (await import("./work/pjHomeMore")).aiTeam(input.organizationId, v, input.range, (who) => role === "owner" || (who === "team" && role !== "reviewer" && role !== "chat" && role !== "guest"));
+    }),
+    /** The task menu: a copy, a follow-up, two tasks made one, and the lists a task can move to. */
+    duplicate: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      (await import("./work/pjAccess")).mustTaskLevel(input.organizationId, v, input.id, "edit");
+      return (await import("./work/pjHomeMore")).duplicateTask(input.organizationId, input.id, pjActor(ctx));
+    }),
+    followUp: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      (await import("./work/pjAccess")).mustTaskLevel(input.organizationId, v, input.id, "edit");
+      return (await import("./work/pjHomeMore")).followUp(input.organizationId, input.id, pjActor(ctx));
+    }),
+    merge: protectedProcedure.input(orgInput.extend({ id: z.number().int(), otherId: z.number().int() })).mutation(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      const acc = await import("./work/pjAccess");
+      acc.mustTaskLevel(input.organizationId, v, input.id, "edit");
+      acc.mustTaskLevel(input.organizationId, v, input.otherId, "edit");
+      return (await import("./work/pjHomeMore")).mergeTasks(input.organizationId, input.id, input.otherId, pjActor(ctx));
+    }),
+    movableLists: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
+      const v = await pjViewer(ctx, input.organizationId);
+      return (await import("./work/pjHomeMore")).movableLists(input.organizationId, v);
+    }),
     /** LeadDash EHR tasks: a line set aside (Followed Up, Handled), the calendar question, its answer, and a reach-out marked done. */
     ehrLine: protectedProcedure.input(orgInput.extend({ card: z.enum(["charge", "resched", "file", "benefits", "paperwork", "fees", "denied", "unpaid"]), id: z.string().min(1).max(200), forGood: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);

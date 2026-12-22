@@ -120,12 +120,13 @@ export function dueBucket(due: string | null, today: string): string {
 }
 const DUE_BUCKETS: { key: string; label: string; color: string }[] = [
   { key: "overdue", label: "Overdue", color: "#c2253c" },
-  { key: "today", label: "Today", color: "var(--ld-accent-text)" },
+  { key: "today", label: "Today", color: "#b45309" },
   { key: "tomorrow", label: "Tomorrow", color: "#2563eb" },
   { key: "week", label: "This Week", color: "#0f766e" },
   { key: "next", label: "Next Week", color: "#7c3aed" },
   { key: "later", label: "Later", color: "#475569" },
-  { key: "none", label: "No Date", color: "var(--ld-soft3)" },
+  { key: "none", label: "No Date", color: "#475569" },
+  { key: "done", label: "Completed", color: "#008844" },
 ];
 
 /** Tasks with their subtasks as rows of their own (Subtasks: separate). */
@@ -144,7 +145,7 @@ export function groupsOf(c: PjCtx): Group[] {
     const names = Array.from(new Set(t.flatMap((x) => x.tags))).sort();
     return order([...names.map((n) => ({ key: `t:${n}`, label: n, color: "#0f766e", tasks: t.filter((x) => x.tags.includes(n)) })), { key: "none", label: "No Tags", color: "var(--ld-soft3)", tasks: t.filter((x) => !x.tags.length) }].filter((g) => g.tasks.length || keepEmpty));
   }
-  if (c.group === "due") return order(DUE_BUCKETS.map((b) => ({ key: b.key, label: b.label, color: b.color, tasks: t.filter((x) => dueBucket(x.dueDate, today) === b.key) })).filter((g) => g.tasks.length || keepEmpty));
+  if (c.group === "due") return order(DUE_BUCKETS.map((b) => ({ key: b.key, label: b.label, color: b.color, tasks: t.filter((x) => (x.closed ? "done" : dueBucket(x.dueDate, today)) === b.key) })).filter((g) => g.tasks.length || keepEmpty));
   if (c.group.startsWith("f:")) {
     const f = c.data.fields.find((x) => `f:${x.id}` === c.group);
     if (!f) return [{ key: "all", label: "All Tasks", color: "#475569", tasks: t }];
@@ -223,6 +224,7 @@ export function columnHasValue(k: ColKey, tasks: TaskRow[]) {
     if (k === "tracked") return !!t.minutes;
     if (k === "tags") return t.tags.length > 0;
     if (k === "goal") return !!t.goal;
+    if (k === "by") return !!t.createdBy;
     if (k.startsWith("f:")) {
       const v = t.fields[k.slice(2)];
       return v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length);
@@ -245,6 +247,7 @@ export function CellFor({ c, t, k, fields }: { c: PjCtx; t: TaskRow; k: ColKey; 
   if (k === "tags") return <span className="gp-ell">{t.tags.map((x) => <span key={x} className="gp-chip" style={{ marginRight: 4 }}>{x}</span>)}</span>;
   if (k === "goal") return <span>{t.goal ? <span className="gp-chip gp-ell">◎ {t.goal}</span> : null}</span>;
   if (k === "list") return <span className="ld-small gp-ell">{t.listName}</span>;
+  if (k === "by") return <span className="ld-small gp-ell">{t.createdBy}</span>;
   if (k.startsWith("f:")) {
     const f = fields.find((x) => `f:${x.id}` === k);
     return f ? <FieldCell q={q} t={qt} f={f} fields={fields} /> : <span />;
@@ -407,7 +410,7 @@ export function ListView({ c }: { c: PjCtx }) {
 
 function columnLabelFor(k: ColKey, fields: FieldDef[]) {
   if (k.startsWith("f:")) return fields.find((f) => `f:${f.id}` === k)?.name ?? "";
-  return { assignee: "Assignee", due: "Due date", start: "Start date", priority: "Priority", status: "Status", estimate: "Estimate", tracked: "Tracked", tags: "Tags", goal: "Goal", list: "List" }[k] ?? k;
+  return { assignee: "Assignee", due: "Due date", start: "Start date", priority: "Priority", status: "Status", estimate: "Estimate", tracked: "Tracked", tags: "Tags", goal: "Goal", list: "List", by: "Assigned By" }[k] ?? k;
 }
 
 /** Table view: one row per task, the chosen fields as columns, like a spreadsheet. Click a cell to change it. */

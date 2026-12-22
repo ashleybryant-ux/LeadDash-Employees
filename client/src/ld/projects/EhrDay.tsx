@@ -33,7 +33,7 @@ function Sched({ days }: { days: NonNullable<Card["sched"]> }) {
   );
 }
 
-function EhrCard({ orgId, c, zone, view }: { orgId: number; c: Card; zone: string; view?: boolean }) {
+function EhrCard({ orgId, c, zone, view, startOpen, onClose }: { orgId: number; c: Card; zone: string; view?: boolean; startOpen?: boolean; onClose?: () => void }) {
   const utils = trpc.useUtils();
   const refresh = () => utils.pj.home.invalidate();
   const aside = trpc.pj.ehrLine.useMutation({ onSuccess: refresh });
@@ -46,7 +46,11 @@ function EhrCard({ orgId, c, zone, view }: { orgId: number; c: Card; zone: strin
   type LineCard = Parameters<typeof aside.mutate>[0]["card"];
   const complete = c.canComplete && <button type="button" className="ld-btn gp-md-btn" disabled={mark.isPending} onClick={() => mark.mutate({ organizationId: orgId, card: c.key as LineCard, done: true })}>Mark Complete</button>;
   const reopen = c.manual && <button type="button" className="ld-btn gp-md-btn" disabled={mark.isPending} onClick={() => mark.mutate({ organizationId: orgId, card: c.key as LineCard, done: false })}>Reopen</button>;
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(!!startOpen);
+  // Opened from a row on Home: that is when it was started.
+  React.useEffect(() => {
+    if (startOpen && !view && !c.startedAt && !c.done) begin.mutate({ organizationId: orgId, card: c.key });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cal = c.key === "calendar";
   const meta = (
     <span className="gp-md-meta">
@@ -115,7 +119,7 @@ function EhrCard({ orgId, c, zone, view }: { orgId: number; c: Card; zone: strin
       {c.note && <span className="gp-eh-note">{c.note}</span>}
       <div className="gp-md-acts">
         {c.canAsk && <button type="button" className="ld-btn p gp-md-btn" disabled={ask.isPending} onClick={() => ask.mutate({ organizationId: orgId })}>Ask {c.watchName}</button>}
-        <button type="button" className={`ld-btn ${c.canAsk ? "" : "p"} gp-md-btn`} onClick={() => setOpen(false)}>Close</button>
+        <button type="button" className={`ld-btn ${c.canAsk ? "" : "p"} gp-md-btn`} onClick={() => (onClose ? onClose() : setOpen(false))}>Close</button>
         {complete}
         {reopen}
       </div>
@@ -195,6 +199,63 @@ export function EhrWeek({ orgId, ehr }: { orgId: number; ehr: Ehr }) {
     <>
       <div className="gp-eh-sec">This week, on Mondays</div>
       {week.map((c) => <EhrCard key={c.key} orgId={orgId} c={c} zone={ehr.tz} />)}
+    </>
+  );
+}
+
+
+/** True when Home has something to show for LeadDash EHR: the person's own cards or question, or, for an owner or admin, who works them. */
+export const ehrShows = (ehr: Ehr) => ehr.cards.length > 0 || !!ehr.toAnswer || !!ehr.team;
+
+/**
+ * LeadDash EHR Tasks as a card of rows on Home (2026-12-22): each task with
+ * its status at the right, and Open drops the same card down below the row.
+ * The person who works them sees their own; an owner or admin sees that
+ * person's, to look at only.
+ */
+export function EhrPanel({ orgId, ehr, onSetup }: { orgId: number; ehr: Ehr; onSetup?: () => void }) {
+  const [open, setOpen] = React.useState<string | null>(null);
+  const own = ehr.cards.length > 0 || !!ehr.toAnswer;
+  const t = own ? null : ehr.team;
+  const cards = own ? ehr.cards : t?.cards ?? [];
+  const done = cards.filter((c) => c.done).length;
+  const status = (c: Card) => (c.done ? "Done" : c.late ? "Past due" : `Due ${c.dueText}`);
+  const rows = (list: Card[]) =>
+    list.map((c) => (
+      <React.Fragment key={c.key}>
+        <div className="hm-row">
+          <span className={`gp-ck ${c.done ? "on" : ""}`} aria-hidden="true">{c.done ? "✓" : ""}</span>
+          <span className="hm-name"><b>{c.name}</b>{!c.done && c.count > 0 && <span className="hm-sub">{c.count} {c.label}</span>}</span>
+          <span className={`hm-when ${!c.done && c.late ? "late" : ""}`}>{status(c)}</span>
+          <button type="button" className="ld-btn hm-btn" aria-expanded={open === c.key} onClick={() => setOpen(open === c.key ? null : c.key)}>{open === c.key ? "Close" : "Open"}</button>
+        </div>
+        {open === c.key && <div className="hm-ehr-open"><EhrCard orgId={orgId} c={c} zone={ehr.tz} view={!own} startOpen onClose={() => setOpen(null)} /></div>}
+      </React.Fragment>
+    ));
+  const week = cards.filter((c) => c.section === "week");
+  return (
+    <>
+      <div className="hm-h">
+        <h2 className="ld-hl">LeadDash EHR Tasks</h2>
+        {onSetup && <button type="button" className="ld-btn hm-btn" onClick={onSetup}>Open</button>}
+      </div>
+      {(own || t?.name) && cards.length > 0 && (
+        <div className="hm-who">
+          <span><b>{own ? "Yours today" : t!.name}</b>{!own && <span className="hm-sub">Works these today</span>}</span>
+          <span className="hm-prog"><b>{done} of {cards.length}</b><span className="gp-md-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / cards.length) * 100)}%` }} /></span></span>
+        </div>
+      )}
+      <div className="hm-list">
+        {ehr.toAnswer && <div className="hm-ehr-open"><Question orgId={orgId} q={ehr.toAnswer} /></div>}
+        {rows(cards.filter((c) => c.section === "today"))}
+        {week.length > 0 && <div className="hm-sec"><span>This Week, on Mondays</span></div>}
+        {rows(week)}
+        {!own && t && !cards.length && (
+          <div className="hm-empty">
+            {t.state === "notConnected" ? "LeadDash EHR is not connected to this workspace. Connect it on Integrations." : t.state === "notRead" ? "LeadDash EHR has not been read yet. Check the connection on Integrations." : !t.name ? "Not assigned yet. Assign these on Team Responsibilities." : "Nothing waiting in LeadDash EHR today."}
+          </div>
+        )}
+      </div>
     </>
   );
 }

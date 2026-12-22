@@ -1,24 +1,25 @@
 import React from "react";
 import { trpc } from "@/lib/trpc";
 import { ErrorLine } from "../ui";
-import { fmtAt, OwnerAvatar } from "../goals/shared";
+import { OwnerAvatar } from "../goals/shared";
 import { dueText } from "./bits";
 import { FieldInput } from "./fields";
-import { EhrTeam, EhrToday, EhrWeek } from "./EhrDay";
+import { EhrPanel, ehrShows } from "./EhrDay";
 import { repeatText } from "./TaskModal";
 import type { Outputs } from "../types";
 import type { Where } from "../pages/Projects";
 
 /**
- * Home, the landing page of Projects: the signed-in person's own tasks (what
- * needs them, with Nora's fix ready to apply, then by when), each with Find
- * time to put it on their calendar, what each AI employee is on, and each
- * project's health. Everyone's tasks are on All tasks for owners and admins.
+ * Home, the landing page of Project Management (laid out 2026-12-22): a
+ * greeting with what the person finished, one line when the AI team has
+ * something waiting, then cards: My Tasks (Upcoming, Overdue, Completed, each
+ * row opening the task; a task that needs a link, a file or a count opens its
+ * fields below the row), the LeadDash EHR tasks, the projects, the tasks the
+ * person gave to others (owners and admins), and a private note.
  */
 type HomeOut = Outputs["pj"]["home"];
 type Row = HomeOut["todayTasks"][number];
 
-const HEALTH_TEXT = { on: "On track", risk: "At risk", off: "Off track", done: "Done" } as const;
 const LENGTHS = [{ m: 15, label: "15 min" }, { m: 30, label: "30 min" }, { m: 60, label: "1 hour" }, { m: 120, label: "2 hours" }] as const;
 const WHENS = [{ k: "first", label: "First Open Time" }, { k: "tomorrow", label: "Tomorrow" }, { k: "next_week", label: "Next Week" }] as const;
 type When = (typeof WHENS)[number]["k"];
@@ -109,145 +110,105 @@ function CardFields({ orgId, t, onSaved }: { orgId: number; t: Row; onSaved: () 
   );
 }
 
-/**
- * My Day, the top of Home: today's tasks for the signed-in person as cards,
- * with a daily task that needs a link or file biggest and asking for it right
- * on the card, and how many are done (Option B, 2026-12-18).
- */
-function MyDay({ orgId, d, onOpenTask, onPick, doneStatus, openStatus, canEdit }: { orgId: number; d: HomeOut; onOpenTask: (id: number) => void; onPick: (w: Where) => void; doneStatus: (listId: number) => { name: string } | null; openStatus: (listId: number) => { name: string } | null; canEdit: (listId: number) => boolean }) {
-  const utils = trpc.useUtils();
-  const refresh = () => Promise.all([utils.pj.home.invalidate(), utils.pj.view.invalidate(), utils.pj.task.invalidate()]);
+
+type Att = HomeOut["attention"][number];
+type Range = "today" | "week" | "month";
+const RANGE_TEXT: Record<Range, string> = { today: "Today", week: "This Week", month: "This Month" };
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+};
+/** An attention row in the shape of a task row, so both draw the same way. */
+const asRow = (a: Att): Row => ({ ...a, closed: false, closedAt: null, startedAt: null, repeat: null, fields: {}, required: [], missing: [], last: null, goal: null });
+
+/** A task that asks for something before it can be completed: its fields, its count, then Mark Complete. */
+function DayBody({ orgId, t, canEdit, fin, onOpenTask, onPick, refresh }: { orgId: number; t: Row; canEdit: boolean; fin: { name: string } | null; onOpenTask: (id: number) => void; onPick: (w: Where) => void; refresh: () => Promise<unknown> }) {
   const up = trpc.pj.update.useMutation({ onSuccess: refresh });
   const start = trpc.pj.start.useMutation({ onSuccess: refresh });
-  const rank = (t: Row) => (t.closed ? 2 : t.required.length || t.goal ? 0 : 1);
-  const all = [...d.todayTasks].sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? "").localeCompare(b.dueDate ?? "") || a.id - b.id);
-  // LeadDash EHR tasks (EhrDay.tsx) count toward the day with the person's own.
-  const ehr = d.ehr;
-  const ehrN = ehr.cards.length + (ehr.toAnswer ? 1 : 0);
-  const total = all.length + ehrN;
-  const done = all.filter((t) => t.closed).length + ehr.cards.filter((c) => c.done).length;
-  // Goals counted from the same activity list (Facebook comments and posts) share one card.
-  const groups = new Map<number, Row[]>();
-  for (const t of all) if (t.goal?.type === "activity" && t.goal.listId && !t.closed) groups.set(t.goal.listId, [...(groups.get(t.goal.listId) ?? []), t]);
-  const grouped = new Set(Array.from(groups.values()).flat().map((t) => t.id));
-  const cards = all.filter((t) => !grouped.has(t.id));
-  const groupCard = (listId: number, ts: Row[]) => {
-    const first = ts[0].name.split(" ")[0];
-    const shared = ts.every((t) => t.name.split(" ")[0] === first) && ts.length > 1;
-    const label = (t: Row) => (shared ? t.name.split(" ").slice(1).join(" ") : ts.length === 1 ? "Today" : t.name);
-    const title = shared ? `${first} ${ts.map(label).join(" and ")}` : ts.map((t) => t.name).join(" and ");
-    const lefts = ts.map((t) => t.goal?.left).filter(Boolean);
-    return (
-      <article key={`g${listId}`} className="gp-md-card big">
-        <span className="gp-md-meta">{ts[0].repeat ? `⟳ ${repeatShort(ts[0].repeat)}` : ts[0].listName}</span>
-        <span className="gp-md-name ld-hl">{title}</span>
-        {ts.map((t) => (
-          <div key={t.id} className="gp-md-goal">
-            <span>{label(t)}</span>
-            <span className="gp-md-gbar"><i className={t.goal!.have >= t.goal!.need ? "met" : ""} style={{ width: `${Math.min(100, Math.round((t.goal!.have / t.goal!.need) * 100))}%` }} /></span>
-            <span>{t.goal!.have} of {t.goal!.need}{t.goal!.have >= t.goal!.need ? " ✓" : ""}</span>
-          </div>
-        ))}
-        {lefts.length > 0 && <span className="gp-md-left">{lefts.join(" ")}</span>}
-        <div className="gp-md-acts">
-          <button type="button" className="ld-btn p gp-md-btn" onClick={() => onPick({ scope: "activity", listId, log: true })}>Log a Post</button>
-          <button type="button" className="ld-btn gp-md-btn" onClick={() => onPick({ scope: "activity", listId })}>Open List</button>
-        </div>
-      </article>
-    );
-  };
+  const activity = t.goal?.type === "activity" && t.goal.listId ? t.goal.listId : null;
   return (
-    <section className="gp-md" aria-label="My Day">
-      <div className="gp-md-h">
-        <div>
-          <span className="ld-small gp-md-crumb">My Day</span>
-          <h1 className="ld-hl gp-md-date">{fmtDay(d.today)}</h1>
-        </div>
-        {total > 0 && (
-          <div className="gp-md-prog">
-            <b>{done} of {total} Done</b>
-            <span className="gp-md-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / total) * 100)}%` }} /></span>
-          </div>
-        )}
-      </div>
-      {!total ? (
-        <div className="gp-hcard"><div className="gp-hempty">Nothing due today.</div></div>
-      ) : (
-        <div className="gp-md-grid">
-          {ehr.cards.length > 0 && <div className="gp-eh-sec">Today, in order</div>}
-          <EhrToday orgId={orgId} ehr={ehr} />
-          {Array.from(groups.entries()).map(([listId, ts]) => groupCard(listId, ts))}
-          {cards.map((t) => {
-            const late = !t.closed && t.dueDate && t.dueDate < d.today;
-            const fin = doneStatus(t.listId);
-            const back = openStatus(t.listId);
-            const big = !t.closed && (t.required.length > 0 || !!t.goal);
-            const counting = !t.closed && t.goal;
-            const meta = [t.repeat ? `⟳ ${repeatShort(t.repeat)}` : t.listName, late ? `Late, due ${fmtShort(t.dueDate!)}` : t.time && !t.closed ? t.time.text : ""].filter(Boolean).join(" · ");
-            return (
-              <article key={t.id} className={`gp-md-card ${big ? "big" : ""} ${t.closed ? "done" : ""}`}>
-                <span className={`gp-md-meta ${late ? "late" : ""}`}>{meta}</span>
-                <button type="button" className="gp-md-name ld-hl" onClick={() => onOpenTask(t.id)}>{t.name}</button>
-                {t.closed ? (
-                  <span className="gp-md-ok"><span className="gp-md-sq" />{t.startedAt ? `Started ${clock(t.startedAt)} · ` : ""}Complete{t.closedAt ? ` at ${clock(t.closedAt)}` : ""}</span>
-                ) : big ? (
-                  <>
-                    <CardFields key={`${t.id}:${JSON.stringify(t.fields)}`} orgId={orgId} t={t} onSaved={refresh} />
-                    {counting && (
-                      <div className="gp-md-goal">
-                        <span>Today</span>
-                        <span className="gp-md-gbar"><i className={t.goal!.have >= t.goal!.need ? "met" : ""} style={{ width: `${Math.min(100, Math.round((t.goal!.have / t.goal!.need) * 100))}%` }} /></span>
-                        <span>{t.goal!.have} of {t.goal!.need}</span>
-                      </div>
-                    )}
-                    {t.missing.length > 0 && <span className="gp-md-need">Add the {t.missing.join(" or ")} to complete this task.</span>}
-                    {counting && t.goal!.left && <span className="gp-md-left">{t.goal!.left}</span>}
-                  </>
-                ) : null}
-                {!t.closed && t.startedAt && <span className="gp-eh-note">Started {clock(t.startedAt)}</span>}
-                {big && t.last && (
-                  <span className="ld-small gp-md-last">Last one: <a className="gp-link" href={t.last.url} target="_blank" rel="noreferrer">{fmtShort(t.last.dueDate)}</a></span>
-                )}
-                <div className="gp-md-acts">
-                  {t.closed ? (
-                    <>
-                      <button type="button" className="ld-btn gp-md-btn" onClick={() => onOpenTask(t.id)}>Open</button>
-                      <button type="button" className="ld-btn gp-md-btn" disabled={!back || !canEdit(t.listId) || up.isPending} onClick={() => back && up.mutate({ organizationId: orgId, id: t.id, patch: { status: back.name } })}>Undo</button>
-                    </>
-                  ) : (
-                    <>
-                      <button type="button" className="ld-btn p gp-md-btn" disabled={!fin || !canEdit(t.listId) || t.missing.length > 0 || !!t.goal?.left || up.isPending} onClick={() => fin && up.mutate({ organizationId: orgId, id: t.id, patch: { status: fin.name } })}>Mark Complete</button>
-                      {!t.startedAt && <button type="button" className="ld-btn gp-md-btn" disabled={!canEdit(t.listId) || start.isPending} onClick={() => start.mutate({ organizationId: orgId, id: t.id })}>Start</button>}
-                      <button type="button" className="ld-btn gp-md-btn" onClick={() => onOpenTask(t.id)}>Open</button>
-                    </>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-          <EhrWeek orgId={orgId} ehr={ehr} />
+    <div className="hm-open" onClick={(e) => e.stopPropagation()}>
+      {t.required.length > 0 && <CardFields key={`${t.id}:${JSON.stringify(t.fields)}`} orgId={orgId} t={t} onSaved={refresh} />}
+      {t.goal && (
+        <div className="gp-md-goal">
+          <span>Today</span>
+          <span className="gp-md-gbar"><i className={t.goal.have >= t.goal.need ? "met" : ""} style={{ width: `${Math.min(100, Math.round((t.goal.have / t.goal.need) * 100))}%` }} /></span>
+          <span>{t.goal.have} of {t.goal.need}</span>
         </div>
       )}
-      <ErrorLine error={up.error} />
+      {t.missing.length > 0 && <span className="gp-md-need">Add the {t.missing.join(" or ")} to complete this task.</span>}
+      {t.goal?.left && <span className="gp-md-left">{t.goal.left}</span>}
+      {t.startedAt && <span className="gp-eh-note">Started {clock(t.startedAt)}</span>}
+      {t.last && <span className="ld-small gp-md-last">Last one: <a className="gp-link" href={t.last.url} target="_blank" rel="noreferrer">{fmtShort(t.last.dueDate)}</a></span>}
+      <div className="ld-row" style={{ flexWrap: "wrap" }}>
+        {activity ? (
+          <>
+            <button type="button" className="ld-btn p hm-btn" onClick={() => onPick({ scope: "activity", listId: activity, log: true })}>Log a Post</button>
+            <button type="button" className="ld-btn hm-btn" onClick={() => onPick({ scope: "activity", listId: activity })}>Open List</button>
+          </>
+        ) : (
+          <button type="button" className="ld-btn p hm-btn" disabled={!fin || !canEdit || t.missing.length > 0 || !!t.goal?.left || up.isPending} onClick={() => fin && up.mutate({ organizationId: orgId, id: t.id, patch: { status: fin.name } })}>Mark Complete</button>
+        )}
+        {!t.startedAt && <button type="button" className="ld-btn hm-btn" disabled={!canEdit || start.isPending} onClick={() => start.mutate({ organizationId: orgId, id: t.id })}>Start</button>}
+        <button type="button" className="ld-btn hm-btn" onClick={() => onOpenTask(t.id)}>Open Task</button>
+      </div>
+      <ErrorLine error={up.error || start.error} />
+    </div>
+  );
+}
+
+/** The private note: read with an Edit button; Edit opens the box with Save and Cancel. */
+function Note({ orgId, note }: { orgId: number; note: string }) {
+  const utils = trpc.useUtils();
+  const [text, setText] = React.useState<string | null>(null);
+  const save = trpc.pj.saveNote.useMutation({ onSuccess: async () => { await utils.pj.homeMore.invalidate(); setText(null); } });
+  return (
+    <section className="hm-card" aria-label="Private Notes">
+      <div className="hm-h">
+        <h2 className="ld-hl">Private Notes</h2>
+        {text === null ? (
+          <button type="button" className="ld-btn hm-btn" onClick={() => setText(note)}>Edit</button>
+        ) : (
+          <span className="ld-row">
+            <button type="button" className="ld-btn p hm-btn" disabled={save.isPending} onClick={() => save.mutate({ organizationId: orgId, text })}>Save</button>
+            <button type="button" className="ld-btn hm-btn" onClick={() => setText(null)}>Cancel</button>
+          </span>
+        )}
+      </div>
+      <div className="hm-pad">
+        <span className="hm-sub">Only you see this.</span>
+        {text === null ? (
+          <div className="hm-note">{note || "Nothing written yet."}</div>
+        ) : (
+          <textarea className="ld-ta" rows={6} maxLength={5000} aria-label="Private Notes" autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+        )}
+        <ErrorLine error={save.error} />
+      </div>
     </section>
   );
 }
 
-export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: number; onOpenTask: (id: number) => void; onPick: (w: Where) => void; onNewTask: () => void }) {
+export function HomePage({ orgId, onOpenTask, onPick, onNewTask, onNewList }: { orgId: number; onOpenTask: (id: number) => void; onPick: (w: Where) => void; onNewTask: () => void; onNewList?: () => void }) {
   const utils = trpc.useUtils();
+  const [range, setRange] = React.useState<Range>("week");
   const h = trpc.pj.home.useQuery({ organizationId: orgId }, { refetchInterval: 30_000 });
-  const refresh = () => Promise.all([utils.pj.home.invalidate(), utils.pj.view.invalidate(), utils.pj.tree.invalidate(), utils.pj.task.invalidate()]);
+  const more = trpc.pj.homeMore.useQuery({ organizationId: orgId, range }, { refetchInterval: 60_000 });
+  const fav = trpc.pj.favorites.useQuery({ organizationId: orgId });
+  const refresh = () => Promise.all([utils.pj.home.invalidate(), utils.pj.homeMore.invalidate(), utils.pj.view.invalidate(), utils.pj.tree.invalidate(), utils.pj.task.invalidate()]);
   const up = trpc.pj.update.useMutation({ onSuccess: refresh });
   const fix = trpc.pj.fixAttention.useMutation({ onSuccess: refresh });
   const [skipped, setSkipped] = React.useState<Set<number>>(new Set());
   const [later, setLater] = React.useState(false);
-  const [weekAll, setWeekAll] = React.useState(false);
   const [finding, setFinding] = React.useState<number | null>(null);
+  const [opened, setOpened] = React.useState<number | null>(null);
+  const [tab, setTab] = React.useState<"up" | "over" | "done">("up");
+  const [which, setWhich] = React.useState<"all" | "starred" | "late">("all");
   const settings = trpc.pj.findTimeSettings.useQuery({ organizationId: orgId });
   const d = h.data;
+  const m = more.data;
   if (!d)
     return (
-      <div className="gp-home">
+      <div className="hm">
         <ErrorLine error={h.error} />
         {h.isLoading && <p className="ld-muted">Loading</p>}
       </div>
@@ -256,135 +217,202 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask }: { orgId: numb
     const l = d.lists.find((x) => x.id === listId);
     return l?.statuses.find((s) => s.type === "done") ?? l?.statuses.find((s) => s.type === "closed") ?? null;
   };
-  const openStatus = (listId: number) => d.lists.find((x) => x.id === listId)?.statuses.find((s) => s.type !== "done" && s.type !== "closed") ?? null;
   const canEdit = (listId: number) => {
     const lv = d.lists.find((x) => x.id === listId)?.level;
     return lv === "edit" || lv === "full";
   };
-  const row = (t: Row, attention?: HomeOut["attention"][number]) => {
+  /** One task: the circle completes it, the name opens it, and the button opens what it needs below the row. */
+  const row = (t: Row, why?: string) => {
     const late = t.dueDate && t.dueDate < d.today && !t.closed;
     const done = doneStatus(t.listId);
-    const back = openStatus(t.listId);
     const time = t.time;
+    const big = !t.closed && (t.required.length > 0 || !!t.goal);
     const isFinding = finding === t.id;
+    const isOpen = opened === t.id;
     const timeDay = time && time.day !== d.today ? dueText(time.day, d.today) : null;
     return (
       <React.Fragment key={t.id}>
-        <div className={`gp-hrw ${t.closed ? "done" : ""}`} role="button" tabIndex={0} onClick={() => onOpenTask(t.id)} onKeyDown={(e) => e.key === "Enter" && onOpenTask(t.id)}>
-          <button type="button" className={`gp-ck ${t.closed ? "on" : ""}`} aria-label={t.closed ? `${t.name} is done` : `Mark ${t.name} done`} disabled={t.closed || !done || !canEdit(t.listId) || up.isPending} onClick={(e) => { e.stopPropagation(); if (done) up.mutate({ organizationId: orgId, id: t.id, patch: { status: done.name } }); }}>{t.closed ? "✓" : ""}</button>
-          <span className="gp-hrn">
-            <span className="gp-ell">{t.name}</span>
-            <span className="gp-chip">{t.listName}</span>
-            {attention && <span className="gp-chip warn">{attention.why}</span>}
-          </span>
-          <span className={`gp-hrd ${late ? "late" : t.dueDate === d.today ? "now" : ""}`}>
-            {t.dueDate ? dueText(t.dueDate, d.today) : <span className="ld-muted">No date</span>}
-            {t.closed ? <span className="gp-slot">Done</span> : time && <span className="gp-slot">{timeDay ? `${timeDay}, ` : ""}{time.text}</span>}
-            {!t.closed && time?.movedFrom && <span className="gp-moved">Moved from {time.movedFrom}, not done</span>}
-          </span>
-          {t.closed ? (
-            <button type="button" className="ld-btn gp-hbtn" disabled={!back || !canEdit(t.listId) || up.isPending} onClick={(e) => { e.stopPropagation(); if (back) up.mutate({ organizationId: orgId, id: t.id, patch: { status: back.name } }); }}>Undo</button>
+        <div className="hm-row">
+          <button type="button" className={`gp-ck ${t.closed ? "on" : ""}`} aria-label={t.closed ? `${t.name} is done` : `Mark ${t.name} done`} disabled={t.closed || big || !done || !canEdit(t.listId) || up.isPending} onClick={() => done && up.mutate({ organizationId: orgId, id: t.id, patch: { status: done.name } })}>{t.closed ? "✓" : ""}</button>
+          <button type="button" className="hm-name" onClick={() => onOpenTask(t.id)}>
+            <b>{t.name}</b>
+            <span className="hm-sub gp-ell">{[t.listName, why, t.goal ? `${t.goal.have} of ${t.goal.need}` : "", time ? `${timeDay ? `${timeDay}, ` : ""}${time.text}` : "", time?.movedFrom ? `Moved from ${time.movedFrom}` : ""].filter(Boolean).join(" · ")}</span>
+          </button>
+          <span className={`hm-when ${late ? "late" : ""}`}>{t.dueDate ? dueText(t.dueDate, d.today) : "No date"}</span>
+          {big ? (
+            <button type="button" className="ld-btn hm-btn" aria-expanded={isOpen} onClick={() => { setFinding(null); setOpened(isOpen ? null : t.id); }}>{isOpen ? "Close" : "Complete"}</button>
           ) : (
-            <button type="button" className="ld-btn gp-hbtn" aria-expanded={isFinding} onClick={(e) => { e.stopPropagation(); setFinding(isFinding ? null : t.id); }}>{isFinding ? "Close" : time ? "Change time" : "Find time"}</button>
+            <button type="button" className="ld-btn hm-btn" aria-expanded={isFinding} onClick={() => { setOpened(null); setFinding(isFinding ? null : t.id); }}>{isFinding ? "Close" : time ? "Change Time" : "Find Time"}</button>
           )}
         </div>
+        {isOpen && <DayBody orgId={orgId} t={t} canEdit={canEdit(t.listId)} fin={doneStatus(t.listId)} onOpenTask={onOpenTask} onPick={onPick} refresh={refresh} />}
         {isFinding && <FindTime orgId={orgId} taskId={t.id} hasTime={!!time} defaultMinutes={settings.data?.minutes ?? 60} onDone={() => setFinding(null)} />}
       </React.Fragment>
     );
   };
   const need = d.attention.filter((t) => !skipped.has(t.id));
-  const fixable = need.filter((t) => t.suggestion);
-  const week = weekAll ? d.week : d.week.slice(0, 5);
+  const overdueA = need.filter((a) => a.reasons.includes("overdue"));
+  const undatedA = need.filter((a) => !a.reasons.includes("overdue"));
+  const todayOpen = d.todayTasks.filter((t) => !t.closed);
+  const lateToday = todayOpen.filter((t) => t.dueDate && t.dueDate < d.today && !overdueA.some((a) => a.id === t.id));
+  const dueToday = todayOpen.filter((t) => !(t.dueDate && t.dueDate < d.today));
+  const overdueN = overdueA.length + lateToday.length;
+  const suggest = (rows: Att[]) => {
+    const fixable = rows.filter((t) => t.suggestion);
+    if (!fixable.length) return null;
+    return (
+      <div className="gp-hsug">
+        <span style={{ minWidth: 0 }}>
+          <b>Nora suggests</b>
+          {fixable.slice(0, 3).map((t) => (
+            <span key={t.id} className="gp-hsl"><span className="gp-ell">{t.name}</span>: {t.suggestion!.say}</span>
+          ))}
+          {fixable.length > 3 && <span className="gp-hsl">and {fixable.length - 3} more</span>}
+        </span>
+        <span className="ld-row">
+          <button type="button" className="ld-btn p sm" disabled={fix.isPending} onClick={() => fix.mutate({ organizationId: orgId, ids: fixable.map((t) => t.id) })}>Apply All</button>
+          <button type="button" className="ld-btn sm" onClick={() => setSkipped(new Set(Array.from(skipped).concat(fixable.map((t) => t.id))))}>Skip</button>
+        </span>
+      </div>
+    );
+  };
+  const sec = (label: string, n: number, extra?: React.ReactNode) => <div className="hm-sec"><span>{label} <span className="hm-n">{n}</span></span>{extra}</div>;
+  const starred = new Set((fav.data ?? []).filter((f) => f.listId).map((f) => f.listId));
+  const projects = d.projects.filter((p) => (which === "starred" ? starred.has(p.id) : which === "late" ? p.overdue > 0 : true));
+  const showEhr = ehrShows(d.ehr);
+  const nothing = !dueToday.length && !d.week.length && !d.later.length && !undatedA.length;
   return (
-    <div className="gp-homewrap">
-    <MyDay orgId={orgId} d={d} onOpenTask={onOpenTask} onPick={onPick} doneStatus={doneStatus} openStatus={openStatus} canEdit={canEdit} />
-    <EhrTeam orgId={orgId} ehr={d.ehr} />
-    <div className="gp-home">
-      <div className="gp-home-l">
-        {need.length > 0 && (
-          <section className="gp-hcard attn" aria-label="Needs Attention">
-            <div className="gp-hch">
-              <b>Needs attention <span className="ld-muted">{d.attentionTotal}</span></b>
-              <span className="ld-small ld-muted">Your tasks with no date, past due, or moved 3 times</span>
-            </div>
-            {need.map((t) => row({ ...t, closed: false, closedAt: null, startedAt: null, repeat: null, fields: {}, required: [], missing: [], last: null, goal: null }, t))}
-            {fixable.length > 0 && (
-              <div className="gp-hsug">
-                <span style={{ minWidth: 0 }}>
-                  <b>Nora suggests</b>
-                  {fixable.slice(0, 3).map((t) => (
-                    <span key={t.id} className="gp-hsl"><span className="gp-ell">{t.name}</span>: {t.suggestion!.say}</span>
-                  ))}
-                  {fixable.length > 3 && <span className="gp-hsl ld-muted">and {fixable.length - 3} more</span>}
-                </span>
-                <span className="ld-row">
-                  <button type="button" className="ld-btn p sm" disabled={fix.isPending} onClick={() => fix.mutate({ organizationId: orgId, ids: fixable.map((t) => t.id) })}>Apply All</button>
-                  <button type="button" className="ld-btn sm" onClick={() => setSkipped(new Set(Array.from(skipped).concat(fixable.map((t) => t.id))))}>Skip</button>
-                </span>
-              </div>
+    <div className="hm">
+      <div className="hm-top">
+        <div>
+          <div className="hm-date">{fmtDay(d.today)}</div>
+          <h1 className="ld-hl">{greeting()}{m?.first ? `, ${m.first}` : ""}</h1>
+        </div>
+        <div className="hm-meta">
+          <select className="ld-in" style={{ width: 130 }} aria-label="Dates" value={range} onChange={(e) => setRange(e.target.value as Range)}>
+            {(Object.keys(RANGE_TEXT) as Range[]).map((k) => <option key={k} value={k}>{RANGE_TEXT[k]}</option>)}
+          </select>
+          {m && <span>{m.completedCount} {m.completedCount === 1 ? "task" : "tasks"} completed</span>}
+          {m && <span>{m.peopleWorking} {m.peopleWorking === 1 ? "person" : "people"} working</span>}
+          <button type="button" className="ld-btn p hm-btn" onClick={onNewTask}>+ Task</button>
+        </div>
+      </div>
+      {!!m?.aiNeed && (
+        <div className="hm-ai">
+          <b>AI team: {m.aiNeed} {m.aiNeed === 1 ? "needs" : "need"} you</b>
+          <button type="button" className="ld-btn hm-btn" onClick={() => onPick({ scope: "ai" })}>Open</button>
+        </div>
+      )}
+      <div className="hm-grid">
+        <section className={`hm-card ${showEhr ? "" : "wide"}`} aria-label="My Tasks">
+          <div className="hm-h">
+            <h2 className="ld-hl">My Tasks</h2>
+            <button type="button" className="ld-btn hm-btn" onClick={() => onPick({ scope: "mine" })}>Open</button>
+          </div>
+          <div className="hm-tabs" role="tablist" aria-label="My Tasks">
+            <button type="button" role="tab" aria-selected={tab === "up"} className={tab === "up" ? "on" : ""} onClick={() => setTab("up")}>Upcoming</button>
+            <button type="button" role="tab" aria-selected={tab === "over"} className={tab === "over" ? "on" : ""} onClick={() => setTab("over")}>Overdue{overdueN ? ` (${overdueN})` : ""}</button>
+            <button type="button" role="tab" aria-selected={tab === "done"} className={tab === "done" ? "on" : ""} onClick={() => setTab("done")}>Completed</button>
+          </div>
+          <div className="hm-list">
+            {tab === "up" && (
+              <>
+                {dueToday.length > 0 && sec("Today", dueToday.length)}
+                {dueToday.map((t) => row(t))}
+                {d.week.length > 0 && sec("Next 7 Days", d.week.length)}
+                {d.week.map((t) => row(t))}
+                {d.later.length > 0 && sec("Later", d.later.length, <button type="button" className="gp-link" onClick={() => setLater((v) => !v)}>{later ? "Hide" : "Show"}</button>)}
+                {later && d.later.map((t) => row(t))}
+                {undatedA.length > 0 && sec("Needs a Date", undatedA.length)}
+                {undatedA.map((a) => row({ ...asRow(a), time: a.time }, a.why === "No date" ? undefined : a.why))}
+                {suggest(undatedA)}
+                {nothing && (
+                  <div className="hm-empty">
+                    Nothing is assigned to you yet.{d.manager ? " Everyone's tasks are on All Tasks." : ""}
+                  </div>
+                )}
+              </>
             )}
-            {d.attentionTotal > d.attention.length && (
-              <button type="button" className="gp-addrow" onClick={() => onPick({ scope: "mine" })}>See all {d.attentionTotal} in My tasks</button>
+            {tab === "over" && (
+              <>
+                {overdueA.map((a) => row({ ...asRow(a), time: a.time }))}
+                {lateToday.map((t) => row(t))}
+                {suggest(overdueA)}
+                {d.attentionTotal > d.attention.length && <button type="button" className="gp-addrow" onClick={() => onPick({ scope: "mine" })}>See all in My Tasks</button>}
+                {!overdueN && <div className="hm-empty">Nothing is overdue.</div>}
+              </>
             )}
-            <ErrorLine error={fix.error || up.error} />
+            {tab === "done" && (
+              <>
+                {(m?.completed ?? []).map((t) => (
+                  <div key={t.id} className="hm-row">
+                    <span className="gp-ck on" aria-hidden="true">✓</span>
+                    <button type="button" className="hm-name" onClick={() => onOpenTask(t.id)}>
+                      <b>{t.name}</b>
+                      <span className="hm-sub gp-ell">{t.listName}</span>
+                    </button>
+                    <span className="hm-when">{t.closedAt ? `Done ${fmtShort(new Date(t.closedAt).toLocaleDateString("en-CA"))}` : ""}</span>
+                    <button type="button" className="ld-btn hm-btn" onClick={() => onOpenTask(t.id)}>Open</button>
+                  </div>
+                ))}
+                {m && !m.completed.length && <div className="hm-empty">Nothing completed yet.</div>}
+              </>
+            )}
+            <ErrorLine error={fix.error || up.error || more.error} />
+          </div>
+        </section>
+        {showEhr && (
+          <section className="hm-card" aria-label="LeadDash EHR Tasks">
+            <EhrPanel orgId={orgId} ehr={d.ehr} onSetup={d.manager ? () => onPick({ scope: "team" }) : undefined} />
           </section>
         )}
-        <section className="gp-hcard" aria-label="Next 7 Days">
-          <div className="gp-hch"><b>Next 7 days <span className="ld-muted">{d.week.length}</span></b></div>
-          {d.week.length ? week.map((t) => row(t)) : <div className="gp-hempty">Nothing else due in the next 7 days.</div>}
-          {d.week.length > 5 && <button type="button" className="gp-addrow" onClick={() => setWeekAll((v) => !v)}>{weekAll ? "Show fewer" : `${d.week.length - 5} more`}</button>}
-        </section>
-        <section className="gp-hcard" aria-label="Later">
-          <div className="gp-hch">
-            <b>Later <span className="ld-muted">{d.later.length}</span>{d.undated > 0 && <span className="ld-small ld-muted"> · {d.undated} with no date</span>}</b>
-            <button type="button" className="gp-link" onClick={() => setLater((v) => !v)}>{later ? "Collapse" : "Show"}</button>
+        <section className="hm-card wide" aria-label="Projects">
+          <div className="hm-h">
+            <h2 className="ld-hl">Projects</h2>
+            <select className="ld-in" style={{ width: 130 }} aria-label="Which Projects" value={which} onChange={(e) => setWhich(e.target.value as typeof which)}>
+              <option value="all">All</option>
+              <option value="starred">Starred</option>
+              <option value="late">Running Late</option>
+            </select>
           </div>
-          {later && (d.later.length ? d.later.map((t) => row(t)) : <div className="gp-hempty">Nothing further out.</div>)}
-        </section>
-        {!d.todayTasks.length && !d.week.length && !d.later.length && !need.length && (
-          <div className="gp-hempty" style={{ textAlign: "center" }}>
-            Nothing is assigned to you yet.{d.manager ? " Everyone's tasks are on All tasks." : ""} <button type="button" className="gp-link" onClick={onNewTask}>+ Task</button>
+          <div className="hm-proj">
+            {onNewList && <button type="button" onClick={onNewList}><i className="new" aria-hidden="true">+</i><span><b>New List</b></span></button>}
+            {projects.map((p) => (
+              <button key={p.id} type="button" onClick={() => onPick({ scope: "list", listId: p.id })}>
+                <i style={{ background: p.folderColor ?? "#475569" }} aria-hidden="true">≡</i>
+                <span>
+                  <b className="gp-ell">{p.name}</b>
+                  <span className={`hm-sub ${p.overdue ? "late" : ""}`}>{p.done} of {p.total} done{p.overdue ? `, ${p.overdue} late` : ""}</span>
+                </span>
+              </button>
+            ))}
           </div>
-        )}
-      </div>
-      <div className="gp-home-r">
-        <section className="gp-hcard" aria-label="AI Team Today">
-          <div className="gp-hch"><b>AI team today</b></div>
-          {d.team.filter((e) => e.active).map((e) => (
-            <div key={e.id} className="gp-hteam">
-              <OwnerAvatar o={{ type: "employee", id: e.id, name: e.name, avatarUrl: e.avatar, kind: e.kind }} size={30} />
-              <span style={{ minWidth: 0 }}>
-                <b>{e.name}</b>
-                <span className="gp-hline">{e.taskId ? <button type="button" className="gp-link" style={{ textAlign: "left" }} onClick={() => onOpenTask(e.taskId!)}>{e.line}</button> : e.line}</span>
-                <span className="ld-small ld-muted">{e.working ? "Working now" : e.at ? fmtAt(e.at) : ""}</span>
-              </span>
+          {!projects.length && <div className="hm-empty">{which === "starred" ? "No starred lists." : which === "late" ? "No list is running late." : "No lists with tasks yet."}</div>}
+        </section>
+        {m?.manager && (
+          <section className="hm-card" aria-label="Tasks I Assigned">
+            <div className="hm-h">
+              <h2 className="ld-hl">Tasks I Assigned</h2>
+              <button type="button" className="ld-btn hm-btn" onClick={() => onPick({ scope: "all" })}>Open</button>
             </div>
-          ))}
-          {d.team.some((e) => !e.active) && <div className="gp-hempty">{d.team.filter((e) => !e.active).length} {d.team.some((e) => e.active) ? "others have" : "employees have"} nothing in Projects yet today.</div>}
-          {!d.team.length && <div className="gp-hempty">No AI employees yet.</div>}
-        </section>
-        <section className="gp-hcard" aria-label="Projects">
-          <div className="gp-hch">
-            <b>Projects</b>
-            <span className="ld-small ld-muted">
-              {(["on", "risk", "off"] as const).map((k) => ({ k, n: d.projects.filter((p) => p.health === k).length })).filter((x) => x.n).map((x) => `${HEALTH_TEXT[x.k].toLowerCase()} ${x.n}`).join(" · ")}
-            </span>
-          </div>
-          {d.projects.map((p) => (
-            <button key={p.id} type="button" className="gp-hproj" onClick={() => onPick({ scope: "list", listId: p.id })}>
-              <span className="gp-fi" style={{ background: p.folderColor ?? "#475569" }} />
-              <span className="gp-hpn">
-                <span className="gp-ell">{p.name}</span>
-                {p.due && <span className="ld-small ld-muted">{dueText(p.due, d.today)}</span>}
-              </span>
-              <span className="gp-hbar" aria-label={`${p.done} of ${p.total} done`}><i style={{ width: `${p.total ? Math.round((p.done / p.total) * 100) : 0}%`, background: p.health === "off" ? "var(--ld-red)" : p.health === "risk" ? "var(--ld-warn)" : "var(--ld-accent)" }} /></span>
-              <span className={`gp-health ${p.health}`}>{HEALTH_TEXT[p.health]}</span>
-            </button>
-          ))}
-          {!d.projects.length && <div className="gp-hempty">No lists with tasks yet.</div>}
-        </section>
+            <div className="hm-list">
+              {m.assigned.rows.map((t) => (
+                <div key={t.id} className="hm-row three">
+                  <span className="ld-row">{t.assignees.slice(0, 2).map((a) => <OwnerAvatar key={`${a.type}:${a.id}:${a.name}`} o={d.people.find((p) => p.type === a.type && p.id === a.id) ?? { type: "name", id: 0, name: a.name }} size={26} />)}</span>
+                  <button type="button" className="hm-name" onClick={() => onOpenTask(t.id)}>
+                    <b>{t.name}</b>
+                    <span className="hm-sub gp-ell">{[t.assignees.map((a) => a.name.split(" ")[0]).join(", "), t.listName].filter(Boolean).join(" · ")}</span>
+                  </button>
+                  <span className={`hm-when ${t.dueDate && t.dueDate < d.today ? "late" : ""}`}>{t.dueDate ? fmtShort(t.dueDate) : "No date"}</span>
+                </div>
+              ))}
+              {m.assigned.total > m.assigned.rows.length && <button type="button" className="gp-addrow" onClick={() => onPick({ scope: "all" })}>See all {m.assigned.total} on All Tasks</button>}
+              {!m.assigned.rows.length && <div className="hm-empty">Nothing you gave to someone else is open.</div>}
+            </div>
+          </section>
+        )}
+        {m && <Note orgId={orgId} note={m.note} />}
       </div>
-    </div>
     </div>
   );
 }

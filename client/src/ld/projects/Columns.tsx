@@ -22,9 +22,11 @@ export const BUILTIN: { key: ColKey; label: string; many?: boolean }[] = [
   { key: "tags", label: "Tags" },
   { key: "goal", label: "Goal" },
   { key: "list", label: "List", many: true },
+  { key: "by", label: "Assigned By" },
 ];
 export const DEFAULT_COLUMNS: Record<string, ColKey[]> = {
   list: ["assignee", "due", "priority", "status", "goal"],
+  mine: ["due", "by", "list", "status"],
   table: ["status", "assignee", "start", "due", "priority", "estimate", "tracked", "tags", "goal"],
 };
 

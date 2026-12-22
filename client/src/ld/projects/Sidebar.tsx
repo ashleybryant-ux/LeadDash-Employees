@@ -8,7 +8,7 @@ import { ErrorLine } from "../ui";
  * Each person has their own order.
  */
 
-export type NavKey = "home" | "mine" | "all" | "team" | "everything" | "docs" | "portfolios" | "dash" | "time" | "templates" | "boards" | "forms" | "goals" | "import";
+export type NavKey = "home" | "mine" | "ai" | "all" | "team" | "everything" | "docs" | "portfolios" | "dash" | "time" | "templates" | "boards" | "forms" | "goals" | "import";
 const I = (d: React.ReactNode) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {d}
@@ -18,6 +18,7 @@ const I = (d: React.ReactNode) => (
 export const NAV_ICONS: Record<NavKey | "more" | "settings", React.ReactNode> = {
   home: I(<><path d="M4 11l8-7 8 7" /><path d="M6 10v10h12V10" /><path d="M10 20v-6h4v6" /></>),
   mine: I(<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />),
+  ai: I(<><rect x="5" y="8" width="14" height="11" rx="3" /><path d="M12 8V4M9 13v1.5M15 13v1.5" /><circle cx="12" cy="3.5" r="1" /></>),
   all: I(<><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><circle cx="17" cy="9" r="2.6" /><path d="M16 14.6c3 .2 5 2.2 5 5.4" /></>),
   team: I(<><path d="M9 11l2 2 4-4" /><rect x="4" y="4" width="16" height="16" rx="3" /></>),
   everything: I(<><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="4" cy="6" r="1" fill="currentColor" /><circle cx="4" cy="12" r="1" fill="currentColor" /><circle cx="4" cy="18" r="1" fill="currentColor" /></>),
@@ -36,6 +37,7 @@ export const NAV_ICONS: Record<NavKey | "more" | "settings", React.ReactNode> = 
 export const NAV: { key: NavKey; label: string }[] = [
   { key: "home", label: "Home" },
   { key: "mine", label: "My Tasks" },
+  { key: "ai", label: "AI Team" },
   { key: "all", label: "All Tasks" },
   { key: "team", label: "Team Responsibilities" },
   { key: "everything", label: "Everything" },

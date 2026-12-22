@@ -340,6 +340,8 @@ function taskRow(t: PjTask, all: PjTask[], c: Counts, goals: Map<number, string>
     blocked: waits.some((id) => !all.find((x) => x.id === id)?.closedAt),
     minutes: c.minutes.get(t.id) ?? 0,
     sort: t.sort,
+    /** Who made the task, by name: the Assigned By column on My Tasks. */
+    createdBy: t.createdBy,
   };
 }
 
@@ -476,7 +478,7 @@ export async function detail(orgId: number, v: Viewer, id: number) {
     },
     today: todayYmd(await zoneOf(orgId)),
     /** Tasks this one could wait on or link to (same workspace, not itself). */
-    pickable: all.filter((x) => x.id !== id && !x.parentId).slice(0, 400).map((x) => ({ id: x.id, name: x.name, listName: lists.find((l) => l.id === x.listId)?.name ?? "" })),
+    pickable: all.filter((x) => x.id !== id && !x.parentId).slice(0, 400).map((x) => ({ id: x.id, name: x.name, listId: x.listId, listName: lists.find((l) => l.id === x.listId)?.name ?? "" })),
     people: v.kind === "guest" ? [] : await owners(orgId),
     goals: v.kind === "guest" ? [] : Array.from(goals.entries()).map(([gid, title]) => ({ id: gid, title })),
   };
