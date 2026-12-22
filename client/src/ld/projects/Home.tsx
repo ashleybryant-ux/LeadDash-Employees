@@ -113,6 +113,7 @@ function CardFields({ orgId, t, onSaved }: { orgId: number; t: Row; onSaved: () 
 
 type Att = HomeOut["attention"][number];
 type Range = "today" | "week" | "month";
+const PROJECTS_SHOWN = 8;
 const RANGE_TEXT: Record<Range, string> = { today: "Today", week: "This Week", month: "This Month" };
 const greeting = () => {
   const h = new Date().getHours();
@@ -203,6 +204,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask, onNewList }: { 
   const [opened, setOpened] = React.useState<number | null>(null);
   const [tab, setTab] = React.useState<"up" | "over" | "done">("up");
   const [which, setWhich] = React.useState<"all" | "starred" | "late">("all");
+  const [allProjects, setAllProjects] = React.useState(false);
   const settings = trpc.pj.findTimeSettings.useQuery({ organizationId: orgId });
   const d = h.data;
   const m = more.data;
@@ -278,7 +280,9 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask, onNewList }: { 
   };
   const sec = (label: string, n: number, extra?: React.ReactNode) => <div className="hm-sec"><span>{label} <span className="hm-n">{n}</span></span>{extra}</div>;
   const starred = new Set((fav.data ?? []).filter((f) => f.listId).map((f) => f.listId));
-  const projects = d.projects.filter((p) => (which === "starred" ? starred.has(p.id) : which === "late" ? p.overdue > 0 : true));
+  const picked = d.projects.filter((p) => (which === "starred" ? starred.has(p.id) : which === "late" ? p.overdue > 0 : true));
+  // A workspace with many lists shows the first few, so Home stays the same length in every workspace.
+  const projects = allProjects ? picked : picked.slice(0, PROJECTS_SHOWN);
   const showEhr = ehrShows(d.ehr);
   const nothing = !dueToday.length && !d.week.length && !d.later.length && !undatedA.length;
   return (
@@ -328,7 +332,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask, onNewList }: { 
                 {suggest(undatedA)}
                 {nothing && (
                   <div className="hm-empty">
-                    Nothing is assigned to you yet.{d.manager ? " Everyone's tasks are on All Tasks." : ""}
+                    {overdueN ? `Nothing coming up. ${overdueN} overdue.` : `Nothing is assigned to you yet.${d.manager ? " Everyone's tasks are on All Tasks." : ""}`}
                   </div>
                 )}
               </>
@@ -387,6 +391,11 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask, onNewList }: { 
               </button>
             ))}
           </div>
+          {picked.length > PROJECTS_SHOWN && (
+            <div className="hm-pad" style={{ paddingTop: 0 }}>
+              <button type="button" className="ld-btn hm-btn" aria-expanded={allProjects} onClick={() => setAllProjects((v) => !v)}>{allProjects ? "Show Fewer" : `Show All (${picked.length})`}</button>
+            </div>
+          )}
           {!projects.length && <div className="hm-empty">{which === "starred" ? "No starred lists." : which === "late" ? "No list is running late." : "No lists with tasks yet."}</div>}
         </section>
         {m?.manager && (

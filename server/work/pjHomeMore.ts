@@ -27,6 +27,13 @@ export function rangeStart(range: Range, today: string) {
   return d.toISOString().slice(0, 10);
 }
 
+/** The name a greeting uses: the first name, past a title such as Dr. or Mrs. */
+export function firstName(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const rest = parts.filter((p, i) => !(i === 0 && /^(dr|mr|mrs|ms|miss|mx|prof|rev)\.?$/i.test(p)));
+  return (rest[0] ?? parts[0] ?? "").replace(/,$/, "");
+}
+
 const NOTE_KEY = "home-note";
 const NOTE_MAX = 5000;
 
@@ -56,7 +63,7 @@ export async function extras(orgId: number, v: Viewer, range: Range) {
   const manager = v.role === "owner" || v.role === "admin";
   return {
     today,
-    first: v.name.split(/\s+/)[0] ?? "",
+    first: firstName(v.name),
     completedCount: inRange.length,
     peopleWorking: working.size,
     completed: done.slice(0, 20).map(row),

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { caller, makeUser, makeWorkspace } from "./test/helpers";
 import * as db from "./db";
 import * as desk from "./employees/desk";
-import { rangeStart } from "./work/pjHomeMore";
+import { firstName, rangeStart } from "./work/pjHomeMore";
 
 /** A workspace with the owner, Dana (a member), one list and Dana's name as an assignee. */
 async function office(slug: string) {
@@ -22,6 +22,14 @@ describe("Home: what I finished, what I gave to others, my note", () => {
     expect(rangeStart("week", "2026-12-22")).toBe("2026-12-20");
     expect(rangeStart("week", "2026-12-20")).toBe("2026-12-20");
     expect(rangeStart("month", "2026-12-22")).toBe("2026-12-01");
+  });
+
+  it("greets a person by first name, past a title", () => {
+    expect(firstName("Dr. Ashley Bryant")).toBe("Ashley");
+    expect(firstName("Priya Shah")).toBe("Priya");
+    expect(firstName("Mrs Dana Ruiz")).toBe("Dana");
+    expect(firstName("Dr.")).toBe("Dr.");
+    expect(firstName("")).toBe("");
   });
 
   it("shows my completed tasks, the open tasks I gave to someone else, and a note only I see", async () => {
