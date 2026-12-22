@@ -331,6 +331,12 @@ export function Switcher({ onClose, style, className }: { onClose: () => void; s
   const [owner, setOwner] = React.useState("");
   const [orgType, setOrgType] = React.useState<"business" | "nonprofit" | "healthcare">("business");
   const [error, setError] = React.useState<string | null>(null);
+  const [more, setMore] = React.useState(false);
+  const setListed = trpc.organizations.setListed.useMutation({ onSuccess: () => refetchOrgs(), onError: (e) => setError(e.message) });
+  // LeadDash staff can open every workspace; the list shows the ones they keep here, plus the one that is open.
+  const staff = user?.role === "admin";
+  const isListed = (o: { id: number }) => !staff || (o as { listed?: boolean }).listed !== false || o.id === currentOrgId;
+  const others = organizations.filter((o) => !isListed(o));
   const create = trpc.organizations.create.useMutation({
     onSuccess: async (r) => {
       await refetchOrgs();
@@ -359,7 +365,7 @@ export function Switcher({ onClose, style, className }: { onClose: () => void; s
       className={`ld-card ${className ?? ""}`}
       style={{ width: 360, maxWidth: "calc(100vw - 24px)", boxSizing: "border-box", padding: 12, boxShadow: "0 12px 32px rgba(18,33,29,0.14)", display: "flex", flexDirection: "column", gap: 2, zIndex: 50, color: "var(--ld-ink)", ...style }}
     >
-      {organizations.map((o) => (
+      {organizations.filter(isListed).map((o) => (
         <button
           key={o.id}
           type="button"
@@ -375,8 +381,34 @@ export function Switcher({ onClose, style, className }: { onClose: () => void; s
           {o.id === currentOrgId && Icons.check}
         </button>
       ))}
-      {user?.role === "admin" && (
+      {staff && (
         <>
+          <div style={{ height: 1, background: "var(--ld-line)", margin: "6px 0" }} />
+          <button type="button" style={{ ...it, fontWeight: 700 }} aria-expanded={more} onClick={() => setMore(!more)}>
+            <span style={{ flex: 1 }}>{more ? "Hide Other Workspaces" : `Other Workspaces (${others.length})`}</span>
+          </button>
+          {more && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: 300, overflowY: "auto" }}>
+              {others.length === 0 && <div style={{ padding: "6px 12px" }}>Every workspace is in your list.</div>}
+              {others.map((o) => (
+                <div key={o.id} style={{ ...it, cursor: "default" }}>
+                  <button type="button" title={`Open ${o.name}`} style={{ ...it, padding: 0, flex: 1, minWidth: 0 }} onClick={() => { switchOrganization(o.id); onClose(); }}>
+                    <OrgLogo name={o.name} src={o.logoUrl} size={36} />
+                    <span style={{ flex: 1, minWidth: 0 }} className="gp-ell">{o.name}</span>
+                  </button>
+                  <button type="button" className="ld-btn p sm" style={{ width: 76 }} disabled={setListed.isPending} onClick={() => setListed.mutate({ id: o.id, on: true })}>Add</button>
+                </div>
+              ))}
+              {organizations.filter((o) => isListed(o) && o.id !== currentOrgId).length > 0 && <div style={{ padding: "8px 12px 2px", fontWeight: 700 }}>In Your List</div>}
+              {organizations.filter((o) => (o as { listed?: boolean }).listed !== false && o.id !== currentOrgId).map((o) => (
+                <div key={o.id} style={{ ...it, cursor: "default" }}>
+                  <OrgLogo name={o.name} src={o.logoUrl} size={36} />
+                  <span style={{ flex: 1, minWidth: 0 }} className="gp-ell">{o.name}</span>
+                  <button type="button" className="ld-btn sm" style={{ width: 76 }} disabled={setListed.isPending} onClick={() => setListed.mutate({ id: o.id, on: false })}>Remove</button>
+                </div>
+              ))}
+            </div>
+          )}
           <div style={{ height: 1, background: "var(--ld-line)", margin: "6px 0" }} />
           {!creating ? (
             <button type="button" style={{ ...it, color: "var(--ld-accent-text)", fontWeight: 700 }} onClick={() => setCreating(true)}>

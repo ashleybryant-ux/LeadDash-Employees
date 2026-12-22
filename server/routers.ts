@@ -94,6 +94,16 @@ import { EVENT_LABELS, NOTIFY_EVENTS, SOUNDS, notify, pingsFor, pushReady, pushT
 type Role = "owner" | "admin" | "member" | "chat" | "reviewer";
 /** chat (team chat only) sits below every other role: it reaches the team chat, the Team page and the person's own account, nothing else. */
 const RANK: Record<Role, number> = { chat: 0, reviewer: 1, member: 2, admin: 3, owner: 4 };
+/** The workspaces a LeadDash staff member keeps in their switcher: their own saved list, or the ones with a logo until they change it. */
+function shownFor(user: { shownWorkspaces?: string | null }, all: { id: number; logoUrl: string | null }[]): Set<number> {
+  try {
+    const saved = user.shownWorkspaces ? (JSON.parse(user.shownWorkspaces) as unknown) : null;
+    if (Array.isArray(saved)) return new Set(saved.filter((x): x is number => typeof x === "number" && all.some((o) => o.id === x)));
+  } catch {
+    // fall through to the default
+  }
+  return new Set(all.filter((o) => o.logoUrl).map((o) => o.id));
+}
 const ROLE_WORD: Record<Role, string> = { owner: "an owner", admin: "an admin", member: "a member", chat: "team chat only", reviewer: "a reviewer" };
 
 /**
@@ -461,7 +471,12 @@ export const appRouter = router({
   // ==========================================
   organizations: router({
     list: protectedProcedure.query(async ({ ctx }) => {
-      if (ctx.user.role === "admin") return (await db.listOrganizations()).map((o) => ({ ...o, guest: false }));
+      // LeadDash staff can open every workspace, but their switcher lists only the ones they keep there (listed).
+      if (ctx.user.role === "admin") {
+        const all = await db.listOrganizations();
+        const keep = shownFor(ctx.user, all);
+        return all.map((o) => ({ ...o, guest: false, listed: keep.has(o.id) }));
+      }
       const mine = await db.listOrganizationsForUser(ctx.user.id);
       if (review.isReviewUser(ctx.user)) return mine.filter((o) => review.isDemoOrg(o.id)).map((o) => ({ ...o, guest: false }));
       // Each workspace carries the person's role there, so the app knows what to show (team chat only people see the chat, the Team page and their account).
@@ -470,6 +485,18 @@ export const appRouter = router({
       // Workspaces where this person is only a guest on shared Projects lists.
       const guestOf = await (await import("./work/pjAccess")).guestWorkspaces(ctx.user.id);
       return [...withRole, ...guestOf.map((o) => ({ ...o, guest: true }))];
+    }),
+
+    /** LeadDash staff: keep a workspace in their own switcher, or take it out. Nothing changes for the workspace or its team. */
+    setListed: protectedProcedure.input(z.object({ id: z.number().int(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
+      if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only LeadDash staff choose which workspaces they list." });
+      const all = await db.listOrganizations();
+      if (!all.some((o) => o.id === input.id)) throw new TRPCError({ code: "NOT_FOUND", message: "That workspace is gone." });
+      const keep = shownFor(ctx.user, all);
+      if (input.on) keep.add(input.id);
+      else keep.delete(input.id);
+      await db.updateUser(ctx.user.id, { shownWorkspaces: JSON.stringify(Array.from(keep)) });
+      return { ok: true as const };
     }),
 
     get: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
@@ -515,6 +542,8 @@ export const appRouter = router({
           website: input.website || null,
           state: input.state || null,
         });
+        // A workspace made by hand goes straight into its maker's switcher.
+        if (ctx.user.role === "admin") await db.updateUser(ctx.user.id, { shownWorkspaces: JSON.stringify(Array.from(shownFor(ctx.user, await db.listOrganizations())).concat(org.id)) });
         if (input.ownerEmail) {
           let owner = await db.getUserByEmail(input.ownerEmail);
           if (!owner) owner = await db.createUser({ email: input.ownerEmail });

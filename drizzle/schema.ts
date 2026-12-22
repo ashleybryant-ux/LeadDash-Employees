@@ -37,6 +37,8 @@ export const users = sqliteTable("users", {
   theme: text("theme", { enum: ["light", "dark", "system"] }).notNull().default("system"),
   /** The time zone the person's device last reported (IANA, e.g. America/Los_Angeles); changes when they travel. */
   timezone: text("timezone"),
+  /** For LeadDash staff, who can open every workspace: JSON list of the workspace ids kept in their own switcher. Null until they first add or remove one; until then the list is the workspaces with a logo. */
+  shownWorkspaces: text("shownWorkspaces"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   lastSignedIn: integer("lastSignedIn", { mode: "timestamp" }),
