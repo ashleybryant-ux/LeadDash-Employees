@@ -157,8 +157,10 @@ describe("a script's image and its Social Planner draft", () => {
     expect([saved.structuredContent.shape, saved.structuredContent.draft]).toEqual(["4:5", true]);
     const key = S.entry("ld-assetA").scripts.find((s) => s.id === id)!.image!.key;
     expect(key.startsWith("content-studio/ld-assetA/images/")).toBe(true);
-    const info = execFileSync(drama.ffprobePath ? drama.ffprobePath() : "ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", "-"], { input: files.get(key)! }).toString().trim();
-    expect(info).toBe("1080,1350");
+    // The size, read by the same ffmpeg the server uses (the server has no ffprobe).
+    let info = "";
+    try { execFileSync(drama.ffmpegPath(), ["-hide_banner", "-i", "-"], { input: files.get(key)!, stdio: "pipe" }); } catch (e: any) { info = String(e.stderr || ""); }
+    expect(info).toMatch(/\b1080x1350\b/);
     // The draft: the caption with its hashtags and the picture, no account and no date.
     expect(posts).toHaveLength(1);
     expect(posts[0].method).toBe("POST");
