@@ -130,6 +130,20 @@ export async function pushTo(userIds: number[], notice: Notice) {
   return sent;
 }
 
+/**
+ * A pop-up (and the person's sound) in this app only: no push and no email.
+ * For a message typed in LeadDash EHR's Team chat, so a person working in
+ * another workspace here still hears about it (2026-12-22). The notice says
+ * who wrote and where, never what was written.
+ */
+export async function pingOnly(orgId: number, userIds: number[], event: NotifyEvent, notice: Notice) {
+  if (!userIds.length || db.getReviewAccess()?.organizationId === orgId) return;
+  const org = await db.getOrganizationById(orgId);
+  if (!org || org.chatOnly) return;
+  const members = new Set((await db.listMembers(orgId)).map((m) => m.userId));
+  addPing(userIds.filter((id) => members.has(id)), { orgId, orgName: org.name ?? "", event, title: notice.title, body: notice.body.slice(0, 240), url: notice.url });
+}
+
 /** Tells everyone on a workspace about something, following each person's choices. */
 export async function notify(orgId: number, event: NotifyEvent, notice: Notice, opts: { channel?: "push" | "email" | "chat"; only?: number[] } = {}) {
   if (opts.channel === "chat") return;

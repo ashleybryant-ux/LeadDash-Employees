@@ -639,6 +639,13 @@ export async function send(orgId: number, me: Me, key: string, content: string, 
     const url = parent ? `/chats/team/${key}?thread=${parent.id}` : `/chats/team/${key}`;
     await notify(orgId, "team_message", { title, body: text || "Sent a file", url, tag: `team-${key}` }, { only: to }).catch(() => null);
   }
+  // Typed in LeadDash EHR's Team chat: the EHR sends its own notice to phones. Here, a pop-up that names
+  // the writer and the place, without the words, so someone working in another workspace still hears of it.
+  if (to.length && opts.byEhr) {
+    const url = parent ? `/chats/team/${key}?thread=${parent.id}` : `/chats/team/${key}`;
+    const body = where.other ? "Sent you a message" : parent ? `Replied in a thread in ${chName}` : `New message in ${chName}`;
+    await (await import("./notify")).pingOnly(orgId, to, "team_message", { title: me.name, body, url }).catch(() => null);
+  }
 
   // An AI employee mentioned here answers in the thread.
   if (where.channel && mentions.employees.length) {
