@@ -1,3 +1,4 @@
+import { listsFromHtml } from "@shared/pasteLists";
 import React from "react";
 import { Avatar, PersonAvatar } from "../ui";
 import { ScheduleButton } from "./Schedule";
@@ -245,11 +246,22 @@ export function Composer({ value, onChange, onSend, placeholder, who, disabled, 
               onFiles(e.clipboardData.files);
               return;
             }
-            if (!longPaste) return;
-            const t = e.clipboardData.getData("text/plain");
-            if (t.length <= longPaste.over) return;
+            // A copied list keeps its numbers and dashes (2026-12-22): plain text alone drops them.
+            const listed = listsFromHtml(e.clipboardData.getData("text/html"));
+            const t = listed ?? e.clipboardData.getData("text/plain");
+            if (longPaste && t.length > longPaste.over) {
+              e.preventDefault();
+              longPaste.onPaste(t);
+              return;
+            }
+            if (!listed) return;
             e.preventDefault();
-            longPaste.onPaste(t);
+            const el = e.currentTarget;
+            const from = el.selectionStart ?? value.length;
+            const to = el.selectionEnd ?? from;
+            const caret = from + listed.length;
+            onInput(value.slice(0, from) + listed + value.slice(to), caret);
+            window.setTimeout(() => el.setSelectionRange(caret, caret), 0);
           }}
           onBlur={() => setTimeout(() => setMention(null), 150)}
         />
