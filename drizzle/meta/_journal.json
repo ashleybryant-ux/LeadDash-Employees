@@ -617,6 +617,13 @@
       "when": 1798026516162,
       "tag": "0087_menu_more",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "6",
+      "when": 1798042311871,
+      "tag": "0088_user_notices",
+      "breakpoints": true
     }
   ]
 }

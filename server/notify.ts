@@ -94,9 +94,11 @@ export type Ping = { id: number; orgId: number; orgName: string; event: NotifyEv
 const pings = new Map<number, Ping[]>();
 let pingSeq = 0;
 
-/** Kept in memory for a few minutes; the app asks for new ones every few seconds. */
+/** Kept in memory for a few minutes for the pop-up (the app asks for new ones every few seconds), and saved for the bell. */
 export function addPing(userIds: number[], p: Omit<Ping, "id" | "at">) {
   const at = Date.now();
+  // The bell keeps each one for 30 days, so a notice missed as a pop-up can still be read.
+  db.addUserNotices(p.orgId, userIds, { event: p.event, title: p.title, body: p.body, url: p.url });
   for (const id of userIds) {
     const list = (pings.get(id) ?? []).filter((x) => at - x.at < 10 * 60_000);
     list.push({ ...p, id: ++pingSeq, at });

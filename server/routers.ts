@@ -5748,6 +5748,22 @@ export const appRouter = router({
       return { ok: true };
     }),
 
+    /** The bell: the person's own notices from the last 30 days in every workspace, newest first, and how many are unread. */
+    bell: protectedProcedure.query(async ({ ctx }) => {
+      const rows = db.listUserNotices(ctx.user.id);
+      const names = new Map<number, string>();
+      for (const id of Array.from(new Set(rows.map((r) => r.organizationId)))) names.set(id, (await db.getOrganizationById(id))?.name ?? "");
+      return {
+        unread: db.countUnreadUserNotices(ctx.user.id),
+        notices: rows.map((r) => ({ id: r.id, orgId: r.organizationId, orgName: names.get(r.organizationId) ?? "", title: r.title, body: r.body, url: r.url, at: r.createdAt, read: !!r.readAt })),
+      };
+    }),
+    /** Marks one notice read (opening it), or every one (Mark All Read). Only ever the person's own. */
+    bellRead: protectedProcedure.input(z.object({ id: z.number().int().positive().optional() })).mutation(async ({ ctx, input }) => {
+      db.readUserNotices(ctx.user.id, input.id);
+      return { ok: true };
+    }),
+
     /** New in-app notices since the last one the app saw, for the pop-up and the sound. */
     pings: protectedProcedure.input(z.object({ after: z.number().int().min(0) })).query(async ({ ctx, input }) => {
       return pingsFor(ctx.user.id, input.after);

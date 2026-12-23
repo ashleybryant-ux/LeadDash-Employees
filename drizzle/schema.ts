@@ -912,6 +912,23 @@ export const taskNotices = sqliteTable(
   (t) => [index("task_notices_user_idx").on(t.userId, t.readAt)]
 );
 
+/** Every in-app notice a person was sent, kept 30 days for the bell at the top of the app. */
+export const userNotices = sqliteTable(
+  "user_notices",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    organizationId: integer("organizationId").notNull(),
+    userId: integer("userId").notNull(),
+    event: text("event").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    url: text("url").notNull(),
+    readAt: integer("readAt", { mode: "timestamp" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("user_notices_user_idx").on(t.userId, t.id)]
+);
+
 /** One row per browser or phone that turned on push. */
 export const pushSubscriptions = sqliteTable(
   "push_subscriptions",

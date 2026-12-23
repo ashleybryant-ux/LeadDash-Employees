@@ -149,6 +149,26 @@ html.ld-review .ld-emphead { top: 34px !important; }
 .ld-nextbar-c { background: var(--ld-accent-bg); color: var(--ld-ink); font-weight: 700; border-radius: 4px; padding: 2px 9px; font-size: 12px; flex-shrink: 0; }
 .ld-nextbar-c.live { background: var(--ld-accent); color: #fff; }
 .ld-nextbar-sp { flex: 1; }
+.ld-bell-box { position: relative; display: inline-flex; flex-shrink: 0; margin-left: 2px; }
+.ld-bell { position: relative; width: 32px; height: 26px; border-radius: 7px; border: 1px solid var(--ld-line4); background: var(--ld-surface); color: var(--ld-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.ld-bell.on { background: var(--ld-accent); border-color: var(--ld-accent); color: #fff; }
+.ld-bell-n { position: absolute; top: -4px; right: -7px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--ld-red); color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.ld-bell-pan { position: fixed; top: 42px; right: 12px; width: 440px; max-width: calc(100vw - 24px); max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); z-index: 80; background: var(--ld-surface); color: var(--ld-ink); border: 1px solid var(--ld-line4); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22); display: flex; flex-direction: column; overflow: hidden; white-space: normal; font-size: 14px; }
+.ld-bell-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--ld-line); }
+.ld-bell-h b { font-size: 18px; font-weight: 800; }
+.ld-bell-b { width: 124px; height: 34px; padding: 0; justify-content: center; font-size: 13px; }
+.ld-bell-list { overflow-y: auto; min-height: 0; }
+.ld-bell-day { font-size: 12.5px; font-weight: 800; background: var(--ld-faint2); padding: 7px 16px; border-bottom: 1px solid var(--ld-line); }
+.ld-bell-r { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 10px; width: 100%; padding: 11px 16px; border: 0; border-bottom: 1px solid var(--ld-line); background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; align-items: start; cursor: pointer; }
+.ld-bell-r:hover, .ld-bell-r:focus-visible { background: var(--ld-accent-bg); }
+.ld-bell-r i { width: 10px; height: 10px; border-radius: 50%; background: var(--ld-red); margin-top: 5px; display: block; }
+.ld-bell-r.rd i { background: transparent; }
+.ld-bell-r b { display: block; font-weight: 800; overflow-wrap: anywhere; }
+.ld-bell-r.rd b { font-weight: 600; }
+.ld-bell-r span span { display: block; font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.ld-bell-r small { display: block; font-size: 12px; font-weight: 700; margin-top: 4px; }
+.ld-bell-none { padding: 22px 16px; font-size: 14px; }
+.ld-bell-f { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--ld-line); }
 .ld-nextbar-b { height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--ld-line4); color: var(--ld-ink) !important; font: inherit; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; background: none; cursor: pointer; text-decoration: none; flex-shrink: 0; }
 .ld-nextbar-b.p { background: var(--ld-accent); border-color: var(--ld-accent); color: #fff !important; }
 .ld-nextbar.out { background: #fdf3e1; color: #8a4510; border-bottom: 1px solid #f1d6a6; }

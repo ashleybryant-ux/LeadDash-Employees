@@ -55,6 +55,7 @@ import {
   platformFindings,
   pushSubscriptions,
   taskNotices,
+  userNotices,
   hrRoles,
   hrPeople,
   hrTeamItems,
@@ -1303,6 +1304,30 @@ export function unreadTaskNotices(userId: number) {
 /** Marks a person's own task notices in one workspace read. */
 export function readTaskNotices(userId: number, orgId: number) {
   getDb().update(taskNotices).set({ readAt: new Date() }).where(and(eq(taskNotices.userId, userId), eq(taskNotices.organizationId, orgId), isNull(taskNotices.readAt))).run();
+}
+
+const NOTICE_DAYS = 30;
+
+/** Keeps a notice for the bell. Notices older than 30 days are cleared as new ones come in. */
+export function addUserNotices(orgId: number, userIds: number[], n: { event: string; title: string; body: string; url: string }) {
+  if (!userIds.length) return;
+  for (const userId of userIds) getDb().insert(userNotices).values({ organizationId: orgId, userId, event: n.event, title: n.title.slice(0, 200), body: n.body.slice(0, 240), url: n.url.slice(0, 300) }).run();
+  getDb().delete(userNotices).where(lt(userNotices.createdAt, new Date(Date.now() - NOTICE_DAYS * 864e5))).run();
+}
+
+/** A person's own notices from the last 30 days, newest first, in every workspace. */
+export function listUserNotices(userId: number, limit = 60) {
+  return getDb().select().from(userNotices).where(and(eq(userNotices.userId, userId), gte(userNotices.createdAt, new Date(Date.now() - NOTICE_DAYS * 864e5)))).orderBy(desc(userNotices.id)).limit(limit).all();
+}
+
+export function countUnreadUserNotices(userId: number) {
+  return getDb().select({ id: userNotices.id }).from(userNotices).where(and(eq(userNotices.userId, userId), isNull(userNotices.readAt), gte(userNotices.createdAt, new Date(Date.now() - NOTICE_DAYS * 864e5)))).all().length;
+}
+
+/** Marks one of a person's own notices read, or all of them when no id is given. */
+export function readUserNotices(userId: number, id?: number) {
+  const mine = and(eq(userNotices.userId, userId), isNull(userNotices.readAt));
+  getDb().update(userNotices).set({ readAt: new Date() }).where(id ? and(mine, eq(userNotices.id, id)) : mine).run();
 }
 
 export async function listPushSubscriptions(userIds: number[]) {

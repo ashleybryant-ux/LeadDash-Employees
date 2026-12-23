@@ -4,12 +4,14 @@ import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
 import { useBuyHours } from "./HoursAsk";
 import { ClientNamesSwitch } from "./ui";
+import { Bell } from "./Bell";
 
 /**
  * Next up: a slim bar across the top of every page with the next appointment
  * on the workspace's calendars and a live countdown ("in 24 min", then
  * "24 min left" while it runs). Join on Zoom or Meet when the event has a
- * link. Shown only when a calendar is connected.
+ * link. The bell sits at its right end, so the bar shows on every page;
+ * without a connected calendar it carries the bell alone.
  */
 
 const SHORT: Record<string, string> = { zoom: "Zoom", meet: "Meet", teams: "Teams" };
@@ -37,12 +39,11 @@ export function NextUpBar() {
     return () => clearInterval(t);
   }, []);
   const out = manager && !!hq.data?.out;
-  const show = !!q.data?.connected || out;
+  // The bar is on every page: it carries the bell even when no calendar is connected.
   React.useEffect(() => {
-    document.documentElement.classList.toggle("ld-next", show);
+    document.documentElement.classList.add("ld-next");
     return () => document.documentElement.classList.remove("ld-next");
-  }, [show]);
-  if (!show) return null;
+  }, []);
   // Out of work hours outranks the next appointment: the owner can't miss it, and can buy more right there.
   if (out && hq.data) {
     const h = hq.data;
@@ -57,11 +58,21 @@ export function NextUpBar() {
             {t.hours} hr, ${t.price}
           </button>
         ))}
+        <Bell />
       </div>
     );
   }
-  const it = q.data!.item;
-  const tz = q.data!.tz;
+  if (!q.data?.connected) {
+    return (
+      <div className="ld-nextbar" role="status">
+        <span className="ld-nextbar-sp" />
+        {names && <ClientNamesSwitch />}
+        <Bell />
+      </div>
+    );
+  }
+  const it = q.data.item;
+  const tz = q.data.tz;
   if (!it) {
     return (
       <div className="ld-nextbar" role="status">
@@ -70,6 +81,7 @@ export function NextUpBar() {
         <span className="ld-nextbar-sp" />
         {names && <ClientNamesSwitch />}
         <Link href="/calendar" className="ld-nextbar-b">Open calendar</Link>
+        <Bell />
       </div>
     );
   }
@@ -110,6 +122,7 @@ export function NextUpBar() {
           {it.meeting.platform === "zoom" && it.host ? "Start on Zoom" : `Join on ${SHORT[it.meeting.platform] ?? "the call"}`}
         </button>
       )}
+      <Bell />
     </div>
   );
 }
