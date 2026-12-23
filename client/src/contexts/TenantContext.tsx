@@ -27,6 +27,8 @@ export interface Organization {
   quiet?: boolean;
   createdAt: Date;
   updatedAt: Date;
+  /** Side menu items kept under More: JSON list of keys, or null for the start for its kind. */
+  menuMore?: string | null;
   /** LeadDash staff only: false when the workspace is not kept in their switcher. */
   listed?: boolean;
   /** Only a guest on shared Projects lists here. */

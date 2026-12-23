@@ -1,4 +1,5 @@
 import React from "react";
+import MenuSetting from "../MenuSetting";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useTenant } from "@/contexts/TenantContext";
@@ -321,6 +322,8 @@ export default function Workspace() {
       {o.orgType === "healthcare" && <ClientInformation />}
 
       <EmployeesLook />
+
+      <MenuSetting />
 
       <section className={`ld-card ${editing === "basic" ? "editing" : ""}`}>
         {header("basic", "Basic information")}

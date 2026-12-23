@@ -610,6 +610,13 @@
       "when": 1797972370913,
       "tag": "0086_shown_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "6",
+      "when": 1798026516162,
+      "tag": "0087_menu_more",
+      "breakpoints": true
     }
   ]
 }

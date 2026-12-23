@@ -202,7 +202,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask, onNewList }: { 
   const [later, setLater] = React.useState(false);
   const [finding, setFinding] = React.useState<number | null>(null);
   const [opened, setOpened] = React.useState<number | null>(null);
-  const [tab, setTab] = React.useState<"up" | "over" | "done">("up");
+  const [tab, setTab] = React.useState<"up" | "over" | "wait" | "done">("up");
   const [which, setWhich] = React.useState<"all" | "starred" | "late">("all");
   const [allProjects, setAllProjects] = React.useState(false);
   const settings = trpc.pj.findTimeSettings.useQuery({ organizationId: orgId });
@@ -316,6 +316,7 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask, onNewList }: { 
           <div className="hm-tabs" role="tablist" aria-label="My Tasks">
             <button type="button" role="tab" aria-selected={tab === "up"} className={tab === "up" ? "on" : ""} onClick={() => setTab("up")}>Upcoming</button>
             <button type="button" role="tab" aria-selected={tab === "over"} className={tab === "over" ? "on" : ""} onClick={() => setTab("over")}>Overdue{overdueN ? ` (${overdueN})` : ""}</button>
+            {d.waiting.length > 0 && <button type="button" role="tab" aria-selected={tab === "wait"} className={tab === "wait" ? "on" : ""} onClick={() => setTab("wait")}>{`Waiting (${d.waiting.length})`}</button>}
             <button type="button" role="tab" aria-selected={tab === "done"} className={tab === "done" ? "on" : ""} onClick={() => setTab("done")}>Completed</button>
           </div>
           <div className="hm-list">
@@ -344,6 +345,21 @@ export function HomePage({ orgId, onOpenTask, onPick, onNewTask, onNewList }: { 
                 {suggest(overdueA)}
                 {d.attentionTotal > d.attention.length && <button type="button" className="gp-addrow" onClick={() => onPick({ scope: "mine" })}>See all in My Tasks</button>}
                 {!overdueN && <div className="hm-empty">Nothing is overdue.</div>}
+              </>
+            )}
+            {tab === "wait" && (
+              <>
+                {d.waiting.map((t) => (
+                  <div key={t.id} className="hm-row">
+                    <span className="gp-ck" aria-hidden="true" />
+                    <button type="button" className="hm-name" onClick={() => onOpenTask(t.id)}>
+                      <b>{t.name}</b>
+                      <span className="hm-sub gp-ell">{`Waiting on ${t.on.join(", ")}`}</span>
+                    </button>
+                    <span className="hm-when">{t.dueDate ? `Due ${fmtShort(t.dueDate)}` : ""}</span>
+                    <button type="button" className="ld-btn hm-btn" onClick={() => onOpenTask(t.id)}>Open</button>
+                  </div>
+                ))}
               </>
             )}
             {tab === "done" && (

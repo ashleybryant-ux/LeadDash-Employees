@@ -23,9 +23,10 @@ export const BUILTIN: { key: ColKey; label: string; many?: boolean }[] = [
   { key: "goal", label: "Goal" },
   { key: "list", label: "List", many: true },
   { key: "by", label: "Assigned By" },
+  { key: "waits", label: "Waiting On" },
 ];
 export const DEFAULT_COLUMNS: Record<string, ColKey[]> = {
-  list: ["assignee", "due", "priority", "status", "goal"],
+  list: ["assignee", "due", "waits", "priority", "status", "goal"],
   mine: ["due", "by", "list", "status"],
   table: ["status", "assignee", "start", "due", "priority", "estimate", "tracked", "tags", "goal"],
 };
@@ -41,7 +42,7 @@ export function columnWidth(key: ColKey, fields: FieldDef[]) {
     const f = fields.find((x) => `f:${x.id}` === key);
     return f?.type === "checkbox" || f?.type === "rating" ? "90px" : f?.type === "progress" || f?.type === "labels" || f?.type === "people" ? "150px" : "130px";
   }
-  return { assignee: "110px", due: "120px", start: "120px", priority: "95px", status: "120px", estimate: "95px", tracked: "80px", tags: "140px", goal: "170px", list: "150px" }[key] ?? "120px";
+  return { assignee: "110px", due: "120px", start: "120px", priority: "95px", status: "120px", estimate: "95px", tracked: "80px", tags: "140px", goal: "170px", list: "150px", waits: "200px" }[key] ?? "120px";
 }
 
 const TYPE_POPULAR = ["dropdown", "text", "date", "number", "labels"];

@@ -92,6 +92,8 @@ export const organizations = sqliteTable("organizations", {
   plan: text("plan", { enum: ["starter", "growth", "enterprise"] }).notNull().default("growth"),
   /** business, nonprofit or healthcare (a practice: no outbound sales, billing and compliance employees, client information rules). */
   orgType: text("orgType", { enum: ORG_TYPES }).notNull().default("business"),
+  /** Side menu items kept under More: JSON list of keys. Null until someone edits it; until then a healthcare practice starts with a short menu. */
+  menuMore: text("menuMore"),
   focusAreas: text("focusAreas"),
   ein: text("ein"),
   annualBudget: text("annualBudget"),

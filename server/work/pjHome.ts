@@ -176,7 +176,15 @@ export async function home(orgId: number, v: Viewer) {
   const manager = v.kind === "member" && (v.role === "owner" || v.role === "admin");
   const isMine = (t: PjTask) => !!me && who(t).some((a) => a.type === me.type && a.id === me.id);
   // Home is the person's own work; owners and admins see everyone's on All tasks.
-  const mine = open.filter(isMine);
+  // A task that waits on one still open cannot be started, so it stays off the day's lists and shows under Waiting.
+  const waitNames = new Map<number, string[]>();
+  for (const l of db.work.links.all(orgId)) {
+    if (l.kind !== "waits") continue;
+    const o = db.work.tasks.get(orgId, l.otherId);
+    if (o && !o.closedAt) waitNames.set(l.taskId, [...(waitNames.get(l.taskId) ?? []), o.name]);
+  }
+  const mineAll = open.filter(isMine);
+  const mine = mineAll.filter((t) => !waitNames.has(t.id));
   const weekEnd = addDaysYmd(today, 7);
   // Each task's time on the person's calendar, if Find time gave it one.
   const tt = await import("./taskTimes");
@@ -279,6 +287,8 @@ export async function home(orgId: number, v: Viewer) {
     todayTasks: todayRows.map(row),
     week: weekRows.map(row),
     later: laterRows.map(row),
+    /** The person's tasks that cannot start yet, and what each waits on. */
+    waiting: mineAll.filter((t) => waitNames.has(t.id)).sort(byDue).map((t) => ({ id: t.id, name: t.name, listName: vis.find((x) => x.list.id === t.listId)!.list.name, dueDate: t.dueDate, on: waitNames.get(t.id)! })),
     undated: mine.filter((t) => !t.dueDate).length,
     team,
     projects,

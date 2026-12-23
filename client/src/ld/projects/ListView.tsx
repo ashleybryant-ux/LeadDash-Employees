@@ -225,6 +225,7 @@ export function columnHasValue(k: ColKey, tasks: TaskRow[]) {
     if (k === "tags") return t.tags.length > 0;
     if (k === "goal") return !!t.goal;
     if (k === "by") return !!t.createdBy;
+    if (k === "waits") return t.waitsOn.length > 0;
     if (k.startsWith("f:")) {
       const v = t.fields[k.slice(2)];
       return v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length);
@@ -248,6 +249,7 @@ export function CellFor({ c, t, k, fields }: { c: PjCtx; t: TaskRow; k: ColKey; 
   if (k === "goal") return <span>{t.goal ? <span className="gp-chip gp-ell">◎ {t.goal}</span> : null}</span>;
   if (k === "list") return <span className="ld-small gp-ell">{t.listName}</span>;
   if (k === "by") return <span className="ld-small gp-ell">{t.createdBy}</span>;
+  if (k === "waits") return t.waitingOn.length ? <b className="gp-ell gp-waits" title={t.waitingOn.join(", ")}>{t.waitingOn.join(", ")}</b> : t.waitsOn.length && !t.closed ? <b className="gp-ell gp-ready">Ready to Start</b> : <span />;
   if (k.startsWith("f:")) {
     const f = fields.find((x) => `f:${x.id}` === k);
     return f ? <FieldCell q={q} t={qt} f={f} fields={fields} /> : <span />;
@@ -410,7 +412,7 @@ export function ListView({ c }: { c: PjCtx }) {
 
 function columnLabelFor(k: ColKey, fields: FieldDef[]) {
   if (k.startsWith("f:")) return fields.find((f) => `f:${f.id}` === k)?.name ?? "";
-  return { assignee: "Assignee", due: "Due date", start: "Start date", priority: "Priority", status: "Status", estimate: "Estimate", tracked: "Tracked", tags: "Tags", goal: "Goal", list: "List", by: "Assigned By" }[k] ?? k;
+  return { assignee: "Assignee", due: "Due date", start: "Start date", priority: "Priority", status: "Status", estimate: "Estimate", tracked: "Tracked", tags: "Tags", goal: "Goal", list: "List", by: "Assigned By", waits: "Waiting On" }[k] ?? k;
 }
 
 /** Table view: one row per task, the chosen fields as columns, like a spreadsheet. Click a cell to change it. */

@@ -338,6 +338,8 @@ function taskRow(t: PjTask, all: PjTask[], c: Counts, goals: Map<number, string>
     /** Task ids this one waits on, and whether any of them is still open. */
     waitsOn: waits,
     blocked: waits.some((id) => !all.find((x) => x.id === id)?.closedAt),
+    /** The open tasks it still waits on, by name: the Waiting On column. */
+    waitingOn: waits.map((id) => all.find((x) => x.id === id)).filter((x): x is PjTask => !!x && !x.closedAt).map((x) => x.name),
     minutes: c.minutes.get(t.id) ?? 0,
     sort: t.sort,
     /** Who made the task, by name: the Assigned By column on My Tasks. */

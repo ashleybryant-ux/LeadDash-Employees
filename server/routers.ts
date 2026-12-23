@@ -585,11 +585,14 @@ export const appRouter = router({
           orgType: z.enum(ORG_TYPES).optional(),
           /** Quiet: the employees do nothing on their own and answer only when messaged. */
           quiet: z.boolean().optional(),
+          /** The side menu items kept under More. */
+          menuMore: z.array(z.enum(["training", "bench", "projects", "studio", "calendar", "goals", "huddle", "approvals", "brain"])).max(9).optional(),
         })
       )
       .mutation(async ({ ctx, input }) => {
         await requireMember(ctx, input.id, "admin");
-        const { id, followMyDevice, ...data } = input;
+        const { id, followMyDevice, menuMore, ...rest } = input;
+        const data: typeof rest & { menuMore?: string } = { ...rest, ...(menuMore ? { menuMore: JSON.stringify(menuMore) } : {}) };
         if (data.timezone && !isValidTimeZone(data.timezone)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "That time zone is not recognized. Use a name like America/Chicago." });
         }
@@ -3000,6 +3003,17 @@ export const appRouter = router({
         const d = tp.useDocTemplate(input.organizationId, input.id, { title: input.name, folderId: input.folderId }, personName(ctx.user));
         return { kind: "doc" as const, id: d.id, listId: null };
       }),
+    /** Starter lists for a practice: what the Templates screen offers, and making one. */
+    starters: protectedProcedure.input(orgInput).query(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "member");
+      return (await import("./work/pjStarters")).starters();
+    }),
+    useStarter: protectedProcedure.input(orgInput.extend({ key: z.string().max(60), folderId: z.number().int().nullable().default(null) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId, "member");
+      const { todayYmd, zoneOf } = await import("./work/goals");
+      const l = await (await import("./work/pjStarters")).useStarter(input.organizationId, input.key, { folderId: input.folderId, startDate: todayYmd(await zoneOf(input.organizationId)) }, pjActor(ctx));
+      return { listId: l.id };
+    }),
     // Docs
     doc: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).query(async ({ ctx, input }) => {
       const v = await pjViewer(ctx, input.organizationId);

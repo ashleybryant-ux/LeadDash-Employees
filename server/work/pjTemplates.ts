@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import * as db from "../db";
 import type { PjTask } from "../../drizzle/schema";
 import { pageOf } from "./pjDocs";
-import { createTask, parse, saveList, statusesOf, addDaysYmd, daysBetween, type Actor, type Assignee, type CheckItem, type FieldDef, type Repeat } from "./projects";
+import { addLink, createTask, parse, saveList, statusesOf, addDaysYmd, daysBetween, type Actor, type Assignee, type CheckItem, type FieldDef, type Repeat } from "./projects";
 
 /**
  * Templates: a saved task (with its subtasks and checklist), a whole list
@@ -28,6 +28,8 @@ type TaskSnap = {
   files: number[];
   comments: { authorName: string; body: string }[];
   subtasks: TaskSnap[];
+  /** For a list template: the places (in its top-level tasks) of the tasks this one waits on. */
+  waits?: number[];
 };
 
 function snapTask(orgId: number, t: PjTask, base: string | null): TaskSnap {
@@ -90,7 +92,7 @@ export function saveListTemplate(orgId: number, listId: number, input: { name: s
     name: (input.name.trim() || l.name).slice(0, 120),
     description: input.description.slice(0, 500),
     folderName: folder?.name ?? "",
-    data: JSON.stringify({ list: { name: l.name, description: l.description, statuses: statusesOf(l), fields: parse<FieldDef[]>(l.fields, []) }, tasks: tasks.map((t) => snapTask(orgId, t, base)) }),
+    data: JSON.stringify({ list: { name: l.name, description: l.description, statuses: statusesOf(l), fields: parse<FieldDef[]>(l.fields, []) }, tasks: tasks.map((t) => ({ ...snapTask(orgId, t, base), waits: db.work.links.where(orgId, "taskId", t.id).filter((x) => x.kind === "waits").map((x) => tasks.findIndex((o) => o.id === x.otherId)).filter((i) => i >= 0) })) }),
     createdBy: by,
   });
 }
@@ -161,7 +163,10 @@ export async function useListTemplate(orgId: number, id: number, input: { name: 
   if (!tp || tp.kind !== "list") throw new TRPCError({ code: "NOT_FOUND", message: "That template isn't here anymore." });
   const d = parse<{ list: { name: string; description: string; statuses: ReturnType<typeof statusesOf>; fields: FieldDef[] }; tasks: TaskSnap[] }>(tp.data, { list: { name: "", description: "", statuses: [], fields: [] }, tasks: [] });
   const l = saveList(orgId, { name: input.name.trim() || d.list.name, folderId: input.folderId, description: d.list.description, statuses: d.list.statuses, fields: d.list.fields });
-  for (const s of d.tasks) await makeFrom(orgId, s, l.id, null, input.startDate, input.keep, by);
+  const made: number[] = [];
+  for (const s of d.tasks) made.push((await makeFrom(orgId, s, l.id, null, input.startDate, input.keep, by)).id);
+  // Tasks that waited on each other in the saved list wait on each other in the new one.
+  d.tasks.forEach((s, i) => (s.waits ?? []).forEach((w) => made[w] && addLink(orgId, made[i], made[w], "waits", by)));
   return l;
 }
 

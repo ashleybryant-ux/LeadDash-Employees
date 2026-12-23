@@ -29,6 +29,9 @@ export function TemplatesPage({ orgId, onPick, onOpenTask, refresh }: { orgId: n
   const [tab, setTab] = React.useState<"starter" | "saved">("starter");
   const [fb, setFb] = React.useState(false);
   const fbLists = trpc.pj.fbLists.useQuery({ organizationId: orgId });
+  const starters = trpc.pj.starters.useQuery({ organizationId: orgId });
+  const [group, setGroup] = React.useState<"practice" | "billing" | "hiring" | "team">("practice");
+  const useStarter = trpc.pj.useStarter.useMutation({ onSuccess: async (r) => { await refresh(); onPick({ scope: "list", listId: r.listId }); } });
   return (
     <>
       <div className="gp-head" style={{ paddingBottom: 14 }}>
@@ -42,7 +45,26 @@ export function TemplatesPage({ orgId, onPick, onOpenTask, refresh }: { orgId: n
       </div>
       {tab === "starter" ? (
         <div className="gp-canvas" style={{ display: "block" }}>
-          <div className="tp-grid">
+          <div className="ld-ftabs" role="tablist" aria-label="Kind of template">
+            {([["practice", "Practice"], ["billing", "Billing"], ["hiring", "Hiring"], ["team", "Team"]] as const).map(([k, label]) => (
+              <button key={k} type="button" role="tab" aria-selected={group === k} className={`ld-ft ${group === k ? "on" : ""}`} onClick={() => setGroup(k)}>{label}</button>
+            ))}
+          </div>
+          <ErrorLine error={starters.error || useStarter.error} />
+          {group !== "team" && (
+            <div className="tp-grid" style={{ marginTop: 14 }}>
+              {(starters.data ?? []).filter((s) => s.group === group).map((s) => (
+                <div key={s.key} className="tp-card">
+                  <span className="tp-meta">{`${s.who} · ${s.count} tasks`}</span>
+                  <b className="ld-hl tp-name">{s.name}</b>
+                  <ul>{s.steps.map((x) => <li key={x}>{x}</li>)}</ul>
+                  <span className="tp-acts"><button type="button" className="ld-btn p" disabled={useStarter.isPending} onClick={() => useStarter.mutate({ organizationId: orgId, key: s.key })}>Use Template</button></span>
+                </div>
+              ))}
+            </div>
+          )}
+          {group === "team" && (
+          <div className="tp-grid" style={{ marginTop: 14 }}>
             <div className="tp-card hl">
               <span className="tp-meta">List · Form · Dashboard · Daily Goals</span>
               <b className="ld-hl tp-name">Facebook Activity</b>
@@ -69,6 +91,7 @@ export function TemplatesPage({ orgId, onPick, onOpenTask, refresh }: { orgId: n
               <span className="tp-acts"><button type="button" className="ld-btn p" onClick={() => onPick({ scope: "team" })}>Set Up</button></span>
             </div>
           </div>
+          )}
         </div>
       ) : (
       <>

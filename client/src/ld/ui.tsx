@@ -1,4 +1,5 @@
 import React from "react";
+import { MENU_ITEMS, menuMoreOf, type MenuKey } from "./menu";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { NextUpBar } from "./NextUp";
@@ -181,6 +182,12 @@ export function Rail({ active }: { active: RailKey }) {
   const railUnread = useUnreadElsewhere();
   const [switcher, setSwitcher] = React.useState(false);
   const [menu, setMenu] = React.useState(false);
+  // Items this workspace keeps under More. It opens by itself when the page on screen is one of them.
+  const under = menuMoreOf(currentOrg);
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  const showMore = moreOpen || under.includes(active as MenuKey);
+  const badges: Partial<Record<MenuKey, number>> = { projects: taskNotices, approvals: count };
+  const moreBadge = under.reduce((n, k) => n + (badges[k] ?? 0), 0);
   const item = (key: RailKey, label: string, href: string, badge?: number) => (
     <Link key={key} href={href} aria-current={active === key ? "page" : undefined} className={`ld-nav ${active === key ? "on" : ""}`}>
       <span className="gp-ell">{label}</span>
@@ -201,16 +208,15 @@ export function Rail({ active }: { active: RailKey }) {
       </button>
       <div className="ld-rail-g">
         {item("chats", "Chat", "/chats", railUnread.total)}
-        {!chatOnly && item("training", "Training", "/training")}
-        {!chatOnly && item("bench", "AI Team", "/bench")}
-        {!chatOnly && item("projects", "Project Management", "/projects", taskNotices)}
         {/* Content Studio opens inside this app, with this sidebar still there (2026-12-21). */}
-        {!chatOnly && item("studio", "Content Studio", "/content-studio")}
-        {!chatOnly && item("calendar", "Calendar", "/calendar")}
-        {!chatOnly && item("goals", "Goals", "/goals")}
-        {!chatOnly && item("huddle", "Huddle", "/huddle")}
-        {!chatOnly && item("approvals", "Approvals", "/approvals", count)}
-        {!chatOnly && item("brain", "Brain", "/brain")}
+        {!chatOnly && MENU_ITEMS.filter((m) => !under.includes(m.key)).map((m) => item(m.key, m.label, m.href, badges[m.key]))}
+        {!chatOnly && under.length > 0 && (
+          <button type="button" className="ld-nav ld-nav-more" aria-expanded={showMore} onClick={() => setMoreOpen(!showMore)}>
+            <span className="gp-ell">{showMore ? "Less" : `More (${under.length})`}</span>
+            {!showMore && moreBadge ? <span className="ld-nav-n" aria-label={`${moreBadge} waiting`}>{moreBadge}</span> : null}
+          </button>
+        )}
+        {!chatOnly && showMore && MENU_ITEMS.filter((m) => under.includes(m.key)).map((m) => item(m.key, m.label, m.href, badges[m.key]))}
       </div>
       <div className="ld-rail-g ld-rail-g2">
         {!chatOnly && item("activity", "Activity", "/activity")}

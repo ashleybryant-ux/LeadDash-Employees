@@ -882,6 +882,7 @@ select.gp-fb { max-width: 150px; text-overflow: ellipsis; }
 .ld .ld-nav, .ld a.ld-nav { display: flex; align-items: center; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 9px 12px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--ld-ink); text-decoration: none; }
 .ld .ld-nav:hover { background: var(--ld-accent-bg); color: var(--ld-ink); }
 .ld .ld-nav.on, .ld a.ld-nav.on { background: var(--ld-accent); color: #fff; }
+.ld-nav-more { width: 100%; text-align: left; background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .ld-nav-n { margin-left: auto; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; background: var(--ld-red); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .ld-rail::-webkit-scrollbar { display: none; }
 .ld-wshead { display: flex; align-items: center; gap: 10px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 800; color: var(--ld-ink); cursor: pointer; padding: 4px 6px; margin: 0 0 10px; border-radius: 10px; min-width: 0; text-align: left; width: 100%; }
@@ -3805,6 +3806,8 @@ html[data-theme="dark"] .rs-dcard .good { color: #3ddc84; }
 .tp-card ul { margin: 0; padding-left: 18px; line-height: 1.6; font-size: 13px; }
 .tp-acts { margin-top: auto; display: flex; gap: 8px; }
 .tp-acts .ld-btn { width: 128px; }
+.gp-waits { color: var(--ld-bad); font-size: 13px; }
+.gp-ready { color: var(--ld-ok, #0f7a48); font-size: 13px; }
 .tp-makes { background: var(--ld-faint); border: 1px solid var(--ld-line); border-radius: 8px; padding: 10px 14px; font-size: 13px; line-height: 1.6; }
 
 /* Facebook Activity (2026-12-18). */
