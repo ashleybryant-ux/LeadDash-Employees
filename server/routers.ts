@@ -2884,6 +2884,14 @@ export const appRouter = router({
         const v = await pjViewer(ctx, input.organizationId);
         return (await import("./work/pjActivity")).setShots(input.organizationId, v, pjActor(ctx), input.taskId, input.shots);
       }),
+    /** Team Responsibilities, History tab: one person, one month, every responsibility by day. Owners and admins only. */
+    teamHistory: protectedProcedure.input(orgInput.extend({ personId: z.number().int().nullable().optional(), month: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional() })).query(async ({ ctx, input }) => (await import("./work/pjRespHistory")).history(ctx.user.id, input.organizationId, { personId: input.personId, month: input.month })),
+    /** A responsibility's own page: every day it was due, its log and its settings. */
+    teamResp: protectedProcedure.input(orgInput.extend({ taskId: z.number().int(), month: z.string().regex(/^(\d{4}-\d{2}|all)$/).nullable().optional() })).query(async ({ ctx, input }) => (await import("./work/pjRespHistory")).responsibility(ctx.user.id, input.organizationId, input.taskId, input.month)),
+    /** A day opened in place: its notes and comments. */
+    teamDay: protectedProcedure.input(orgInput.extend({ taskId: z.number().int() })).query(async ({ ctx, input }) => (await import("./work/pjRespHistory")).day(ctx.user.id, input.organizationId, input.taskId)),
+    /** One more toward today's count, with a few words on what it was. */
+    teamLog: protectedProcedure.input(orgInput.extend({ taskId: z.number().int(), text: z.string().max(500) })).mutation(async ({ ctx, input }) => (await import("./work/pjRespHistory")).logCount(ctx.user.id, input.organizationId, input.taskId, input.text, pjActor(ctx))),
     feedback: protectedProcedure.input(orgInput.extend({ taskId: z.number().int(), body: z.string().max(4000) })).mutation(async ({ ctx, input }) => {
       const v = await pjViewer(ctx, input.organizationId);
       return (await import("./work/pjDaily")).sendFeedback(input.organizationId, v, input.taskId, input.body, pjActor(ctx));

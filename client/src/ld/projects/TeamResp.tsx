@@ -4,6 +4,7 @@ import { ErrorLine } from "../ui";
 import { zoneName } from "../meta";
 import { EhrSetup } from "./EhrSetup";
 import { TeamDash } from "./TeamDash";
+import { RespPage, TeamHistory } from "./TeamHistory";
 import type { Outputs } from "../types";
 
 /**
@@ -102,7 +103,7 @@ function Days({ value, onChange }: { value: number[]; onChange?: (d: number[]) =
 const toDraft = (r: Section["rows"][number]): Draft => ({ key: `t${r.taskId}`, home: r.userId, orgId: r.orgId, taskId: r.taskId, name: r.name, userId: r.userId, goalType: r.goalType as GoalType, count: r.count, source: (r.source as Draft["source"]) ?? null, days: r.days, dueBy: r.dueBy, remindAt: r.remindAt, tell: r.tell as Tell });
 const same = (a: Draft, b: Draft) => JSON.stringify({ ...a, key: 0, home: 0 }) === JSON.stringify({ ...b, key: 0, home: 0 });
 
-export function TeamRespPage({ orgId }: { orgId: number }) {
+export function TeamRespPage({ orgId, onOpenTask, onOpenList }: { orgId: number; onOpenTask: (id: number) => void; onOpenList?: (listId: number) => void }) {
   const utils = trpc.useUtils();
   // Only the workspace that is open: each business keeps its own responsibilities.
   const q = trpc.pj.team.useQuery({ organizationId: orgId }, { refetchInterval: 60_000 });
@@ -111,7 +112,11 @@ export function TeamRespPage({ orgId }: { orgId: number }) {
   const [adding, setAdding] = React.useState(false);
   const [extra, setExtra] = React.useState<{ orgId: number; userId: number }[]>([]);
   const [addPerson, setAddPerson] = React.useState(false);
-  const [tab, setTab] = React.useState<"dash" | "resp">("dash");
+  const [tab, setTab] = React.useState<"dash" | "resp" | "hist">("dash");
+  // A responsibility's own page (its history, log and settings), opened from its name anywhere here.
+  const [page, setPage] = React.useState<number | null>(null);
+  const [histPerson, setHistPerson] = React.useState<number | null>(null);
+  React.useEffect(() => { setPage(null); setHistPerson(null); }, [orgId]);
   const d = q.data;
   if (!d)
     return (
@@ -120,6 +125,10 @@ export function TeamRespPage({ orgId }: { orgId: number }) {
         {q.isLoading && <p className="ld-muted">Loading</p>}
       </div>
     );
+  if (page !== null) {
+    const w = d.workspaces.find((x) => x.orgId === orgId);
+    return <RespPage orgId={orgId} taskId={page} people={w?.people ?? []} goalOptions={goalOptions(w?.sources ?? [])} onBack={() => setPage(null)} onOpenTask={onOpenTask} onOpenList={onOpenList} />;
+  }
   const ws = (orgId: number) => d.workspaces.find((w) => w.orgId === orgId)!;
   const personName = (orgId: number, id: number) => ws(orgId)?.people.find((p) => p.id === id)?.name ?? "Team member";
   // Sections: everyone with a responsibility, plus anyone added on this visit.
@@ -167,10 +176,12 @@ export function TeamRespPage({ orgId }: { orgId: number }) {
         <div className="tp-tabs rs-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "dash"} className={tab === "dash" ? "on" : ""} onClick={() => setTab("dash")}>Dashboard</button>
           <button type="button" role="tab" aria-selected={tab === "resp"} className={tab === "resp" ? "on" : ""} onClick={() => setTab("resp")}>Responsibilities</button>
+          <button type="button" role="tab" aria-selected={tab === "hist"} className={tab === "hist" ? "on" : ""} onClick={() => setTab("hist")}>History</button>
         </div>
       )}
       <ErrorLine error={save.error} />
-      {tab === "dash" && !editing && <TeamDash orgId={orgId} />}
+      {tab === "dash" && !editing && <TeamDash orgId={orgId} onOpenResp={setPage} onPerson={(id) => { setHistPerson(id); setTab("hist"); }} />}
+      {tab === "hist" && !editing && <TeamHistory orgId={orgId} person={histPerson} onPerson={setHistPerson} onOpenTask={onOpenTask} onOpenResp={setPage} />}
       {(tab === "resp" || editing) && (
       <>
       {!editing && <EhrSetup orgId={orgId} />}
@@ -187,7 +198,7 @@ export function TeamRespPage({ orgId }: { orgId: number }) {
           <section key={`${s.orgId}:${s.userId}`} className="rs-card" aria-label={s.name}>
             <div className="rs-person">
               <span className="rs-av" style={{ background: color(i) }}>{initials(s.name)}</span>
-              <span className="rs-who"><b>{s.name}</b><span>{s.meta}</span></span>
+              <span className="rs-who">{editing ? <b>{s.name}</b> : <button type="button" className="hs-link" onClick={() => { setHistPerson(s.userId); setTab("hist"); }}>{s.name}</button>}<span>{s.meta}</span></span>
               {!editing && s.total > 0 && (
                 <span className="rs-today">Today {s.done} of {s.total}<span className="rs-bar"><i style={{ width: `${Math.round((s.done / s.total) * 100)}%` }} /></span></span>
               )}
@@ -200,13 +211,13 @@ export function TeamRespPage({ orgId }: { orgId: number }) {
                     <tbody>
                       {rows.map((r) => (
                         <tr key={r.taskId}>
-                          <td><b>{r.name}</b></td>
+                          <td><button type="button" className="hs-link" onClick={() => setPage(r.taskId)}>{r.name}</button></td>
                           <td>{unitWord({ goalType: r.goalType as GoalType, count: r.count, source: (r.source as Draft["source"]) ?? null })}</td>
                           <td>{needsText(r, w.sources)}</td>
                           <td>{daysText(r.days)}</td>
                           <td>{clock(r.dueBy)}</td>
                           <td>{clock(r.remindAt)}</td>
-                          <td><span className={`rs-st ${r.state}`}>{r.today}{r.state === "done" ? " ✓" : ""}</span></td>
+                          <td><button type="button" className={`hs-mark rs-st ${r.state}`} aria-label={`${r.name}: ${r.today}. Open the task.`} onClick={() => onOpenTask(r.taskId)}>{r.today}{r.state === "done" ? " ✓" : ""}</button></td>
                         </tr>
                       ))}
                     </tbody>

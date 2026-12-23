@@ -277,7 +277,7 @@ export default function Projects() {
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
-  const refresh = () => Promise.all([utils.pj.view.invalidate(), utils.pj.tree.invalidate(), utils.pj.task.invalidate(), utils.pj.me.invalidate(), utils.pj.views.invalidate(), utils.pj.overview.invalidate(), utils.pj.home.invalidate(), utils.pj.homeMore.invalidate(), utils.pj.aiTeam.invalidate()]);
+  const refresh = () => Promise.all([utils.pj.team.invalidate(), utils.pj.teamHistory.invalidate(), utils.pj.teamResp.invalidate(), utils.pj.teamDay.invalidate(), utils.pj.view.invalidate(), utils.pj.tree.invalidate(), utils.pj.task.invalidate(), utils.pj.me.invalidate(), utils.pj.views.invalidate(), utils.pj.overview.invalidate(), utils.pj.home.invalidate(), utils.pj.homeMore.invalidate(), utils.pj.aiTeam.invalidate()]);
   const data = v.data;
   const tasks = React.useMemo(() => {
     if (!data) return [];
@@ -696,7 +696,7 @@ export default function Projects() {
         ) : where.scope === "sidebar" ? (
           <SidebarPage orgId={currentOrgId} onDone={() => pick({ scope: "home" })} />
         ) : where.scope === "team" ? (
-          <div className="gp-canvas" style={{ display: "block" }}><TeamRespPage orgId={currentOrgId} /></div>
+          <div className="gp-canvas" style={{ display: "block" }}><TeamRespPage orgId={currentOrgId} onOpenTask={(id) => { setTaskId(id); setTaskFull(true); }} onOpenList={(listId) => pick({ scope: "activity", listId })} /></div>
         ) : where.scope === "ai" ? (
           <div className="gp-canvas" style={{ display: "block" }}><AiTeamPage orgId={currentOrgId} onOpenTask={(id) => { setTaskId(id); setTaskFull(true); }} /></div>
         ) : where.scope === "activity" ? (

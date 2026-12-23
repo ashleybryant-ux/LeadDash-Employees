@@ -59,7 +59,7 @@ function Chart({ d, people, color }: { d: Dash; people: Person[]; color: (key: s
 }
 
 /** A person's tasks today. A LeadDash EHR task with items opens in place to list them. */
-function Tasks({ p }: { p: Person }) {
+function Tasks({ p, onOpenResp }: { p: Person; onOpenResp?: (taskId: number) => void }) {
   const [open, setOpen] = React.useState<string | null>(null);
   const hasEhr = p.tasks.some((t) => t.ehr);
   const items = trpc.pj.ehrItems.useQuery({ organizationId: p.orgId }, { enabled: hasEhr, refetchInterval: 60_000 });
@@ -76,7 +76,7 @@ function Tasks({ p }: { p: Person }) {
             return (
               <React.Fragment key={n}>
                 <tr className={on ? "open" : ""}>
-                  <td><b>{t.name}</b></td><td>{t.due}</td><td>{t.startedAt ? at(t.startedAt) : ""}</td><td>{t.completedAt ? at(t.completedAt) : ""}</td><td><span className={`rs-st ${t.state}`}>{t.text}</span></td><td>{t.detail}</td>
+                  <td>{t.taskId && onOpenResp ? <button type="button" className="hs-link" onClick={() => onOpenResp(t.taskId!)}>{t.name}</button> : <b>{t.name}</b>}</td><td>{t.due}</td><td>{t.startedAt ? at(t.startedAt) : ""}</td><td>{t.completedAt ? at(t.completedAt) : ""}</td><td><span className={`rs-st ${t.state}`}>{t.text}</span></td><td>{t.detail}</td>
                   {hasEhr && <td className="rs-dact">{t.ehr && <button type="button" className="ld-btn" aria-expanded={on} onClick={() => setOpen(on ? null : id)}>{on ? "Close" : "Open"}</button>}</td>}
                 </tr>
                 {on && (
@@ -121,7 +121,7 @@ function Tasks({ p }: { p: Person }) {
   );
 }
 
-export function TeamDash({ orgId }: { orgId: number }) {
+export function TeamDash({ orgId, onOpenResp, onPerson }: { orgId: number; onOpenResp?: (taskId: number) => void; onPerson?: (userId: number) => void }) {
   const [range, setRange] = React.useState<Range>("week");
   const [who, setWho] = React.useState("");
   const [open, setOpen] = React.useState<string | null>(null);
@@ -180,7 +180,7 @@ export function TeamDash({ orgId }: { orgId: number }) {
                       <td>
                         <span className="ld-row">
                           <span className="rs-av" style={{ background: AV_COLORS[i % AV_COLORS.length] }}>{initials(p.name)}</span>
-                          <span><b>{p.name}</b><br />{p.orgName}</span>
+                          <span>{onPerson ? <button type="button" className="hs-link" onClick={() => onPerson(p.userId)}>{p.name}</button> : <b>{p.name}</b>}<br />{p.orgName}</span>
                         </span>
                       </td>
                       <td>{p.today.total ? <><span className="rs-dmini"><i style={{ width: `${Math.round((p.today.done / p.today.total) * 100)}%` }} /></span><b>{p.today.done} of {p.today.total}</b></> : "Nothing due"}</td>
@@ -192,7 +192,7 @@ export function TeamDash({ orgId }: { orgId: number }) {
                     {on && (
                       <tr className="rs-dexp">
                         <td colSpan={ranged ? 6 : 4}>
-                          <Tasks p={p} />
+                          <Tasks p={p} onOpenResp={onOpenResp} />
                         </td>
                       </tr>
                     )}
