@@ -62,9 +62,15 @@ function NoWorkspace() {
 function Router() {
   const { organizations, isLoading, currentOrg, chatOnly, currentOrgId, switchOrganization } = useTenant();
   // Opened from LeadDash EHR with ?org=<id>: that workspace, not the one last used.
+  // It is used once and then taken out of the address, so picking another workspace afterwards stays picked.
   useEffect(() => {
-    const wanted = Number(new URLSearchParams(window.location.search).get("org") || 0);
-    if (wanted && wanted !== currentOrgId && organizations.some((o) => o.id === wanted)) switchOrganization(wanted);
+    const q = new URLSearchParams(window.location.search);
+    const wanted = Number(q.get("org") || 0);
+    if (!wanted || !organizations.length) return;
+    if (wanted !== currentOrgId && organizations.some((o) => o.id === wanted)) switchOrganization(wanted);
+    q.delete("org");
+    const rest = q.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
   }, [organizations, currentOrgId, switchOrganization]);
   if (isLoading) return <Spinner />;
   if (organizations.length === 0) return <NoWorkspace />;
