@@ -128,7 +128,11 @@ export async function saveSettings(orgId: number, input: { userId: number | null
 // ==========================================
 
 /** `done` sets a line aside (for today, or for good where nothing in LeadDash EHR will clear it); `remove` takes it off the list for good. */
-export type Line = { id: string; title: string; sub: string; alert: string | null; url: string; open: string; done: string | null; remove: boolean; group: string | null };
+export type Line = {
+  id: string; title: string; sub: string; alert: string | null; url: string; open: string; done: string | null; remove: boolean; group: string | null;
+  /** What the person can do on the line without leaving it ("Check Now", "Send Reminder"), and what doing it today came back with. */
+  act: string | null; did: string | null;
+};
 export type Sched = { label: string; rows: { time: string; text: string; gap: boolean }[] };
 export type Ask = { at: string; by: string; answer: "move" | "leave" | null; answeredAt: string | null; reach: { id: string; title: string; sub: string; done: boolean }[] };
 export type Card = {
@@ -233,7 +237,10 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
     extra = { ...extra, manual, canComplete: key !== "calendar" && !auto && !manual };
     cards.push({ key, name: CARD_NAMES[key], meta: "LeadDash EHR", due, dueText: clock(due), late: !done && hm >= due, done, count: lines.length, label: LABELS[key], lines, note: null, sched: null, ask: null, canAsk: false, watchName: watch ? first(watch.name) : null, section: "today", manual: false, canComplete: false, startedAt: started[key] ?? null, ...extra });
   };
-  const line = (id: string, title: string, sub: (string | null | false)[], url: string, open: string, x: Partial<Line> = {}): Line => ({ id, title, sub: sub.filter(Boolean).join(" · "), alert: null, url, open, done: "Done", remove: true, group: null, ...x });
+  const line = (id: string, title: string, sub: (string | null | false)[], url: string, open: string, x: Partial<Line> = {}): Line => ({ id, title, sub: sub.filter(Boolean).join(" · "), alert: null, url, open, done: "Done", remove: true, group: null, act: null, did: null, ...x });
+
+  // What was done from a line today, by card and line.
+  const did = new Map(db.work.settingsLike(orgId, `ehrday:did:${today}:`).map((r) => [r.key.slice(`ehrday:did:${today}:`.length), r.value ?? ""] as [string, string]));
 
   // 1. Today's sessions to charge; on a Friday, Saturday's and Sunday's too.
   const chargeDays = [today, ...(friday ? [addDaysYmd(today, 1), addDaysYmd(today, 2)] : [])];
@@ -257,7 +264,7 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
     if (s.benefits) return true;
     return !s.lastChecked || s.lastChecked < stale;
   });
-  add("benefits", toCheck.map((s) => line(s.patientId, `Check benefits for ${name(s)}`, [`Session ${fmtYmd(s.day)}`, s.payer, !s.benefits && (s.lastChecked ? `Last checked ${fmtYmd(s.lastChecked)}` : "Never checked")], s.insuranceUrl, "Open Client", { alert: s.benefits })), { note: "A line checks off when the check is run in LeadDash EHR." });
+  add("benefits", toCheck.map((s) => line(s.patientId, `Check benefits for ${name(s)}`, [`Session ${fmtYmd(s.day)}`, s.payer, !s.benefits && (s.lastChecked ? `Last checked ${fmtYmd(s.lastChecked)}` : "Never checked")], s.insuranceUrl, "Open Client", { alert: s.benefits, act: "Check Now", did: did.get(`benefits:${s.patientId}`) ?? null })), { note: "A line checks off when the check is run." });
 
   // 5. Paperwork still out, soonest session first.
   const nextBy = new Map<string, string>();
@@ -265,7 +272,7 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
   const forms = snap.paperwork
     .map((f) => ({ f, next: nextBy.get(clientOf(f.url)) ?? null }))
     .sort((a, b) => (a.next ?? "9999").localeCompare(b.next ?? "9999") || b.f.daysOut - a.f.daysOut);
-  add("paperwork", forms.map(({ f, next }) => line(f.id, `Follow up with ${name(f)}`, [formName(f), `Sent ${fmtYmd(f.sent)}`, `${f.daysOut} ${f.daysOut === 1 ? "day" : "days"} out`, next && `Session ${fmtYmd(next)}`], f.url, "Open Client", { done: "Followed Up" })), { note: "Soonest session first. A line checks off when the form is finished." });
+  add("paperwork", forms.map(({ f, next }) => line(f.id, `Follow up with ${name(f)}`, [formName(f), `Sent ${fmtYmd(f.sent)}`, `${f.daysOut} ${f.daysOut === 1 ? "day" : "days"} out`, next && `Session ${fmtYmd(next)}`], f.url, "Open Client", { done: "Followed Up", act: "Send Reminder", did: did.get(`paperwork:${f.id}`) ?? null })), { note: "Soonest session first. A line checks off when the form is finished." });
 
   // 6. No Show and Late Cancellation fees.
   add("fees", desk.fees.map((f) => line(f.id, `Charge ${f.kind === "No Show" ? "no show" : "late cancel"} fee for ${name(f)}`, [f.kind, `Session ${fmtYmd(f.dos)}`, `Fee ${money(f.cents)}`, f.card], f.url, "Open Client", { alert: f.card ? null : "No card on file" })), { note: "A line checks off when the fee is paid." });
@@ -332,6 +339,41 @@ function must(ok: unknown, message: string): asserts ok {
 }
 
 /** "Followed Up" or "Handled" on a line. */
+/**
+ * Check Now and Send Reminder on a line (2026-12-23): the work is done in
+ * LeadDash EHR as the person signed in here, and what came back stays on the
+ * line for the day. The client is taken from the last read, never from what
+ * the screen sent, and only the person the tasks are assigned to, or an owner
+ * or admin, may press it.
+ */
+export async function doLine(orgId: number, user: { id: number; email: string; name: string }, manager: boolean, card: "benefits" | "paperwork", id: string, now = new Date()) {
+  const cfg = configOf(orgId);
+  if (cfg.userId !== user.id && !manager) throw new TRPCError({ code: "FORBIDDEN", message: "These tasks are assigned to someone else." });
+  const ehr = await import("../ehr");
+  const snap = ehr.snapshotOf(orgId)?.data;
+  if (!snap) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "LeadDash EHR has not been read yet." });
+  const tz = await zoneOf(orgId);
+  const today = todayYmd(tz, now);
+  const by = { email: user.email, name: user.name };
+  const at = timeIn(now.toISOString(), tz);
+  let text: string;
+  if (card === "benefits") {
+    if (!(snap.desk?.sessions ?? []).some((s) => s.patientId === id)) throw new TRPCError({ code: "NOT_FOUND", message: "That client is not on the list anymore." });
+    const r = (await ehr.deskAct(orgId, "check-benefits", { id }, by)) as { check?: { status?: string; copayCents?: number | null; deductibleRemainingCents?: number | null } };
+    const c = r.check ?? {};
+    const status = c.status === "active" ? "Coverage active" : c.status === "inactive" ? "Coverage not active" : "Could not confirm coverage";
+    text = [status, typeof c.copayCents === "number" && `Copay ${money(c.copayCents)}`, typeof c.deductibleRemainingCents === "number" && `Deductible left ${money(c.deductibleRemainingCents)}`, `Checked ${at} by ${user.name}`].filter(Boolean).join(" · ");
+  } else {
+    const f = snap.paperwork.find((x) => x.id === id);
+    const patientId = f ? clientOf(f.url) : "";
+    if (!f || !patientId) throw new TRPCError({ code: "NOT_FOUND", message: "That form is not on the list anymore." });
+    await ehr.deskAct(orgId, "remind-paperwork", { id: patientId, assignmentId: f.id }, by);
+    text = `Reminder sent ${at} by ${user.name}`;
+  }
+  db.work.setSetting(orgId, `ehrday:did:${today}:${card}:${id}`, text);
+  return { text };
+}
+
 export async function setLineAside(orgId: number, userId: number, card: CardKey, id: string, now = new Date(), forGood = false) {
   const cfg = configOf(orgId);
   must(cfg.userId === userId || (await managersOf(orgId)).includes(userId), "These tasks belong to someone else.");

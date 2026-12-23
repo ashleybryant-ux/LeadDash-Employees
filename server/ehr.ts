@@ -408,6 +408,27 @@ export async function announce(orgId: number, changes: Changes, tz = "America/Ch
   return notes.length;
 }
 
+/**
+ * A team member's own work from their list (2026-12-23): a benefits check or
+ * a paperwork reminder, run in LeadDash EHR as the person signed in here.
+ * LeadDash EHR matches them to the practice's team by email and refuses
+ * anyone it does not find. No card is charged and no claim is filed this way.
+ */
+export async function deskAct(orgId: number, what: "check-benefits" | "remind-paperwork", body: { id: string; assignmentId?: string }, by: { email: string; name: string }): Promise<Record<string, unknown>> {
+  const c = await connection(orgId);
+  if (!c) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Connect LeadDash EHR on Integrations first." });
+  let raw: Record<string, unknown>;
+  try {
+    raw = ((await tools.postJson(`${settingsOf(c).url}/api/employees/act/${what}`, keyOf(c), { ...body, by: { email: by.email, askedBy: by.name } }, 90_000)) ?? {}) as Record<string, unknown>;
+  } catch (err) {
+    const why = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+    throw new TRPCError({ code: "BAD_REQUEST", message: /answered 404|no action called/i.test(why) ? "LeadDash EHR can't do that yet. It needs its latest update deployed." : why });
+  }
+  // The list changed in LeadDash EHR: read it again, without making the person wait for it.
+  void refresh(orgId).catch(() => null);
+  return raw;
+}
+
 /** Reads one snapshot now, keeps it, and announces what changed. */
 export async function refresh(orgId: number) {
   const c = await connection(orgId);

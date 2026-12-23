@@ -287,4 +287,51 @@ describe("LeadDash EHR tasks on My Day", () => {
     await me.pj.saveEhrSetup({ organizationId: ws.orgId, userId: angela.id, watchUserId: null, times: {} });
     expect(seen().length).toBe(2);
   });
+
+  it("Check Now and Send Reminder are done in LeadDash EHR as the person signed in, and stay on the line for the day", async () => {
+    const snap = base(
+      { toFile: [], fees: [], sessions: [session("a4", "p4", "Tasha Ward", "2026-12-22", "09:00", { lastChecked: "2026-06-02" })] },
+      { paperwork: [{ id: "w2", name: "Tasha Ward", initials: "TW", what: "Intake Questionnaire", sent: "2026-12-14", due: null, status: "sent", daysOut: 7, url: chart("p4", "forms") }] },
+    );
+    const { orgId, angela, other, owner, them } = await setup("ehrday-do", snap);
+    const now = new Date("2026-12-21T16:42:00Z");
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+    const posts: { url: string; body: Record<string, unknown> }[] = [];
+    let answer: unknown = { ok: true, check: { status: "active", copayCents: 3000, deductibleRemainingCents: 0 }, usage: { used: 4, limit: 1000 } };
+    vi.spyOn(ehr.tools, "postJson").mockImplementation(async (url: string, _key: string, body: unknown) => {
+      posts.push({ url, body: body as Record<string, unknown> });
+      if (answer instanceof Error) throw answer;
+      return answer;
+    });
+    const lineOf = async (card: string) => (await day.forHome(orgId, angela.id, "show", new Date()))!.cards.find((c) => c.key === card)!.lines[0];
+    expect(await lineOf("benefits")).toMatchObject({ id: "p4", act: "Check Now", did: null });
+    expect(await lineOf("paperwork")).toMatchObject({ id: "w2", act: "Send Reminder", did: null });
+
+    // Only the person the tasks are assigned to, or an owner or admin, may press it.
+    await expect(caller(other).pj.ehrDo({ organizationId: orgId, card: "benefits", id: "p4" })).rejects.toThrow(/assigned to someone else/);
+    // A client or a form that is not on the list is refused before LeadDash EHR is asked.
+    await expect(them.pj.ehrDo({ organizationId: orgId, card: "benefits", id: "p999" })).rejects.toThrow(/not on the list/);
+    await expect(them.pj.ehrDo({ organizationId: orgId, card: "paperwork", id: "w999" })).rejects.toThrow(/not on the list/);
+    expect(posts).toEqual([]);
+
+    expect(await them.pj.ehrDo({ organizationId: orgId, card: "benefits", id: "p4" })).toEqual({ text: "Coverage active · Copay $30.00 · Deductible left $0.00 · Checked 10:42 AM by Angela St. Ville" });
+    expect(posts[0]).toEqual({ url: "https://api.health.leaddash.io/api/employees/act/check-benefits", body: { id: "p4", by: { email: "angela@ehrday-do.test", askedBy: "Angela St. Ville" } } });
+    expect((await lineOf("benefits")).did).toBe("Coverage active · Copay $30.00 · Deductible left $0.00 · Checked 10:42 AM by Angela St. Ville");
+
+    // The reminder names the client from the last read, never from what the screen sent.
+    answer = { ok: true, sent: 1 };
+    expect(await caller((await db.getUserById(owner.id))!).pj.ehrDo({ organizationId: orgId, card: "paperwork", id: "w2" })).toEqual({ text: "Reminder sent 10:42 AM by Ashley Bryant" });
+    expect(posts[1].url).toBe("https://api.health.leaddash.io/api/employees/act/remind-paperwork");
+    expect(posts[1].body).toMatchObject({ id: "p4", assignmentId: "w2", by: { askedBy: "Ashley Bryant" } });
+    expect((await lineOf("paperwork")).did).toBe("Reminder sent 10:42 AM by Ashley Bryant");
+
+    // What LeadDash EHR refuses is said as it said it, and nothing is kept on the line.
+    answer = new Error("Only someone on this practice's team in LeadDash EHR can do this. Sign in to LeadDash Employees with the email you use in LeadDash EHR.");
+    await db.work.setSetting(orgId, "ehrday:did:2026-12-21:benefits:p4", null);
+    await expect(them.pj.ehrDo({ organizationId: orgId, card: "benefits", id: "p4" })).rejects.toThrow(/Only someone on this practice's team/);
+    expect((await lineOf("benefits")).did).toBeNull();
+    answer = new Error("LeadDash EHR answered 404: There is no action called check-benefits.");
+    await expect(them.pj.ehrDo({ organizationId: orgId, card: "benefits", id: "p4" })).rejects.toThrow(/needs its latest update deployed/);
+    vi.useRealTimers();
+  });
 });

@@ -3692,6 +3692,11 @@ html.ld-next .ld-nextbar .ld-names { display: flex; }
 .gp-eh-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; align-items: center; border: 1px solid var(--ld-line); border-radius: 9px; padding: 8px 10px; font-size: 13.5px; }
 .gp-eh-rows.two > div { grid-template-columns: minmax(0, 1fr) 110px 110px; }
 .gp-eh-rows.three > div { grid-template-columns: minmax(0, 1fr) 110px 110px 110px; }
+/* A line with its own action has four buttons: the words sit above them, and the buttons wrap to fit a narrow card. */
+.gp-eh-rows.four > div { grid-template-columns: repeat(auto-fit, minmax(110px, 118px)); }
+.gp-eh-rows.four > div > span:first-child { grid-column: 1 / -1; }
+.gp-eh-rows.four .ld-btn { width: 100%; }
+.gp-eh-rows small.gp-eh-did { font-weight: 700; }
 .gp-eh-rows b { font-weight: 600; display: block; }
 .gp-eh-rows small { display: block; font-size: 12px; margin-top: 1px; overflow-wrap: anywhere; }
 .gp-eh-rows small i { font-style: normal; color: var(--ld-bad); font-weight: 700; }
@@ -3702,7 +3707,7 @@ html.ld-next .ld-nextbar .ld-names { display: flex; }
 .gp-eh-sched > div.gap { background: #fff4d6; border-color: #e0b64a; color: #000; font-weight: 700; }
 .gp-eh-note { font-size: 12.5px; font-weight: 600; }
 .gp-eh-ans { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--ld-accent-bg); border: 1px solid var(--ld-accent-line); font-weight: 600; }
-@media (max-width: 700px) { .gp-eh-rows > div, .gp-eh-rows.two > div, .gp-eh-rows.three > div { grid-template-columns: minmax(0, 1fr); } .gp-eh-rows .ld-btn { width: 100%; } }
+@media (max-width: 700px) { .gp-eh-rows > div, .gp-eh-rows.two > div, .gp-eh-rows.three > div, .gp-eh-rows.four > div { grid-template-columns: minmax(0, 1fr); } .gp-eh-rows .ld-btn { width: 100%; } }
 
 /* Team Responsibilities (2026-12-18). */
 .rs-page { width: 100%; display: flex; flex-direction: column; gap: 14px; }

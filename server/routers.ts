@@ -2538,6 +2538,11 @@ export const appRouter = router({
       await requireMember(ctx, input.organizationId);
       return (await import("./work/ehrDay")).setLineAside(input.organizationId, ctx.user.id, input.card, input.id, new Date(), input.forGood === true);
     }),
+    /** Check Now or Send Reminder on a line: done in LeadDash EHR as the person signed in here. */
+    ehrDo: protectedProcedure.input(orgInput.extend({ card: z.enum(["benefits", "paperwork"]), id: z.string().min(1).max(200) })).mutation(async ({ ctx, input }) => {
+      const m = await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).doLine(input.organizationId, { id: ctx.user.id, email: ctx.user.email ?? "", name: personName(ctx.user) }, RANK[m.role] >= RANK.admin, input.card, input.id);
+    }),
     /** Start on a task, and the first opening of a LeadDash EHR card: the time each was started. */
     start: protectedProcedure.input(orgInput.extend({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);

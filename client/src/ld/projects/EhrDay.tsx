@@ -37,6 +37,7 @@ function EhrCard({ orgId, c, zone, view, startOpen, onClose }: { orgId: number; 
   const utils = trpc.useUtils();
   const refresh = () => utils.pj.home.invalidate();
   const aside = trpc.pj.ehrLine.useMutation({ onSuccess: refresh });
+  const act = trpc.pj.ehrDo.useMutation({ onSuccess: refresh });
   const ask = trpc.pj.ehrAsk.useMutation({ onSuccess: refresh });
   const reach = trpc.pj.ehrReach.useMutation({ onSuccess: refresh });
   const mark = trpc.pj.ehrCard.useMutation({ onSuccess: refresh });
@@ -83,7 +84,7 @@ function EhrCard({ orgId, c, zone, view, startOpen, onClose }: { orgId: number; 
       <span className="gp-md-name ld-hl">{c.name}</span>
       {c.sched && <Sched days={c.sched} />}
       {c.lines.length > 0 && (
-        <div className={`gp-eh-rows ${c.lines.some((l) => l.remove) ? "three" : c.lines.some((l) => l.done) ? "two" : ""}`}>
+        <div className={`gp-eh-rows ${c.lines.some((l) => l.act) && !view ? "four" : c.lines.some((l) => l.remove) ? "three" : c.lines.some((l) => l.done) ? "two" : ""}`}>
           {c.lines.map((l) => {
             const head = l.group && l.group !== group ? l.group : null;
             group = l.group;
@@ -91,7 +92,13 @@ function EhrCard({ orgId, c, zone, view, startOpen, onClose }: { orgId: number; 
               <React.Fragment key={l.id}>
                 {head && <span className="gp-eh-day">{head}</span>}
                 <div>
-                  <span><b>{l.title}</b><small>{l.sub}{l.alert && <>{l.sub ? " · " : ""}<i>{l.alert}</i></>}</small></span>
+                  <span>
+                    <b>{l.title}</b>
+                    <small>{l.sub}{l.alert && <>{l.sub ? " · " : ""}<i>{l.alert}</i></>}</small>
+                    {l.did && <small className="gp-eh-did">{l.did}</small>}
+                    {act.error && act.variables?.id === l.id && <small><i>{act.error.message}</i></small>}
+                  </span>
+                  {l.act && !view && <button type="button" className="ld-btn p" disabled={act.isPending} onClick={() => act.mutate({ organizationId: orgId, card: c.key as "benefits" | "paperwork", id: l.id })}>{act.isPending && act.variables?.id === l.id ? "Working..." : l.did && c.key === "paperwork" ? "Send Again" : l.did ? "Check Again" : l.act}</button>}
                   <button type="button" className="ld-btn" onClick={() => openEhr(l.url)}>{l.open}</button>
                   {l.done && <button type="button" className="ld-btn" disabled={aside.isPending} onClick={() => aside.mutate({ organizationId: orgId, card: c.key as LineCard, id: l.id })}>{l.done}</button>}
                   {l.remove && <button type="button" className="ld-btn danger" disabled={aside.isPending} onClick={() => window.confirm(`Remove "${l.title}" from this list? It won't come back.`) && aside.mutate({ organizationId: orgId, card: c.key as LineCard, id: l.id, forGood: true })}>Remove</button>}
