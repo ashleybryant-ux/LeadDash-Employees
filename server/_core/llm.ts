@@ -209,6 +209,11 @@ export async function generateJson<T>(opts: {
   return parsed as T;
 }
 
+/** Anthropic is called directly only when it is switched on (ANTHROPIC_DIRECT=on) and has a key. */
+export function anthropicOn() {
+  return ENV.anthropicDirect && !!ENV.anthropicKey;
+}
+
 let gatewayReasoningOffUntil = 0;
 /** Reasoning on the gateway: switched on (LLM_REASONING), a key set, and not just refused. Off in tests unless one asks for it. */
 export function gatewayReasoningReady() {
@@ -225,7 +230,7 @@ export function resetGatewayReasoning() { gatewayReasoningOffUntil = 0; }
  */
 export function reasoningReady(clientInfo?: boolean) {
   if (process.env.NODE_ENV === "test") return false;
-  if (!ENV.chatReasoning || !ENV.anthropicKey) return false;
+  if (!ENV.chatReasoning || !anthropicOn()) return false;
   return !clientInfo || carriesClientInfo("anthropic");
 }
 
@@ -235,7 +240,7 @@ export function reasoningReady(clientInfo?: boolean) {
  */
 export function quickReady(clientInfo?: boolean) {
   if (process.env.NODE_ENV === "test") return false;
-  if (!ENV.browserModel || !ENV.anthropicKey) return false;
+  if (!ENV.browserModel || !anthropicOn()) return false;
   return !clientInfo || carriesClientInfo("anthropic");
 }
 
@@ -359,12 +364,26 @@ export function anthropicHeaders(): Record<string, string> {
 
 /** True when the chosen search provider has its key. */
 export function searchReady() {
-  return ENV.searchProvider === "anthropic" ? Boolean(ENV.anthropicKey) : Boolean(ENV.openAiKey);
+  return searchRoute() !== null;
+}
+
+/**
+ * Who runs a web search. Anthropic only when it is switched on; OpenAI when
+ * it is the chosen provider; otherwise Google results read and written up by
+ * the AssemblyAI gateway; OpenAI last, when that is the only key there is.
+ */
+export function searchRoute(): "anthropic" | "openai" | "gateway" | null {
+  if (ENV.searchProvider === "anthropic" && anthropicOn()) return "anthropic";
+  if (ENV.searchProvider === "openai" && ENV.openAiKey) return "openai";
+  if (ENV.serperKey && ENV.assemblyAiKey) return "gateway";
+  if (ENV.openAiKey) return "openai";
+  return null;
 }
 
 /** The model web searches run on, for usage records. */
 export function searchModel() {
-  return ENV.searchProvider === "anthropic" ? ENV.anthropicModel : ENV.openAiSearchModel;
+  const route = searchRoute();
+  return route === "anthropic" ? ENV.anthropicModel : route === "gateway" ? ENV.llmModel : ENV.openAiSearchModel;
 }
 
 type SearchOpts = {
@@ -386,11 +405,7 @@ type Found = { text: string; queries: string[]; sources: Map<string, string>; us
  */
 export async function searchJson<T>(opts: SearchOpts): Promise<SearchResult<T>> {
   if (!searchReady()) {
-    throw new AiNotConfiguredError(
-      ENV.searchProvider === "anthropic"
-        ? "Web search is not set up yet: ANTHROPIC_API_KEY is missing on the server."
-        : "Web search is not set up yet: OPENAI_API_KEY is missing on the server."
-    );
+    throw new AiNotConfiguredError("Web search is not set up yet: SERPER_API_KEY (Google results) or OPENAI_API_KEY is missing on the server.");
   }
   const maxUses = opts.maxUses ?? ENV.searchMaxUses;
   const system =
@@ -400,10 +415,12 @@ export async function searchJson<T>(opts: SearchOpts): Promise<SearchResult<T>> 
     "\nWhen you are done searching, reply with one JSON object that matches this schema, wrapped in <json></json> tags, and nothing after it:\n" +
     JSON.stringify(opts.schema);
 
-  const found = ENV.searchProvider === "anthropic" ? await searchAnthropic(system, opts, maxUses) : await searchOpenAi(system, opts);
+  const route = searchRoute();
+  const found = route === "anthropic" ? await searchAnthropic(system, opts, maxUses) : route === "gateway" ? await searchGateway(opts, maxUses) : await searchOpenAi(system, opts);
   const model = searchModel();
   const { used } = found;
-  await recordSearch(model, used.input, used.output, used.searches, used.cacheRead);
+  /* The gateway's own calls are already counted as they are made; only its searches are added here. */
+  await recordSearch(model, route === "gateway" ? 0 : used.input, route === "gateway" ? 0 : used.output, used.searches, used.cacheRead);
 
   let parsed = extractJson(found.text);
   if (parsed === undefined) {
@@ -420,8 +437,50 @@ export async function searchJson<T>(opts: SearchOpts): Promise<SearchResult<T>> 
     data: parsed as T,
     queries: found.queries,
     sources: Array.from(found.sources, ([url, title]) => ({ url, title })),
-    costUsd: tokenCost(model, used.input, used.output, used.cacheRead) + used.searches * SEARCH_PRICE,
+    costUsd: tokenCost(model, used.input, used.output, used.cacheRead) + used.searches * (route === "gateway" ? GOOGLE_PRICE : SEARCH_PRICE),
   };
+}
+
+/** About $1 per 1,000 Google result pages. */
+const GOOGLE_PRICE = 0.001;
+
+/**
+ * Web search with no search-capable model (2026-12-23): the gateway writes
+ * the searches, Google results come back through Serper, the top pages are
+ * read, and the gateway writes the answer from those notes alone. Nothing
+ * here carries client information: the same rule as every other search.
+ */
+async function searchGateway(opts: SearchOpts, maxUses: number): Promise<Found> {
+  const { googleSearch } = await import("./google");
+  const { fetchWebpage } = await import("../employees/files");
+  const today = new Date().toISOString().slice(0, 10);
+  const planned = await generateJson<{ queries: string[] }>({
+    system: `You plan web searches. Today's date is ${today}. Write the Google searches that would find what the task needs: specific, different from one another, no more than ${Math.max(1, Math.min(maxUses, 6))}.`,
+    prompt: `${opts.system}\n\nTask:\n${opts.prompt}`.slice(0, 12_000),
+    schemaName: "search_plan",
+    schema: { type: "object", properties: { queries: { type: "array", items: { type: "string" } } }, required: ["queries"], additionalProperties: false },
+    maxTokens: 800,
+  });
+  const queries = (planned.queries ?? []).map((q) => String(q).trim()).filter(Boolean).slice(0, Math.max(1, Math.min(maxUses, 6)));
+  const results = await googleSearch(queries, 8);
+  const sources = new Map<string, string>();
+  for (const r of results) sources.set(r.url, r.title || r.url);
+  /* The first few pages are read in full; the rest are known by their title and snippet. */
+  const read = await Promise.all(results.slice(0, 6).map(async (r) => {
+    try { const page = await fetchWebpage(r.url); return { url: r.url, text: String(page.text || "").replace(/\s+/g, " ").slice(0, 5000) }; } catch { return { url: r.url, text: "" }; }
+  }));
+  const pageText = new Map(read.map((p) => [p.url, p.text]));
+  const notes = results.map((r, i) => `[${i + 1}] ${r.title}\nURL: ${r.url}\nSearch: ${r.query}\nSnippet: ${r.snippet}${pageText.get(r.url) ? `\nPage: ${pageText.get(r.url)}` : ""}`).join("\n\n");
+  const text = results.length
+    ? await generateText({
+        system: opts.system + `\n\nToday's date is ${today}.\nAnswer only from the search notes below, never from memory. Every item must carry the exact URL of the page it came from, copied from the notes. If the notes do not hold something, leave it out.` +
+          "\nReply with one JSON object that matches this schema, wrapped in <json></json> tags, and nothing after it:\n" + JSON.stringify(opts.schema),
+        prompt: `${opts.prompt}\n\nSEARCH NOTES\n${notes}`.slice(0, 120_000),
+        maxTokens: opts.maxTokens ?? 8000,
+        timeoutMs: 240_000,
+      })
+    : "<json>{}</json>";
+  return { text, queries, sources, used: { input: 0, output: 0, cacheRead: 0, searches: queries.length } };
 }
 
 /** OpenAI Responses API with its web_search tool. One request; the tool runs server-side. */
@@ -532,8 +591,27 @@ async function searchAnthropic(system: string, opts: SearchOpts, maxUses: number
  * setting, outfit, pose, expression, framing and what it suits (headshot,
  * website banner, speaker one-sheet, social post). Empty when the Anthropic key is off.
  */
+/** One question about one or more pictures, on the gateway (the usual image parts of a chat request). */
+async function gatewayLook(images: { buf: Buffer; mime: string }[], question: string, maxTokens: number): Promise<string> {
+  const content = [
+    ...images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mime};base64,${im.buf.toString("base64")}` } })),
+    { type: "text", text: question },
+  ];
+  return String(await callGateway({ messages: [{ role: "user", content }], max_tokens: maxTokens }, 60_000)).trim();
+}
+
+const DESCRIBE_PHOTO = "Describe this photo in one or two plain sentences for a marketing team choosing images: the setting, what the person is wearing, pose and expression, portrait or landscape framing, and what it would suit (headshot, website banner, speaker one-sheet, social post). No preamble.";
+const SAME_PERSON = "Is the person in the first photo the same person as in the second photo? Clothes, hair styling and lighting may differ. Answer with one word: yes, no, or unsure.";
+
 export async function describeImage(buf: Buffer, mime: string): Promise<string> {
-  if (!ENV.anthropicKey || process.env.NODE_ENV === "test") return "";
+  if (process.env.NODE_ENV === "test") return "";
+  if (!anthropicOn()) {
+    if (!ENV.assemblyAiKey) return "";
+    return gatewayLook([{ buf, mime }], DESCRIBE_PHOTO, 300).then((t) => t.slice(0, 1000)).catch((err) => {
+      console.warn(`[ai] reading a photo on the gateway failed: ${(err as Error).message.slice(0, 200)}`);
+      return "";
+    });
+  }
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: anthropicHeaders(),
@@ -563,7 +641,16 @@ export async function describeImage(buf: Buffer, mime: string): Promise<string> 
 
 /** Whether two photos show the same person (a twin's video and its consent recording). Null when it can't be told. */
 export async function compareFaces(a: Buffer, b: Buffer): Promise<boolean | null> {
-  if (!ENV.anthropicKey || process.env.NODE_ENV === "test") return null;
+  if (process.env.NODE_ENV === "test") return null;
+  if (!anthropicOn()) {
+    if (!ENV.assemblyAiKey) return null;
+    const said = await gatewayLook([{ buf: a, mime: "image/jpeg" }, { buf: b, mime: "image/jpeg" }], SAME_PERSON, 20).catch((err) => {
+      console.warn(`[ai] comparing two photos on the gateway failed: ${(err as Error).message.slice(0, 200)}`);
+      return "";
+    });
+    const word = said.toLowerCase();
+    return word.startsWith("yes") ? true : word.startsWith("no") ? false : null;
+  }
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: anthropicHeaders(),

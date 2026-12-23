@@ -1,5 +1,5 @@
 import { ENV } from "../_core/env";
-import { anthropicHeaders } from "../_core/llm";
+import { anthropicHeaders, anthropicOn } from "../_core/llm";
 
 /**
  * Reads the text out of the files people upload and the files hosts post
@@ -68,7 +68,8 @@ async function readPdf(buf: Buffer): Promise<ReadResult> {
   const text = pages.map((p, i) => `[Page ${i + 1}]\n${p.trim()}`).join("\n\n");
   const letters = pages.join("").replace(/\s/g, "").length;
   const perPage = letters / Math.max(1, pages.length);
-  if (perPage < 80 && ENV.anthropicKey && buf.length <= 30_000_000 && pages.length <= 100) {
+  /* A scan is read from its picture only when Anthropic is switched on: the gateway takes photos, not PDF pages. */
+  if (perPage < 80 && anthropicOn() && buf.length <= 30_000_000 && pages.length <= 100) {
     const scanned = await readPdfImages(buf).catch((err) => {
       console.warn("[docs] reading scanned PDF failed:", (err as Error).message);
       return null;

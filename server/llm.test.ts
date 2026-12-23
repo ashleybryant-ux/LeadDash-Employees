@@ -5,13 +5,19 @@ process.env.ANTHROPIC_API_KEY = "test-anthropic";
 process.env.OPENAI_API_KEY = "test-openai";
 
 const { ENV } = await import("./_core/env");
-const { generateJson, searchJson, searchReady, extractJson } = await import("./_core/llm");
+const { generateJson, searchJson, searchReady, searchRoute, anthropicOn, extractJson } = await import("./_core/llm");
+
+/* These tests are about the Anthropic route itself, so it is switched on here;
+ * the server leaves it off unless ANTHROPIC_DIRECT=on (see the last tests). */
+ENV.anthropicDirect = true;
 
 afterEach(() => {
   vi.unstubAllGlobals();
   ENV.searchProvider = "anthropic";
   ENV.openAiKey = "test-openai";
   ENV.anthropicKey = "test-anthropic";
+  ENV.anthropicDirect = true;
+  ENV.serperKey = "";
 });
 
 describe("AI request plumbing", () => {
@@ -112,12 +118,74 @@ describe("AI request plumbing", () => {
   it("says which key is missing for the chosen search provider", async () => {
     expect(ENV.searchProvider).toBe("anthropic");
     ENV.anthropicKey = "";
-    expect(searchReady()).toBe(false);
-    await expect(searchJson({ system: "s", prompt: "p", schemaName: "g", schema: {} })).rejects.toThrow(/ANTHROPIC_API_KEY/);
-    ENV.searchProvider = "openai";
-    expect(searchReady()).toBe(true);
     ENV.openAiKey = "";
-    await expect(searchJson({ system: "s", prompt: "p", schemaName: "g", schema: {} })).rejects.toThrow(/OPENAI_API_KEY/);
+    expect(searchReady()).toBe(false);
+    await expect(searchJson({ system: "s", prompt: "p", schemaName: "g", schema: {} })).rejects.toThrow(/SERPER_API_KEY.*OPENAI_API_KEY/);
+    ENV.searchProvider = "openai";
+    ENV.openAiKey = "test-openai";
+    expect(searchReady()).toBe(true);
+  });
+
+  it("Anthropic is never called unless it is switched on, even with a key set", async () => {
+    ENV.anthropicDirect = false;
+    expect(anthropicOn()).toBe(false);
+    /* Search goes to OpenAI when that is the only other key, and to Google results read by the gateway when Serper is set. */
+    expect(searchRoute()).toBe("openai");
+    ENV.serperKey = "test-serper";
+    expect(searchRoute()).toBe("gateway");
+    ENV.searchProvider = "openai";
+    expect(searchRoute()).toBe("openai");
+    ENV.searchProvider = "anthropic";
+    ENV.openAiKey = "";
+    ENV.serperKey = "";
+    expect(searchRoute()).toBe(null);
+    /* A decision asked for with reasoning runs on the gateway, and nothing is sent to Anthropic. */
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+    }));
+    const out = await generateJson<{ ok: boolean }>({ system: "s", prompt: "p", schemaName: "x", schema: { type: "object" }, reason: true, quick: true });
+    expect(out.ok).toBe(true);
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.every((u) => u.startsWith("https://llm-gateway.assemblyai.com/"))).toBe(true);
+    ENV.anthropicDirect = true;
+    expect(anthropicOn()).toBe(true);
+    ENV.anthropicKey = "";
+    expect(anthropicOn()).toBe(false);
+  });
+
+  it("with Anthropic off, a search is planned and written up on the gateway, and no other AI provider is called", async () => {
+    ENV.anthropicDirect = false;
+    ENV.serperKey = "test-serper";
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"queries":["grants oklahoma 2027","mental health grants"]}' } }] }), { status: 200 });
+    }));
+    const out = await searchJson<{ opportunities?: unknown[] }>({ system: "s", prompt: "find grants", schemaName: "g", schema: { type: "object" }, maxUses: 4 });
+    expect(out.queries).toEqual(["grants oklahoma 2027", "mental health grants"]);
+    /* Google results are off in tests, so nothing was found and nothing is made up. */
+    expect(out.data).toEqual({});
+    expect(out.sources).toEqual([]);
+    expect(urls.every((u) => u.startsWith("https://llm-gateway.assemblyai.com/"))).toBe(true);
+    /* Two Google result pages at about $1 per 1,000. */
+    expect(out.costUsd).toBeCloseTo(0.002, 6);
+  });
+
+  it("the server leaves the Anthropic route off unless ANTHROPIC_DIRECT=on", async () => {
+    const fs = await import("node:fs");
+    const env = fs.readFileSync(new URL("./_core/env.ts", import.meta.url), "utf8");
+    expect(env).toContain('anthropicDirect: (process.env.ANTHROPIC_DIRECT || "off").toLowerCase() === "on"');
+    /* Every direct call sits behind the switch: no file reads the key by itself. */
+    const llm = fs.readFileSync(new URL("./_core/llm.ts", import.meta.url), "utf8");
+    const uses = llm.split("\n").filter((l) => l.includes("ENV.anthropicKey"));
+    expect(uses.length).toBe(3);
+    for (const f of ["./playbook.ts", "./employees/docs.ts"]) {
+      const src = fs.readFileSync(new URL(f, import.meta.url), "utf8");
+      expect(src).not.toContain("ENV.anthropicKey");
+      expect(src).toContain("anthropicOn()");
+    }
   });
 
   it("collects search queries and sources, resumes a paused turn, and reads the tagged JSON", async () => {

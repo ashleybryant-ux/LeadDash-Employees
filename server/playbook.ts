@@ -21,7 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Express, Request, Response } from "express";
 import { ENV } from "./_core/env";
-import { anthropicHeaders, extractJson } from "./_core/llm";
+import { anthropicHeaders, anthropicOn, extractJson, generateText } from "./_core/llm";
 import { fetchWebpage } from "./employees/files";
 import { tokenCost } from "./usage";
 
@@ -329,7 +329,8 @@ async function readUrl(raw: string, chars = 3500) {
 }
 
 async function callModel(system: string, prompt: string) {
-  if (!ENV.anthropicKey) throw new Error("ANTHROPIC_API_KEY is missing");
+  /* On the AssemblyAI gateway unless Anthropic is switched on (2026-12-23). */
+  if (!anthropicOn()) return generateText({ system, prompt, maxTokens: 3000, temperature: 0.5, timeoutMs: 90_000 });
   const send = (withTemp: boolean) =>
     fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",

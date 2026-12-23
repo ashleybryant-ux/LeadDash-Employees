@@ -54,7 +54,15 @@ export const ENV = {
    */
   searchProvider: (process.env.SEARCH_PROVIDER || "anthropic").toLowerCase() === "openai" ? "openai" : "anthropic",
   openAiSearchModel: process.env.OPENAI_SEARCH_MODEL || "gpt-6.1-sol",
-  /** Anthropic key: web search when SEARCH_PROVIDER=anthropic, and reading scanned PDFs and photos. */
+  /**
+   * Anthropic is not called directly unless this is "on" (2026-12-23, the
+   * owner's decision: "dont use anthropic. use assembly"). With it off, the
+   * Anthropic key is never sent anywhere, even when one is set: decisions,
+   * browser steps, playbooks and photo reading run on the AssemblyAI gateway,
+   * and web search runs on Google results read by the gateway.
+   */
+  anthropicDirect: (process.env.ANTHROPIC_DIRECT || "off").toLowerCase() === "on",
+  /** Anthropic key: used only when ANTHROPIC_DIRECT=on. */
   anthropicKey: process.env.ANTHROPIC_API_KEY || "",
   /** Needed only for a personal key (sk-ant-usr-) that is not scoped to one workspace. Looks like wrkspc_... */
   anthropicWorkspaceId: process.env.ANTHROPIC_WORKSPACE_ID || "",
