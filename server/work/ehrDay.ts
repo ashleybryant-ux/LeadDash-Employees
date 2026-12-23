@@ -130,6 +130,8 @@ export async function saveSettings(orgId: number, input: { userId: number | null
 /** `done` sets a line aside (for today, or for good where nothing in LeadDash EHR will clear it); `remove` takes it off the list for good. */
 export type Line = {
   id: string; title: string; sub: string; alert: string | null; url: string; open: string; done: string | null; remove: boolean; group: string | null;
+  /** Whether the person can check the line off themselves, and whether they have today. */
+  check: boolean; checked: boolean;
   /** What the person can do on the line without leaving it ("Check Now", "Send Reminder"), and what doing it today came back with. */
   act: string | null; did: string | null;
 };
@@ -228,16 +230,18 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
   for (const r of db.work.settingsLike(orgId, `ehrday:start:${today}:`)) started[r.key.split(":").pop()!] = r.value;
   const add = (key: CardKey, all: Line[], extra: Partial<Card> = {}) => {
     if (cfg.off.includes(key)) return;
-    // A line a person marked done today, or removed, is off the list.
-    const lines = all.filter((l) => !aside.any(key, l.id));
+    // A removed line is off the list. One checked off today stays, checked, under the ones still to do.
+    const kept = all.filter((l) => !aside.has(key, l.id, true)).map((l) => ({ ...l, checked: l.check && aside.has(key, l.id) }));
+    const lines = [...kept.filter((l) => !l.checked), ...kept.filter((l) => l.checked)];
+    const left = lines.filter((l) => !l.checked).length;
     const due = extra.due ?? cfg.times[key];
     const manual = key !== "calendar" && marked.has(key);
-    const auto = extra.done ?? lines.length === 0;
+    const auto = extra.done ?? left === 0;
     const done = auto || manual;
     extra = { ...extra, manual, canComplete: key !== "calendar" && !auto && !manual };
-    cards.push({ key, name: CARD_NAMES[key], meta: "LeadDash EHR", due, dueText: clock(due), late: !done && hm >= due, done, count: lines.length, label: LABELS[key], lines, note: null, sched: null, ask: null, canAsk: false, watchName: watch ? first(watch.name) : null, section: "today", manual: false, canComplete: false, startedAt: started[key] ?? null, ...extra });
+    cards.push({ key, name: CARD_NAMES[key], meta: "LeadDash EHR", due, dueText: clock(due), late: !done && hm >= due, done, count: left, label: LABELS[key], lines, note: null, sched: null, ask: null, canAsk: false, watchName: watch ? first(watch.name) : null, section: "today", manual: false, canComplete: false, startedAt: started[key] ?? null, ...extra });
   };
-  const line = (id: string, title: string, sub: (string | null | false)[], url: string, open: string, x: Partial<Line> = {}): Line => ({ id, title, sub: sub.filter(Boolean).join(" · "), alert: null, url, open, done: "Done", remove: true, group: null, act: null, did: null, ...x });
+  const line = (id: string, title: string, sub: (string | null | false)[], url: string, open: string, x: Partial<Line> = {}): Line => ({ id, title, sub: sub.filter(Boolean).join(" · "), alert: null, url, open, done: null, remove: true, group: null, check: true, checked: false, act: null, did: null, ...x });
 
   // What was done from a line today, by card and line.
   const did = new Map(db.work.settingsLike(orgId, `ehrday:did:${today}:`).map((r) => [r.key.slice(`ehrday:did:${today}:`.length), r.value ?? ""] as [string, string]));
@@ -245,11 +249,11 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
   // 1. Today's sessions to charge; on a Friday, Saturday's and Sunday's too.
   const chargeDays = [today, ...(friday ? [addDaysYmd(today, 1), addDaysYmd(today, 2)] : [])];
   const toCharge = desk.sessions.filter((s) => chargeDays.includes(s.day) && s.dueCents + s.balanceCents > 0 && !(s.paidTodayCents > 0 && s.paidTodayCents >= s.dueCents)).sort((x, y) => x.start.localeCompare(y.start));
-  add("charge", toCharge.map((s) => line(s.id, `Charge ${name(s)}`, [timeIn(s.start, tz), s.dueCents > 0 && `${s.dueKind === "copay" ? "Copay" : "Self-pay"} ${money(s.dueCents)}`, s.balanceCents > 0 && `Past balance ${money(s.balanceCents)}`, s.card], s.billingUrl, "Open Client", { alert: s.card ? null : "No card on file", group: chargeDays.length > 1 ? `Sessions on ${longDay(s.day)}` : null })), { note: "A line checks off when the payment is recorded.", name: friday ? "Charge Sessions Through Sunday" : CARD_NAMES.charge });
+  add("charge", toCharge.map((s) => line(s.id, `Charge ${name(s)}`, [timeIn(s.start, tz), s.dueCents > 0 && `${s.dueKind === "copay" ? "Copay" : "Self-pay"} ${money(s.dueCents)}`, s.balanceCents > 0 && `Past balance ${money(s.balanceCents)}`, s.card, !!s.paidBeforeCents && !!s.paidBeforeDay && `Paid ${money(s.paidBeforeCents)} on ${fmtYmd(s.paidBeforeDay)}`], s.billingUrl, "Open Client", { alert: s.card ? null : "No card on file", group: chargeDays.length > 1 ? `Sessions on ${longDay(s.day)}` : null })), { note: "A line checks off when the payment is recorded.", name: friday ? "Charge Sessions Through Sunday" : CARD_NAMES.charge });
 
   // 2. Reschedule requests and cancellations from the last seven days, until someone marks each handled.
   const asked = snap.appointments.filter((a) => a.kind === "reschedule_requested" || a.kind === "cancelled");
-  add("resched", asked.map((a) => line(a.id, a.kind === "cancelled" ? `${name(a)} cancelled` : `${name(a)} asked to reschedule`, [a.start && `Session ${fmtYmd(todayYmd(tz, new Date(a.start)))} at ${timeIn(a.start, tz)}`, a.reason && `Reason: ${a.reason.slice(0, 80)}`], a.url, "Open Client", { done: "Handled", remove: false })));
+  add("resched", asked.map((a) => line(a.id, a.kind === "cancelled" ? `${name(a)} cancelled` : `${name(a)} asked to reschedule`, [a.start && `Session ${fmtYmd(todayYmd(tz, new Date(a.start)))} at ${timeIn(a.start, tz)}`, a.reason && `Reason: ${a.reason.slice(0, 80)}`], a.url, "Open Client", { done: "Handled", check: false, remove: false })));
 
   // 3. Claims to file.
   add("file", desk.toFile.map((c) => line(c.id, `File claim for ${name(c)}`, [`Session ${fmtYmd(c.dos)}`, c.payer], c.url, "Open Claims")), { note: "A line checks off when the claim is filed." });
@@ -272,7 +276,7 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
   const forms = snap.paperwork
     .map((f) => ({ f, next: nextBy.get(clientOf(f.url)) ?? null }))
     .sort((a, b) => (a.next ?? "9999").localeCompare(b.next ?? "9999") || b.f.daysOut - a.f.daysOut);
-  add("paperwork", forms.map(({ f, next }) => line(f.id, `Follow up with ${name(f)}`, [formName(f), `Sent ${fmtYmd(f.sent)}`, `${f.daysOut} ${f.daysOut === 1 ? "day" : "days"} out`, next && `Session ${fmtYmd(next)}`], f.url, "Open Client", { done: "Followed Up", act: "Send Reminder", did: did.get(`paperwork:${f.id}`) ?? null })), { note: "Soonest session first. A line checks off when the form is finished." });
+  add("paperwork", forms.map(({ f, next }) => line(f.id, `Follow up with ${name(f)}`, [formName(f), `Sent ${fmtYmd(f.sent)}`, `${f.daysOut} ${f.daysOut === 1 ? "day" : "days"} out`, next && `Session ${fmtYmd(next)}`], f.url, "Open Client", { act: "Send Reminder", did: did.get(`paperwork:${f.id}`) ?? null })), { note: "Soonest session first. A line checks off when the form is finished." });
 
   // 6. No Show and Late Cancellation fees.
   add("fees", desk.fees.map((f) => line(f.id, `Charge ${f.kind === "No Show" ? "no show" : "late cancel"} fee for ${name(f)}`, [f.kind, `Session ${fmtYmd(f.dos)}`, `Fee ${money(f.cents)}`, f.card], f.url, "Open Client", { alert: f.card ? null : "No card on file" })), { note: "A line checks off when the fee is paid." });
@@ -300,7 +304,7 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
 
   // 9. Mondays: unpaid claims past 30 days, by payer.
   if (weekdayOf(today) === 1) {
-    add("unpaid", snap.unpaid.map((u) => line(u.payer, `Follow up with ${u.payer}`, [`${u.count} ${u.count === 1 ? "claim" : "claims"}`, `Oldest ${fmtYmd(u.oldest)}`, money(u.amountCents)], u.url, "Open Claims", { done: "Followed Up" })), { section: "week" });
+    add("unpaid", snap.unpaid.map((u) => line(u.payer, `Follow up with ${u.payer}`, [`${u.count} ${u.count === 1 ? "claim" : "claims"}`, `Oldest ${fmtYmd(u.oldest)}`, money(u.amountCents)], u.url, "Open Claims", {  })), { section: "week" });
   }
   return { cfg, tz, today, hm, cards, gaps, sched, watch, calDays };
 }
@@ -319,7 +323,7 @@ export async function forHome(orgId: number, userId: number, mode: NameMode, now
   const ask = askOf(orgId, today);
   const toAnswer = b && ask && !ask.answer && b.watch?.userId === userId ? { day: today, by: ask.by, at: ask.at, name: b.gaps.length === 1 ? `Move ${longDay(b.gaps[0].day).split(",")[0]} Clients?` : "Move Clients?", sched: b.sched.filter((s) => s.rows.some((r) => r.gap)), offers: shown(ask)!.reach.map((r) => `${r.title.replace(/^Reach out to /, "")}: ${r.sub}`) } : null;
   // The cards with nothing in them don't show, except the calendar check, which is done every day.
-  const pick = () => b!.cards.filter((c) => c.key === "calendar" || c.count > 0).map((c) => ({ ...c, ask: shown(c.ask) }));
+  const pick = () => b!.cards.filter((c) => c.key === "calendar" || c.lines.length > 0).map((c) => ({ ...c, ask: shown(c.ask) }));
   const cards = mine && b ? pick() : [];
   // An owner or admin sees the same cards on their own Home, under the name of the person working them, to look at only (2026-12-21).
   // With LeadDash EHR read and nobody assigned, Home says so instead of staying empty.
@@ -374,12 +378,14 @@ export async function doLine(orgId: number, user: { id: number; email: string; n
   return { text };
 }
 
-export async function setLineAside(orgId: number, userId: number, card: CardKey, id: string, now = new Date(), forGood = false) {
+export async function setLineAside(orgId: number, userId: number, card: CardKey, id: string, now = new Date(), forGood = false, undo = false) {
   const cfg = configOf(orgId);
   must(cfg.userId === userId || (await managersOf(orgId)).includes(userId), "These tasks belong to someone else.");
   must(card !== "calendar" && id.length > 0 && id.length <= 200, "That line can't be marked.");
   const today = todayYmd(await zoneOf(orgId), now);
-  db.work.markOnce(orgId, `ehrday:x:${card === "resched" || forGood ? "all" : today}:${card}:${id}`);
+  // Unchecking a line puts today's check back; a removed or handled line stays gone.
+  if (undo) db.work.setSetting(orgId, `ehrday:x:${today}:${card}:${id}`, null);
+  else db.work.markOnce(orgId, `ehrday:x:${card === "resched" || forGood ? "all" : today}:${card}:${id}`);
   return { ok: true };
 }
 

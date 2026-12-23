@@ -84,7 +84,7 @@ function EhrCard({ orgId, c, zone, view, startOpen, onClose }: { orgId: number; 
       <span className="gp-md-name ld-hl">{c.name}</span>
       {c.sched && <Sched days={c.sched} />}
       {c.lines.length > 0 && (
-        <div className={`gp-eh-rows ${c.lines.some((l) => l.act) && !view ? "four" : c.lines.some((l) => l.remove) ? "three" : c.lines.some((l) => l.done) ? "two" : ""}`}>
+        <div className={`gp-eh-rows ${c.lines.some((l) => l.act) && !view ? "four" : c.lines.some((l) => l.remove && l.done) ? "three" : c.lines.some((l) => l.remove || l.done) ? "two" : ""}`}>
           {c.lines.map((l) => {
             const head = l.group && l.group !== group ? l.group : null;
             group = l.group;
@@ -92,8 +92,9 @@ function EhrCard({ orgId, c, zone, view, startOpen, onClose }: { orgId: number; 
               <React.Fragment key={l.id}>
                 {head && <span className="gp-eh-day">{head}</span>}
                 <div>
-                  <span>
-                    <b>{l.title}</b>
+                  <span className={l.check ? "gp-eh-ckd" : undefined}>
+                    {l.check && <button type="button" className={`gp-ck ${l.checked ? "on" : ""}`} role="checkbox" aria-checked={l.checked} aria-label={`${l.checked ? "Uncheck" : "Check off"} ${l.title}`} disabled={view || aside.isPending} onClick={() => aside.mutate({ organizationId: orgId, card: c.key as LineCard, id: l.id, undo: l.checked })}>{l.checked ? "✓" : ""}</button>}
+                    <b className={l.checked ? "gp-eh-struck" : undefined}>{l.title}</b>
                     <small>{l.sub}{l.alert && <>{l.sub ? " · " : ""}<i>{l.alert}</i></>}</small>
                     {l.did && <small className="gp-eh-did">{l.did}</small>}
                     {act.error && act.variables?.id === l.id && <small><i>{act.error.message}</i></small>}

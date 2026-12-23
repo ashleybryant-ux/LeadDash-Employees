@@ -92,8 +92,8 @@ describe("LeadDash EHR tasks on My Day", () => {
     ]);
     expect(card("file").lines[0]).toMatchObject({ title: "File claim for Jordan Marsh", sub: "Session Dec 18, 2026 · Aetna", open: "Open Claims" });
     expect(card("benefits").lines.map((l) => [l.title, l.sub, l.alert, l.done])).toEqual([
-      ["Check benefits for Tasha Ward", "Session Dec 22, 2026 · Aetna · Last checked Jun 2, 2026", null, "Done"],
-      ["Check benefits for Renee Tate", "Session Dec 22, 2026 · Aetna", "Coverage not active", "Done"],
+      ["Check benefits for Tasha Ward", "Session Dec 22, 2026 · Aetna · Last checked Jun 2, 2026", null, null],
+      ["Check benefits for Renee Tate", "Session Dec 22, 2026 · Aetna", "Coverage not active", null],
     ]);
     // Soonest session first; the form by its own name with its packet.
     expect(card("paperwork").lines.map((l) => [l.title, l.sub])).toEqual([
@@ -120,18 +120,22 @@ describe("LeadDash EHR tasks on My Day", () => {
     expect(mine.team).toBeNull();
     // Saturday: she doesn't work weekends.
     expect((await day.forHome(orgId, angela.id, "show", new Date("2026-12-26T15:40:00Z"))).cards).toEqual([]);
-    // Followed Up sets a line aside for the day; Handled for good. Someone else on the team can't.
+    // Checking a line off keeps it in the card for the day, checked, under what is left; Handled is for good. Someone else on the team can't.
     await day.setLineAside(orgId, angela.id, "paperwork", "w1", now);
     await day.setLineAside(orgId, angela.id, "resched", "e1", now);
     await expect(day.setLineAside(orgId, other.id, "paperwork", "w2", now)).rejects.toThrow("These tasks belong to someone else.");
     const after = await day.forHome(orgId, angela.id, "show", now);
-    expect(after.cards.find((c) => c.key === "paperwork")!.count).toBe(1);
+    expect(after.cards.find((c) => c.key === "paperwork")).toMatchObject({ count: 1, done: false, lines: [{ id: "w2", check: true, checked: false }, { id: "w1", check: true, checked: true }] });
+    // Unchecking puts it back.
+    await day.setLineAside(orgId, angela.id, "paperwork", "w1", now, false, true);
+    expect((await day.forHome(orgId, angela.id, "show", now)).cards.find((c) => c.key === "paperwork")).toMatchObject({ count: 2, lines: [{ id: "w2", checked: false }, { id: "w1", checked: false }] });
+    await day.setLineAside(orgId, angela.id, "paperwork", "w1", now);
     expect(after.cards.some((c) => c.key === "resched")).toBe(false);
     const tuesday = await day.forHome(orgId, angela.id, "show", new Date("2026-12-22T15:40:00Z"));
     expect(tuesday.cards.find((c) => c.key === "paperwork")!.count).toBe(2);
     expect(tuesday.cards.some((c) => c.key === "resched")).toBe(false);
-    // Every line has Done (today) and Remove (for good); a card has Mark Complete and Reopen; the calendar check never completes that way.
-    expect(after.cards.find((c) => c.key === "file")).toMatchObject({ canComplete: true, manual: false, lines: [{ done: "Done", remove: true }] });
+    // Every line can be checked off (today) or removed (for good); a card has Mark Complete and Reopen; the calendar check never completes that way.
+    expect(after.cards.find((c) => c.key === "file")).toMatchObject({ canComplete: true, manual: false, lines: [{ check: true, checked: false, done: null, remove: true }] });
     await day.setLineAside(orgId, angela.id, "fees", "f1", now);
     await day.setLineAside(orgId, angela.id, "denied", "c9", now, true);
     await day.setCardDone(orgId, angela.id, "file", true, now);
@@ -139,7 +143,9 @@ describe("LeadDash EHR tasks on My Day", () => {
     await expect(day.setCardDone(orgId, angela.id, "calendar", true, now)).rejects.toThrow("Ask about the gaps to complete the calendar check.");
     const marked = await day.forHome(orgId, angela.id, "show", now);
     expect(marked.cards.find((c) => c.key === "file")).toMatchObject({ done: true, manual: true, canComplete: false, late: false, count: 1 });
-    expect(marked.cards.some((c) => c.key === "fees" || c.key === "denied")).toBe(false);
+    // With its only line checked the card is complete and still there to look at; a removed line takes its card with it.
+    expect(marked.cards.find((c) => c.key === "fees")).toMatchObject({ done: true, count: 0, canComplete: false, lines: [{ checked: true }] });
+    expect(marked.cards.some((c) => c.key === "denied")).toBe(false);
     const next = await day.forHome(orgId, angela.id, "show", new Date("2026-12-22T15:40:00Z"));
     expect(next.cards.find((c) => c.key === "file")).toMatchObject({ done: false, manual: false });
     expect(next.cards.some((c) => c.key === "fees")).toBe(true);

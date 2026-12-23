@@ -2534,9 +2534,9 @@ export const appRouter = router({
       return (await import("./work/pjHomeMore")).movableLists(input.organizationId, v);
     }),
     /** LeadDash EHR tasks: a line set aside (Followed Up, Handled), the calendar question, its answer, and a reach-out marked done. */
-    ehrLine: protectedProcedure.input(orgInput.extend({ card: z.enum(["charge", "resched", "file", "benefits", "paperwork", "fees", "denied", "unpaid"]), id: z.string().min(1).max(200), forGood: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
+    ehrLine: protectedProcedure.input(orgInput.extend({ card: z.enum(["charge", "resched", "file", "benefits", "paperwork", "fees", "denied", "unpaid"]), id: z.string().min(1).max(200), forGood: z.boolean().optional(), undo: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
       await requireMember(ctx, input.organizationId);
-      return (await import("./work/ehrDay")).setLineAside(input.organizationId, ctx.user.id, input.card, input.id, new Date(), input.forGood === true);
+      return (await import("./work/ehrDay")).setLineAside(input.organizationId, ctx.user.id, input.card, input.id, new Date(), input.forGood === true, input.undo === true);
     }),
     /** Check Now or Send Reminder on a line: done in LeadDash EHR as the person signed in here. */
     ehrDo: protectedProcedure.input(orgInput.extend({ card: z.enum(["benefits", "paperwork"]), id: z.string().min(1).max(200) })).mutation(async ({ ctx, input }) => {

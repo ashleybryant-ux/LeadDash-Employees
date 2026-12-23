@@ -3692,11 +3692,16 @@ html.ld-next .ld-nextbar .ld-names { display: flex; }
 .gp-eh-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; align-items: center; border: 1px solid var(--ld-line); border-radius: 9px; padding: 8px 10px; font-size: 13.5px; }
 .gp-eh-rows.two > div { grid-template-columns: minmax(0, 1fr) 110px 110px; }
 .gp-eh-rows.three > div { grid-template-columns: minmax(0, 1fr) 110px 110px 110px; }
-/* A line with its own action has four buttons: the words sit above them, and the buttons wrap to fit a narrow card. */
-.gp-eh-rows.four > div { grid-template-columns: repeat(auto-fit, minmax(110px, 118px)); }
-.gp-eh-rows.four > div > span:first-child { grid-column: 1 / -1; }
-.gp-eh-rows.four .ld-btn { width: 100%; }
+/* A line with buttons: the words sit above them, and the buttons wrap to fit a narrow card. */
+.gp-eh-rows.two > div, .gp-eh-rows.three > div, .gp-eh-rows.four > div { grid-template-columns: repeat(auto-fit, minmax(110px, 118px)); }
+.gp-eh-rows.two > div > span:first-child, .gp-eh-rows.three > div > span:first-child, .gp-eh-rows.four > div > span:first-child { grid-column: 1 / -1; }
+.gp-eh-rows.two .ld-btn, .gp-eh-rows.three .ld-btn, .gp-eh-rows.four .ld-btn { width: 100%; }
 .gp-eh-rows small.gp-eh-did { font-weight: 700; }
+/* A line a person can check off: the circle sits left of the words, and a checked line is struck through. */
+.gp-eh-rows .gp-eh-ckd { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 8px; align-items: start; }
+.gp-eh-rows .gp-eh-ckd > .gp-ck { grid-row: 1 / span 4; width: 20px; height: 20px; margin-top: 1px; cursor: pointer; color: var(--ld-surface); font-size: 12px; }
+.gp-eh-rows .gp-eh-ckd > :not(.gp-ck) { grid-column: 2; }
+.gp-eh-rows b.gp-eh-struck { text-decoration: line-through; }
 .gp-eh-rows b { font-weight: 600; display: block; }
 .gp-eh-rows small { display: block; font-size: 12px; margin-top: 1px; overflow-wrap: anywhere; }
 .gp-eh-rows small i { font-style: normal; color: var(--ld-bad); font-weight: 700; }
