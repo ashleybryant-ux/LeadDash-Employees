@@ -135,6 +135,7 @@ export type Line = {
   /** What the person can do on the line without leaving it ("Check Now", "Send Reminder"), and what doing it today came back with. */
   act: string | null; did: string | null;
 };
+export type CardComment = { id: string; byId: number; by: string; text: string; at: string };
 export type Sched = { label: string; rows: { time: string; text: string; gap: boolean }[] };
 export type Ask = { at: string; by: string; answer: "move" | "leave" | null; answeredAt: string | null; reach: { id: string; title: string; sub: string; done: boolean }[] };
 export type Card = {
@@ -142,6 +143,8 @@ export type Card = {
   lines: Line[]; note: string | null; sched: Sched[] | null; ask: Ask | null; canAsk: boolean; watchName: string | null; section: "today" | "week";
   /** Marked complete by a person today (Reopen undoes it); and whether Mark Complete is offered. */
   manual: boolean; canComplete: boolean;
+  /** Standing notes on the task, its comments (oldest first), and its due time as HH:MM for the editor. */
+  notes: string; comments: CardComment[]; dueHm: string;
   /** When the person first opened the card today. */
   startedAt: string | null;
 };
@@ -239,7 +242,7 @@ async function build(orgId: number, snap: EhrSnapshot, mode: NameMode, now: Date
     const auto = extra.done ?? left === 0;
     const done = auto || manual;
     extra = { ...extra, manual, canComplete: key !== "calendar" && !auto && !manual };
-    cards.push({ key, name: CARD_NAMES[key], meta: "LeadDash EHR", due, dueText: clock(due), late: !done && hm >= due, done, count: left, label: LABELS[key], lines, note: null, sched: null, ask: null, canAsk: false, watchName: watch ? first(watch.name) : null, section: "today", manual: false, canComplete: false, startedAt: started[key] ?? null, ...extra });
+    cards.push({ ...talkOf(orgId, key), dueHm: due, key, name: CARD_NAMES[key], meta: "LeadDash EHR", due, dueText: clock(due), late: !done && hm >= due, done, count: left, label: LABELS[key], lines, note: null, sched: null, ask: null, canAsk: false, watchName: watch ? first(watch.name) : null, section: "today", manual: false, canComplete: false, startedAt: started[key] ?? null, ...extra });
   };
   const line = (id: string, title: string, sub: (string | null | false)[], url: string, open: string, x: Partial<Line> = {}): Line => ({ id, title, sub: sub.filter(Boolean).join(" · "), alert: null, url, open, done: null, remove: true, group: null, check: true, checked: false, act: null, did: null, ...x });
 
@@ -336,6 +339,63 @@ export async function forHome(orgId: number, userId: number, mode: NameMode, now
     else if ((await db.getOrganizationById(orgId))?.orgType === "healthcare") team = { name: who, state: "notConnected", cards: [] };
   }
   return { cards, toAnswer, team, tz: new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "shortGeneric" }).formatToParts(now).find((x) => x.type === "timeZoneName")?.value ?? "" };
+}
+
+// ---------- Notes and comments on a task, the way a task in a project has them (2026-12-23) ----------
+
+const noteKey = (card: CardKey) => `ehrday:note:${card}`;
+const commentPrefix = (card: CardKey) => `ehrday:c:${card}:`;
+/** A task's standing notes and its last 50 comments, oldest first. They stay with the task from day to day. */
+function talkOf(orgId: number, card: CardKey): { notes: string; comments: CardComment[] } {
+  const comments = db.work
+    .settingsLike(orgId, commentPrefix(card))
+    .map((r) => ({ id: r.key.slice(commentPrefix(card).length), ...parse<Omit<CardComment, "id">>(r.value, { byId: 0, by: "", text: "", at: "" }) }))
+    .filter((c) => c.text)
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .slice(-50);
+  return { notes: db.work.setting(orgId, noteKey(card)) ?? "", comments };
+}
+const isCard = (card: string): card is CardKey => (CARD_KEYS as readonly string[]).includes(card);
+
+/** Edit a task: its notes and its due time. The person who works the tasks, and owners and admins. */
+export async function saveCardNotes(orgId: number, userId: number, card: string, input: { notes: string; due?: string }) {
+  const cfg = configOf(orgId);
+  must(cfg.userId === userId || (await managersOf(orgId)).includes(userId), "These tasks belong to someone else.");
+  must(isCard(card), "That task isn't here.");
+  const notes = input.notes.trim().slice(0, 4000);
+  db.work.setSetting(orgId, noteKey(card), notes || null);
+  if (input.due && input.due !== cfg.times[card]) {
+    if (!HM.test(input.due)) throw new TRPCError({ code: "BAD_REQUEST", message: "Times look like 9:00 AM." });
+    db.work.setSetting(orgId, CFG, JSON.stringify({ ...cfg, times: { ...cfg.times, [card]: input.due } }));
+  }
+  return { ok: true };
+}
+
+/** Leave a comment on a task. Everyone else who works or manages these tasks hears there is one, without its words. */
+export async function addCardComment(orgId: number, by: { id: number; name: string }, card: string, text: string, now = new Date()) {
+  const cfg = configOf(orgId);
+  const managers = await managersOf(orgId);
+  must(cfg.userId === by.id || managers.includes(by.id), "These tasks belong to someone else.");
+  must(isCard(card), "That task isn't here.");
+  const body = text.trim().slice(0, 2000);
+  must(body.length > 0, "Write the comment first.");
+  const id = `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`;
+  db.work.setSetting(orgId, `${commentPrefix(card)}${id}`, JSON.stringify({ byId: by.id, by: by.name, text: body, at: now.toISOString() }));
+  const others = Array.from(new Set([cfg.userId, ...managers].filter((u): u is number => !!u && u !== by.id)));
+  // The notice names the task only: a comment can name a client, and a notice can leave the app.
+  if (others.length) await notify(orgId, "task_assigned", { title: `${by.name} commented on ${CARD_NAMES[card]}`, body: "Open the task to read it.", url: "/projects" }, { only: others }).catch(() => null);
+  return { id };
+}
+
+/** Delete a comment: its writer, or an owner or admin. */
+export async function removeCardComment(orgId: number, userId: number, card: string, id: string) {
+  must(isCard(card) && /^[0-9]+-[a-z0-9]+$/.test(id), "That comment isn't here.");
+  const key = `${commentPrefix(card)}${id}`;
+  const row = parse<{ byId?: number } | null>(db.work.setting(orgId, key), null);
+  must(row, "That comment isn't here.");
+  must(row.byId === userId || (await managersOf(orgId)).includes(userId), "Only its writer or an admin can delete a comment.");
+  db.work.setSetting(orgId, key, null);
+  return { ok: true };
 }
 
 function must(ok: unknown, message: string): asserts ok {

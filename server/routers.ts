@@ -2538,6 +2538,19 @@ export const appRouter = router({
       await requireMember(ctx, input.organizationId);
       return (await import("./work/ehrDay")).setLineAside(input.organizationId, ctx.user.id, input.card, input.id, new Date(), input.forGood === true, input.undo === true);
     }),
+    /** A LeadDash EHR task's notes and due time, and its comments. */
+    ehrNotes: protectedProcedure.input(orgInput.extend({ card: z.string().max(20), notes: z.string().max(4000), due: z.string().max(5).optional() })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).saveCardNotes(input.organizationId, ctx.user.id, input.card, { notes: input.notes, due: input.due });
+    }),
+    ehrComment: protectedProcedure.input(orgInput.extend({ card: z.string().max(20), text: z.string().min(1).max(2000) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).addCardComment(input.organizationId, { id: ctx.user.id, name: personName(ctx.user) }, input.card, input.text);
+    }),
+    ehrUncomment: protectedProcedure.input(orgInput.extend({ card: z.string().max(20), id: z.string().max(40) })).mutation(async ({ ctx, input }) => {
+      await requireMember(ctx, input.organizationId);
+      return (await import("./work/ehrDay")).removeCardComment(input.organizationId, ctx.user.id, input.card, input.id);
+    }),
     /** Check Now or Send Reminder on a line: done in LeadDash EHR as the person signed in here. */
     ehrDo: protectedProcedure.input(orgInput.extend({ card: z.enum(["benefits", "paperwork"]), id: z.string().min(1).max(200) })).mutation(async ({ ctx, input }) => {
       const m = await requireMember(ctx, input.organizationId);

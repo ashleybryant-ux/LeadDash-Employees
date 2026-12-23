@@ -340,4 +340,41 @@ describe("LeadDash EHR tasks on My Day", () => {
     await expect(them.pj.ehrDo({ organizationId: orgId, card: "benefits", id: "p4" })).rejects.toThrow(/needs its latest update deployed/);
     vi.useRealTimers();
   });
+
+  it("a task has notes, a due time and comments that the person who works it and the owner can both write", async () => {
+    const { orgId, angela, other, owner } = await setup("ehrday-talk", base({ toFile: [{ id: "ch1", name: "Jordan Marsh", initials: "JM", dos: "2026-12-18", payer: "Aetna", url: "https://ehr.leaddash.io/insurance?tab=to-bill" }], sessions: [], fees: [] }));
+    const now = new Date("2026-12-21T15:40:00Z");
+    const file = async (who = angela.id) => { const h = await day.forHome(orgId, who, "show", now); return (h.cards.length ? h.cards : h.team!.cards).find((c) => c.key === "file")!; };
+    expect(await file()).toMatchObject({ notes: "", comments: [], dueHm: "10:00", dueText: "10:00 AM" });
+
+    // The owner writes the notes and moves the time; she sees them on her card.
+    await day.saveCardNotes(orgId, owner.id, "file", { notes: "  Aetna first. Ask me before filing anything older than 30 days.  ", due: "09:30" });
+    expect(await file()).toMatchObject({ notes: "Aetna first. Ask me before filing anything older than 30 days.", dueHm: "09:30", dueText: "9:30 AM" });
+    // She can edit them too. A time that is not a time is refused, and the rest of the setup is untouched.
+    await day.saveCardNotes(orgId, angela.id, "file", { notes: "Aetna first.", due: "09:30" });
+    await expect(day.saveCardNotes(orgId, angela.id, "file", { notes: "x", due: "9am" })).rejects.toThrow(/Times look like/);
+    expect((await day.settings(orgId)).userId).toBe(angela.id);
+    await expect(day.saveCardNotes(orgId, other.id, "file", { notes: "mine now" })).rejects.toThrow("These tasks belong to someone else.");
+    await expect(day.saveCardNotes(orgId, owner.id, "nope", { notes: "x" })).rejects.toThrow(/isn't here/);
+
+    // Comments go both ways and stay with the task the next day. The other side hears there is one, without its words.
+    const before = pingsFor(owner.id, 0).pings.length;
+    const a = await day.addCardComment(orgId, { id: angela.id, name: "Angela St. Ville" }, "file", "Jordan Marsh's claim needs a new member ID.", now);
+    await day.addCardComment(orgId, { id: owner.id, name: "Ashley Bryant" }, "file", "It is on the card in her chart.", new Date(now.getTime() + 60_000));
+    const told = pingsFor(owner.id, 0).pings.slice(before);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ title: "Angela St. Ville commented on File Claims", body: "Open the task to read it." });
+    expect(JSON.stringify(told)).not.toContain("Jordan");
+    const next = (await day.forHome(orgId, angela.id, "show", new Date("2026-12-22T15:40:00Z"))).cards.find((c) => c.key === "file")!;
+    expect(next.comments.map((c) => [c.by, c.text])).toEqual([["Angela St. Ville", "Jordan Marsh's claim needs a new member ID."], ["Ashley Bryant", "It is on the card in her chart."]]);
+    // The owner reads them on her view of the cards.
+    expect((await file(owner.id)).comments).toHaveLength(2);
+    await expect(day.addCardComment(orgId, { id: other.id, name: "Dana Front" }, "file", "hello")).rejects.toThrow("These tasks belong to someone else.");
+    await expect(day.addCardComment(orgId, { id: angela.id, name: "Angela St. Ville" }, "file", "   ")).rejects.toThrow(/Write the comment/);
+    // Its writer or an admin deletes a comment; nobody else, and never one from a made-up id.
+    await expect(day.removeCardComment(orgId, other.id, "file", a.id)).rejects.toThrow(/Only its writer or an admin/);
+    await expect(day.removeCardComment(orgId, angela.id, "file", "../cfg")).rejects.toThrow(/isn't here/);
+    await day.removeCardComment(orgId, angela.id, "file", a.id);
+    expect((await file()).comments.map((c) => c.by)).toEqual(["Ashley Bryant"]);
+  });
 });

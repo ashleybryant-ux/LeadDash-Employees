@@ -3697,6 +3697,17 @@ html.ld-next .ld-nextbar .ld-names { display: flex; }
 .gp-eh-rows.two > div > span:first-child, .gp-eh-rows.three > div > span:first-child, .gp-eh-rows.four > div > span:first-child { grid-column: 1 / -1; }
 .gp-eh-rows.two .ld-btn, .gp-eh-rows.three .ld-btn, .gp-eh-rows.four .ld-btn { width: 100%; }
 .gp-eh-rows small.gp-eh-did { font-weight: 700; }
+/* Notes and comments on a LeadDash EHR task. */
+.gp-eh-talk { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--ld-line); padding-top: 12px; font-size: 13.5px; }
+.gp-eh-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.gp-eh-due { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.gp-eh-due .ld-in { width: 130px; }
+.gp-eh-cm { border: 1px solid var(--ld-line); border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.gp-eh-cm > span { font-size: 12.5px; }
+.gp-eh-cm > div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.gp-eh-cm .ld-btn, .gp-eh-add .ld-btn { width: 96px; }
+.gp-eh-add { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.gp-eh-add .ld-ta { width: 100%; }
 /* A line a person can check off: the circle sits left of the words, and a checked line is struck through. */
 .gp-eh-rows .gp-eh-ckd { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 8px; align-items: start; }
 .gp-eh-rows .gp-eh-ckd > .gp-ck { grid-row: 1 / span 4; width: 20px; height: 20px; margin-top: 1px; cursor: pointer; color: var(--ld-surface); font-size: 12px; }

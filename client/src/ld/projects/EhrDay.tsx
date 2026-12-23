@@ -1,6 +1,7 @@
 import React from "react";
 import { trpc } from "@/lib/trpc";
 import { ErrorLine } from "../ui";
+import { useAuth } from "@/_core/hooks/useAuth";
 import type { Outputs } from "../types";
 
 /**
@@ -30,6 +31,57 @@ function Sched({ days }: { days: NonNullable<Card["sched"]> }) {
         </React.Fragment>
       ))}
     </>
+  );
+}
+
+/**
+ * A task's notes and comments, the way a task in a project has them: notes
+ * read-only with Edit (then Save or Cancel, with the due time beside them),
+ * and a comment thread anyone who works or manages the tasks can add to.
+ */
+function CardTalk({ orgId, c, onChange }: { orgId: number; c: Card; onChange: () => void }) {
+  const { user } = useAuth();
+  const [draft, setDraft] = React.useState<{ notes: string; due: string } | null>(null);
+  const [text, setText] = React.useState("");
+  const save = trpc.pj.ehrNotes.useMutation({ onSuccess: () => { setDraft(null); onChange(); } });
+  const add = trpc.pj.ehrComment.useMutation({ onSuccess: () => { setText(""); onChange(); } });
+  const del = trpc.pj.ehrUncomment.useMutation({ onSuccess: onChange });
+  const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  return (
+    <div className="gp-eh-talk">
+      <div className="ld-between">
+        <b>Notes</b>
+        {draft ? (
+          <span className="ld-row">
+            <button type="button" className="ld-btn sm" onClick={() => setDraft(null)}>Cancel</button>
+            <button type="button" className="ld-btn p sm" disabled={save.isPending} onClick={() => save.mutate({ organizationId: orgId, card: c.key, notes: draft.notes, due: draft.due })}>Save</button>
+          </span>
+        ) : (
+          <button type="button" className="ld-btn sm" onClick={() => setDraft({ notes: c.notes, due: c.dueHm })}>Edit</button>
+        )}
+      </div>
+      {draft ? (
+        <>
+          <textarea className="ld-ta" rows={3} maxLength={4000} aria-label="Notes" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+          <label className="gp-eh-due"><span>Due</span><input type="time" className="ld-in xs" value={draft.due} onChange={(e) => setDraft({ ...draft, due: e.target.value })} /></label>
+        </>
+      ) : (
+        <div className="gp-eh-notes">{c.notes || "No notes yet."}</div>
+      )}
+      <b>{c.comments.length ? `Comments (${c.comments.length})` : "Comments"}</b>
+      {c.comments.map((m) => (
+        <div key={m.id} className="gp-eh-cm">
+          <span><b>{m.by}</b>{` · ${when(m.at)}`}</span>
+          <div>{m.text}</div>
+          {m.byId === user?.id && <button type="button" className="ld-btn sm" disabled={del.isPending} onClick={() => del.mutate({ organizationId: orgId, card: c.key, id: m.id })}>Delete</button>}
+        </div>
+      ))}
+      <div className="gp-eh-add">
+        <textarea className="ld-ta" rows={2} maxLength={2000} aria-label="Write a comment" placeholder="Write a comment" value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="button" className="ld-btn p sm" disabled={!text.trim() || add.isPending} onClick={() => add.mutate({ organizationId: orgId, card: c.key, text })}>Comment</button>
+      </div>
+      <ErrorLine error={save.error ?? add.error ?? del.error} />
+    </div>
   );
 }
 
@@ -125,6 +177,7 @@ function EhrCard({ orgId, c, zone, view, startOpen, onClose }: { orgId: number; 
         </div>
       )}
       {c.note && <span className="gp-eh-note">{c.note}</span>}
+      <CardTalk orgId={orgId} c={c} onChange={refresh} />
       <div className="gp-md-acts">
         {c.canAsk && <button type="button" className="ld-btn p gp-md-btn" disabled={ask.isPending} onClick={() => ask.mutate({ organizationId: orgId })}>Ask {c.watchName}</button>}
         <button type="button" className={`ld-btn ${c.canAsk ? "" : "p"} gp-md-btn`} onClick={() => (onClose ? onClose() : setOpen(false))}>Close</button>
