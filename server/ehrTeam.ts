@@ -183,6 +183,14 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
     return { answered: done };
   }
 
+  /* Work handed to the practice's Certified VA, kept as tasks in LeadDash's own workspace (ehrVa.ts). */
+  if (name === "vaWork" || name === "vaDelegate" || name === "vaTakeBack") {
+    const v = await import("./ehrVa");
+    const who = { orgId: o, name: me.name, practice: String(org.name || t.practice || ""), tz: t.tz };
+    if (name === "vaDelegate") await v.vaDelegate(who, i);
+    else if (name === "vaTakeBack") await v.vaTakeBack(who, i.id);
+    return v.vaBoard(who);
+  }
   /* Work handed to an employee from the Command center, and where each piece stands (ehrDelegate.ts). */
   if (name === "delegations" || name === "delegate" || name === "markDone" || name === "sendBack" || name === "takeBack") {
     const d = await import("./ehrDelegate");

@@ -614,6 +614,8 @@ export async function updateTask(orgId: number, id: number, patch: TaskInput, by
     set.status = patch.status;
     said.push(`moved this from ${t.status} to ${patch.status}`);
   }
+  // Certified VA work (ehrVa.ts) is checked by a workspace owner or admin: the VA moves it to "ready to check".
+  if (set.status !== undefined && isClosed(list, set.status) && !t.closedAt && !(await (await import("../ehrVa")).mayCheck(orgId, list.id, by))) throw new TRPCError({ code: "FORBIDDEN", message: "VA work is checked by a workspace owner or admin. Move it to ready to check." });
   if (set.status !== undefined) set.closedAt = isClosed(list, set.status) ? t.closedAt ?? new Date() : null;
   // A repeating task with required fields can't be completed until one of them is filled.
   if (set.closedAt && !t.closedAt && t.repeat) {
