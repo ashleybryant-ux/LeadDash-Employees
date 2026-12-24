@@ -133,6 +133,23 @@ describe("Work delegated from the Command center", () => {
     expect(r.json.result.work.find((w: any) => w.id === id).state).toBe("taken_back");
   });
 
+  it("leaves a row to the Chief Operating Officer when asked, and reports the workspace's hours limit", async () => {
+    sent = [];
+    const r = await ask(A, admin, "delegate", { kind: "unstarted", count: 3, cents: 52500, to: "lead", employeeId: 999 });
+    expect(r.status).toBe(200);
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toMatch(/^I am leaving this one to you: say who on the team should take it/);
+    expect(sent[0].text).toMatch(/Do not send, change or resubmit anything/);
+    const team = (await ask(A, admin, "team")).json.result.team as { id: number; kind: string }[];
+    const row = r.json.result.work.find((w: any) => w.kind === "unstarted");
+    expect(row.employeeId).toBe(team.find((e) => e.kind === "coo")!.id);
+    // Any other word is not a choice of person: the work goes to the employee whose job it is.
+    expect((await ask(A, admin, "delegate", { kind: "unstarted", count: 3, to: "lead" })).status).toBe(409);
+    expect(r.json.result.hours).toHaveProperty("includedMinutes");
+    await ask(A, admin, "takeBack", { id: row.id });
+  });
+
   it("keeps each practice's work to itself, and names no client anywhere", async () => {
     await open(B, other);
     await ask(B, other, "team");

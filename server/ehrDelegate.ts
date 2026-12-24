@@ -58,6 +58,7 @@ export const KINDS: Record<DelegateKind, Def> = {
     ask: (n) => `From the Command center: ${n}. Read them in LeadDash EHR, put them in order from the most owed, and draft what to say to each client. ${NO_CHANGES} Send nothing to a client.`,
   },
 };
+const LEAD_ASK = "I am leaving this one to you: say who on the team should take it and why, then get it prepared.";
 const SEND_BACK = "Sent back from the Command center: check this again and prepare it once more. Do not send, change or resubmit anything.";
 const KEY = "ehr-delegations";
 const KEEP = 80;
@@ -130,8 +131,11 @@ export async function delegate(who: Who, emps: AIEmployee[], raw: Record<string,
   const count = Number(raw.count);
   const cents = Number(raw.cents ?? 0);
   if (!Number.isInteger(count) || count < 1 || count > 5000 || !Number.isInteger(cents) || cents < 0 || cents > 5_000_000_00) throw new TRPCError({ code: "BAD_REQUEST", message: "There is nothing there to delegate right now." });
-  const emp = emps.find((e) => e.kind === def.employee);
-  if (!emp) throw new TRPCError({ code: "NOT_FOUND", message: "That employee is not on your LeadDash team." });
+  /* "Let the Chief Operating Officer decide" (2026-12-24): the same work goes to the coordinator, who says who on
+   * the team should take it and gets it prepared. Only that one word is read from the request; it names no one. */
+  const toLead = raw.to === "lead";
+  const emp = emps.find((e) => e.kind === (toLead ? "coo" : def.employee));
+  if (!emp) throw new TRPCError({ code: "NOT_FOUND", message: toLead ? "Your Chief Operating Officer is not on your LeadDash team." : "That employee is not on your LeadDash team." });
   if (emp.status === "paused") throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${emp.name} is not on your team yet. Bring them on first.` });
   const rows = readAll(who.orgId);
   const already = rows.find((d) => d.kind === kind && (d.state === "in_progress" || d.state === "ready"));
@@ -140,7 +144,7 @@ export async function delegate(who: Who, emps: AIEmployee[], raw: Record<string,
   const row: Delegation = { id: rows.reduce((m, d) => Math.max(m, d.id), 0) + 1, kind, title, employeeId: emp.id, employeeName: emp.name, by: who.name, at: new Date().toISOString(), state: "in_progress" };
   writeAll(who.orgId, [...rows, row]);
   await db.logAction({ organizationId: who.orgId, actorType: "human_user", actorName: who.name, action: "Work delegated from LeadDash EHR", details: `${def.many}, to ${emp.name}` });
-  follow(who.orgId, row.id, send({ organizationId: who.orgId, employeeId: emp.id, text: def.ask(title), authorName: who.name, userId: who.userId, visible: who.visible }));
+  follow(who.orgId, row.id, send({ organizationId: who.orgId, employeeId: emp.id, text: toLead ? `${LEAD_ASK} ${def.ask(title)}` : def.ask(title), authorName: who.name, userId: who.userId, visible: who.visible }));
   return view(row);
 }
 
@@ -193,5 +197,7 @@ export async function board(orgId: number, emps: AIEmployee[], busy: (emp: AIEmp
   const fresh = readAll(orgId).filter((d) => d.state === "in_progress" || d.state === "ready" || d.state === "failed" || Date.parse(d.doneAt || d.at) >= since);
   const limits = await import("./aiLimits");
   const minutes = await limits.workspaceMinutesNow(orgId).catch(() => null);
-  return { work: fresh.map(view).reverse(), hours: { usedMinutes: minutes } };
+  // The workspace's own monthly limit, when it has one, so LeadDash EHR can say "21 of 120".
+  const included = await limits.limitsFor(orgId).then((l) => l.defaultMinutes, () => null);
+  return { work: fresh.map(view).reverse(), hours: { usedMinutes: minutes, includedMinutes: included } };
 }
