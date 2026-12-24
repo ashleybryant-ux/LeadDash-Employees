@@ -37,6 +37,8 @@ export const FIRST_JOBS: Record<EmployeeKind, { line: string; ask: string }> = {
   onboarding: { line: "write the welcome email a new customer gets on day one.", ask: "Write the welcome email a new customer gets on day one." },
   platform: { line: "check the booking calendar and workflows and report what is off.", ask: "Check the booking calendar and workflows and report what is off." },
   billing: { line: "read this week's claims and say what is unpaid or about to be denied.", ask: "Read this week's claims and tell me what is unpaid or about to be denied." },
+  cfo: { line: "read this month's money and say where it stands against the goal.", ask: "Read this month's money and tell me where we stand against the goal." },
+  growth: { line: "read where new clients came from and which open hours to fill first.", ask: "Tell me where our new clients came from and which open hours to fill first." },
   compliance: { line: "list every license and credential expiring in the next 90 days.", ask: "List every license and credential expiring in the next 90 days." },
   receptionist: { line: "say what callers hear from her today.", ask: "What do callers hear from you today?" },
   custom: { line: "tell you what it can take off your plate this week.", ask: "Tell me what you can take off my plate this week." },

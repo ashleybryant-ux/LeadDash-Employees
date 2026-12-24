@@ -28,9 +28,9 @@ describe("Tanya, the receptionist", () => {
     expect(onScreen).toEqual(CLIENT_INFO_KINDS.slice().sort());
   });
 
-  it("has a seat on Your LeadDash team, second, with a bio and a portrait", () => {
+  it("has a seat on Your LeadDash team, right after billing, with a bio and a portrait", () => {
     expect(PARTNER_KINDS).toContain("receptionist");
-    expect(PARTNER_TEAM.map((p) => p.kind)).toEqual(["billing", "receptionist", "inbox", "leads", "compliance", "hiring"]);
+    expect(PARTNER_TEAM.map((p) => p.kind)).toEqual(["coo", "cfo", "billing", "receptionist", "inbox", "leads", "compliance", "hiring", "growth", "projects"]);
     expect(BIOS.receptionist!.pitch[0]).toMatch(/^Hi, I'm Tanya\./);
     expect(fs.existsSync(path.join(__dirname, "..", "client", "public", "avatars", "receptionist.webp"))).toBe(true);
   });

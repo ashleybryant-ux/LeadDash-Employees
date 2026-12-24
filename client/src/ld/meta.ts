@@ -1,6 +1,6 @@
 /** Display facts about each employee job, shared by every screen. */
 
-export type Kind = "coo" | "projects" | "grants" | "speaking" | "prospecting" | "outreach" | "leads" | "social" | "blog" | "website" | "video" | "inbox" | "hiring" | "developer" | "onboarding" | "platform" | "ads" | "billing" | "compliance" | "receptionist" | "custom";
+export type Kind = "coo" | "projects" | "grants" | "speaking" | "prospecting" | "outreach" | "leads" | "social" | "blog" | "website" | "video" | "inbox" | "hiring" | "developer" | "onboarding" | "platform" | "ads" | "billing" | "compliance" | "receptionist" | "cfo" | "growth" | "custom";
 
 export const KIND_META: Record<Kind, { color: string; work: string | null; group: "Leadership" | "Revenue" | "Sales" | "Marketing" | "Operations" | "Other" }> = {
   coo: { color: "#334155", work: "Meetings", group: "Leadership" },
@@ -23,10 +23,12 @@ export const KIND_META: Record<Kind, { color: string; work: string | null; group
   billing: { color: "#5a3d8a", work: "Claims", group: "Operations" },
   compliance: { color: "#8a5a1d", work: "Compliance", group: "Operations" },
   receptionist: { color: "#0f6b5c", work: null, group: "Operations" },
+  cfo: { color: "#1d4f6b", work: null, group: "Leadership" },
+  growth: { color: "#7a3d1d", work: null, group: "Revenue" },
   custom: { color: "#3d4c45", work: null, group: "Other" },
 };
 
-export const KIND_ORDER: Kind[] = ["coo", "projects", "inbox", "leads", "billing", "compliance", "receptionist", "grants", "speaking", "prospecting", "outreach", "social", "blog", "website", "video", "ads", "hiring", "onboarding", "developer", "platform", "custom"];
+export const KIND_ORDER: Kind[] = ["coo", "projects", "inbox", "leads", "billing", "compliance", "receptionist", "grants", "speaking", "prospecting", "outreach", "social", "blog", "website", "video", "ads", "hiring", "onboarding", "developer", "platform", "cfo", "growth", "custom"];
 export const GROUP_ORDER = ["Leadership", "Revenue", "Sales", "Marketing", "Operations", "Other"] as const;
 /** The chat list groups employees by department, in this order for each organization type. */
 export const DEPARTMENT_ORDER: Record<string, string[]> = {
@@ -63,6 +65,8 @@ export const AVATAR_FILES: Partial<Record<Kind, string>> = {
   platform: "/avatars/platform.webp",
   ads: "/avatars/ads.webp",
   billing: "/avatars/billing.webp",
+  cfo: "/avatars/cfo.webp",
+  growth: "/avatars/growth.webp",
   compliance: "/avatars/compliance.webp",
   receptionist: "/avatars/receptionist.webp",
   custom: "/avatars/custom.webp",
@@ -86,6 +90,8 @@ export const SUGGESTIONS: Record<Kind, string[]> = {
   developer: ["Something's broken", "What are you working on?", "What's ready for me to merge?"],
   onboarding: ["Onboard a new hire", "Someone is leaving", "Onboard a new customer", "Who's being onboarded?"],
   platform: ["Audit my workflows", "Write an SOP from the site", "Put Jordan's page in a funnel", "What needs fixing?"],
+  cfo: ["Where do we stand against the goal?", "What is owed and how old is it?", "What would one more clinician add?", "Write the monthly money summary"],
+  growth: ["Where did new clients come from?", "Which open hours should we fill first?", "Who stops coming, and when?", "Give me three moves for next month"],
   billing: ["What needs a person today?", "Unpaid claims past 30 days", "Draft the statements", "Which payer should I call first?"],
   compliance: ["What is due in the next 30 days?", "Unsigned notes by clinician", "Add a license renewal", "SOPs past their review date"],
   receptionist: ["What do callers hear from you today?", "We are closed on a holiday", "Change our office hours", "Who takes a call that asks for a person?"],
@@ -111,12 +117,26 @@ export const GUIDELINE_LABELS: Record<Kind, { focus: string; avoid: string; sign
   outreach: { focus: "What to lead with", avoid: "Never say", signAs: "Sign emails as" },
   leads: { focus: "How to reply", avoid: "Never promise", signAs: "Sign replies as" },
   billing: { focus: "Flag first", avoid: "Never do on my own", signAs: "Sign statements as" },
+  cfo: { focus: "Watch first", avoid: "Never do on my own", signAs: "Sign summaries as" },
+  growth: { focus: "Grow first", avoid: "Never do on my own", signAs: "Sign plans as" },
   compliance: { focus: "Track first", avoid: "Never do on my own", signAs: "Sign reminders as" },
   receptionist: { focus: "What callers should hear", avoid: "Never say on a call", signAs: "Name callers hear" },
   custom: { focus: "Focus on", avoid: "Avoid", signAs: "Sign as" },
 };
 
 export const ALWAYS_FOLLOWED: Record<Kind, string[]> = {
+  cfo: [
+    "Reads LeadDash EHR's practice-wide figures through the connection on Integrations. Works from totals and never opens one client's record.",
+    "LeadDash EHR keeps no payroll or expenses, so a margin or a cost is your number or an assumption, and is always labeled that way.",
+    "Never moves money, changes a rate, or files or changes anything. The owner decides.",
+    "Nothing from the practice's figures goes to web search.",
+  ],
+  growth: [
+    "Reads LeadDash EHR's practice-wide counts through the connection on Integrations. Works from counts and never opens one client's record.",
+    "Never contacts a client or a referral source, and never posts, sends or publishes anything.",
+    "A plan is three moves at most, each resting on a count from your own practice.",
+    "Nothing from the practice's figures goes to web search.",
+  ],
   billing: [
     "Reads LeadDash EHR through the connection on Integrations; nothing is read until the practice connects it.",
     "Never submits a claim, charges a card, sends a statement or writes anything off. Every fix is made by a person in LeadDash EHR.",

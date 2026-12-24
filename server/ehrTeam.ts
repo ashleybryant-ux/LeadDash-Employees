@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { TRPCError } from "@trpc/server";
 import * as db from "./db";
 import { readChatToken, seat, type ChatToken } from "./ehrChat";
+import { rosterEntry } from "./employees/roster";
 import type { EmployeeKind } from "../drizzle/schema";
 
 /**
@@ -22,9 +23,9 @@ import type { EmployeeKind } from "../drizzle/schema";
  * it, as they do in this app; anyone else reads their own conversation.
  *
  * WHICH EMPLOYEES
- * The six a Group Partner practice gets (the owner's roster, 2026-11-11, and
- * Tanya the receptionist since 2026-11-28): Harper, Tanya, Avery, Malik,
- * Camille and Quinn. No other employee in the
+ * The ten a Group Partner practice gets (the owner, 2026-12-24): Simone the
+ * COO, Devon the CFO, Harper, Tanya, Avery, Malik, Camille, Quinn, Naomi the
+ * Practice Growth Manager and Nora the Project Manager. No other employee in the
  * workspace can be listed, read or messaged through this door.
  *
  * WHERE THE EMPLOYEES ARE OFF
@@ -37,14 +38,18 @@ import type { EmployeeKind } from "../drizzle/schema";
  * there. The work goes on here whether or not anyone is still asking.
  */
 
-/** The Group Partner team, in the order the practice sees them (six since Tanya, the receptionist, joined 2026-11-28). */
+/** The Group Partner team, in the order the practice sees them (ten since 2026-12-24, the coordinator first). */
 export const PARTNER_TEAM: { kind: EmployeeKind; area: string; does: string }[] = [
+  { kind: "coo", area: "Operations", does: "Runs the weekly rhythm: agendas, action items, goals and the scorecard, and keeps the rest of the team moving." },
+  { kind: "cfo", area: "Finance", does: "Reads the practice's money: collected against the goal, what is owed, payer mix, and what a hire or fewer no shows would be worth." },
   { kind: "billing", area: "Billing and collections", does: "Claims, rejections, balances and cards on file. Keeps money coming in and tells you what is stuck." },
   { kind: "receptionist", area: "Phone", does: "Answers the practice line as an automated assistant, checks who is calling in LeadDash EHR, and books from your booking page." },
   { kind: "inbox", area: "Front office", does: "Fills open slots from the waitlist, chases unconfirmed sessions and finds clients who have gone quiet." },
   { kind: "leads", area: "Intake", does: "Answers new client inquiries within minutes, books the first session and gets the paperwork out." },
   { kind: "compliance", area: "Compliance", does: "Licenses, unsigned notes, consents and supervision. Keeps the practice audit-ready without a binder." },
   { kind: "hiring", area: "People", does: "Posts the job, screens and checks licenses, onboards each clinician, offboards right." },
+  { kind: "growth", area: "Growth", does: "Reads where new clients come from, open hours and who stops coming, and turns them into three moves a month." },
+  { kind: "projects", area: "Projects", does: "Plans each project back from its date with one owner per task, checks the work and chases what slips." },
 ];
 const KINDS = new Set<string>(PARTNER_TEAM.map((p) => p.kind));
 const NOT_ON = "Your LeadDash employees are not turned on for this practice yet.";
@@ -128,6 +133,8 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
           name: e.name,
           area: p.area,
           does: p.does,
+          // What the employee does, from the roster: the same lines the Employees app shows on their page.
+          supports: (rosterEntry(e.kind as Exclude<EmployeeKind, "custom">)?.capabilities ?? []).slice(0, 5),
           // A path on this server: the EHR's server puts this server's address in front of it.
           avatar: e.avatar || `/avatars/${e.kind}.webp`,
           onTeam: e.onTeam,

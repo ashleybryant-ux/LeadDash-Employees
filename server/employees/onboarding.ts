@@ -81,6 +81,14 @@ export const TEMPLATES: Record<EmployeeKind, Template[]> = {
     REPORT("what is due in the next 30 days, unsigned notes by clinician, and SOPs past their review date."),
     { label: "Monday compliance check", title: "Monday compliance check", instructions: "Tell me what is due in the next 30 days and which clinicians have notes or plans overdue.", repeat: "weekly", time: "08:00", weekday: 1 },
   ],
+  cfo: [
+    REPORT("collected against the goal, what is still expected this month, and what is owed past 60 days."),
+    { label: "Monthly money summary", title: "Monthly money summary", instructions: "Read last month's collections, claims and what is owed from LeadDash EHR and write a one page summary for the owner, totals only.", repeat: "monthly", time: "08:00" },
+  ],
+  growth: [
+    REPORT("new clients by source, open clinician hours, and inquiries that have not booked."),
+    { label: "Monthly growth plan", title: "Monthly growth plan", instructions: "Read referrals, open hours and retention from LeadDash EHR and give me three moves for next month, counts only.", repeat: "monthly", time: "08:00" },
+  ],
   receptionist: [REPORT("what callers are hearing today and anything you were asked to tell them that is not on the phone yet.")],
   coo: [REPORT("this week's scorecard, meetings coming up, and open action items.")],
   projects: [REPORT("launches behind, tasks due this week, and KPIs off pace.")],

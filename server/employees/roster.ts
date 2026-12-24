@@ -221,6 +221,28 @@ export const ROSTER: RosterEntry[] = [
     searches: false,
     minutesPerTask: 30,
   },
+  /* The practice's finance lead and growth lead (2026-12-24, for Group Partner). Both read LeadDash EHR's
+     practice-wide figures and neither looks one client up: they work from totals. A practice's team only. */
+  {
+    kind: "cfo",
+    name: "Devon",
+    roleTitle: "Chief Financial Officer",
+    department: "Leadership",
+    description: "Reads the practice's money from LeadDash EHR and tells the owner where it stands: what was collected against the goal, what is still expected and when, what is owed and how old it is, what each payer paid, and what one more clinician or fewer no shows would be worth. Works from totals, never from one client's record. Models a decision with the owner's own numbers and says which figures are the practice's and which are assumptions. Never moves money, changes a rate, or files or changes anything.",
+    capabilities: ["Collected, expected and projected against the goal", "What is owed, by age and by payer", "Hiring, pay and break-even models from your numbers", "A monthly money summary for the owner", "Totals only: no client is named"],
+    searches: false,
+    minutesPerTask: 45,
+  },
+  {
+    kind: "growth",
+    name: "Naomi",
+    roleTitle: "Practice Growth Manager",
+    department: "Growth",
+    description: "Reads where new clients come from, how many inquiries book, open clinician hours and who stops coming, all from LeadDash EHR's practice-wide figures, and turns them into a short plan: which referral sources to feed, which open hours to fill first, and what to ask the rest of the team to do. Works from counts, never from one client's record. Never contacts a client or a referral source and never posts or sends anything on her own.",
+    capabilities: ["New clients by referral source and what each is worth", "Open hours by clinician and how to fill them", "Inquiries that have not booked, as a count", "A monthly growth plan with three moves", "Counts only: no client is named"],
+    searches: false,
+    minutesPerTask: 45,
+  },
 ];
 
 // ==========================================
@@ -229,8 +251,8 @@ export const ROSTER: RosterEntry[] = [
 
 /** Roster kinds an organization type leaves off the team. A healthcare practice does no outbound sales and has no code to fix; a business has no claims or credentials. */
 export const OFF_TEAM: Record<OrgType, EmployeeKind[]> = {
-  business: ["billing", "compliance", "receptionist"],
-  nonprofit: ["billing", "compliance", "receptionist"],
+  business: ["billing", "compliance", "receptionist", "cfo", "growth"],
+  nonprofit: ["billing", "compliance", "receptionist", "cfo", "growth"],
   healthcare: ["prospecting", "outreach", "developer"],
 };
 
@@ -341,6 +363,8 @@ export const GUIDELINE_LABELS: Record<Exclude<EmployeeKind, "custom">, { focus: 
   platform: { focus: "What to check first", avoid: "Never change", signAs: "Name pages as" },
   ads: { focus: "Offers and audiences to lead with", avoid: "Never say in an ad", signAs: "Brand name in ads" },
   billing: { focus: "Flag first", avoid: "Never do on my own", signAs: "Sign statements as" },
+  cfo: { focus: "Watch first", avoid: "Never do on my own", signAs: "Sign summaries as" },
+  growth: { focus: "Grow first", avoid: "Never do on my own", signAs: "Sign plans as" },
   compliance: { focus: "Track first", avoid: "Never do on my own", signAs: "Sign reminders as" },
   receptionist: { focus: "What callers should hear", avoid: "Never say on a call", signAs: "Name callers hear" },
 };

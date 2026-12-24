@@ -93,7 +93,7 @@ describe("The Group Partner team called from LeadDash EHR", () => {
       expect(org.chatOnly).toBe(false);
       const r = await ask(D, admin, "team");
       expect(r.status).toBe(200);
-      expect(r.json.result.team.map((e: any) => e.name)).toEqual(["Harper", "Tanya", "Avery", "Malik", "Camille", "Quinn"]);
+      expect(r.json.result.team.map((e: any) => e.name)).toEqual(["Simone", "Devon", "Harper", "Tanya", "Avery", "Malik", "Camille", "Quinn", "Naomi", "Nora"]);
       // Asked twice: the same workspace, nothing doubled.
       const again = await fetch(at, { method: "POST", headers: { "content-type": "application/json", "x-leaddash-link": SECRET }, body: JSON.stringify({ pass }) });
       expect(again.status).toBe(200);
@@ -111,17 +111,18 @@ describe("The Group Partner team called from LeadDash EHR", () => {
     expect(r.status).toBe(403);
   });
 
-  it("lists the six, in order, and nobody else in the workspace", async () => {
+  it("lists the ten, in order, and nobody else in the workspace", async () => {
     const r = await ask(A, admin, "team");
     expect(r.status).toBe(200);
-    expect(r.json.result.team.map((e: any) => e.name)).toEqual(["Harper", "Tanya", "Avery", "Malik", "Camille", "Quinn"]);
-    expect(r.json.result.team[0].area).toBe("Billing and collections");
+    expect(r.json.result.team.map((e: any) => e.name)).toEqual(["Simone", "Devon", "Harper", "Tanya", "Avery", "Malik", "Camille", "Quinn", "Naomi", "Nora"]);
+    expect(r.json.result.team[0].area).toBe("Operations");
+    expect(r.json.result.team[2].area).toBe("Billing and collections");
     expect(r.json.result.team.every((e: any) => typeof e.avatar === "string" && e.avatar.length > 0)).toBe(true);
     const org = (await db.getOrganizationByEhrLocation(A.loc))!;
     expect((await db.listAllEmployeesByOrg(org.id)).length).toBeGreaterThan(5);
   });
 
-  it("Group Partner seats all six: one the plan kept on the bench is brought on when the team is opened", async () => {
+  it("Group Partner seats all ten: one the plan kept on the bench is brought on when the team is opened", async () => {
     const bench = await import("./employees/bench");
     const { PARTNER_TEAM } = await import("./ehrTeam");
     expect(bench.PARTNER_KINDS.slice().sort()).toEqual(PARTNER_TEAM.map((p) => p.kind).sort());
@@ -136,16 +137,16 @@ describe("The Group Partner team called from LeadDash EHR", () => {
     expect((await bench.benchView(org.id)).employees.find((e) => e.kind === "inbox")!.canBringOn).toBe(false);
     const r = await ask(D, boss, "team");
     expect(r.status).toBe(200);
-    expect(r.json.result.team.map((e: any) => e.kind)).toEqual(["billing", "receptionist", "inbox", "leads", "compliance", "hiring"]);
+    expect(r.json.result.team.map((e: any) => e.kind)).toEqual(["coo", "cfo", "billing", "receptionist", "inbox", "leads", "compliance", "hiring", "growth", "projects"]);
     expect(r.json.result.team.every((e: any) => e.onTeam)).toBe(true);
-    // Nobody outside the six came on with them.
+    // Nobody outside the ten came on with them.
     const on = (await db.listAllEmployeesByOrg(org.id)).filter((e) => e.status !== "paused").map((e) => e.kind).sort();
-    expect(on).toEqual(["billing", "compliance", "hiring", "inbox", "leads", "receptionist"]);
+    expect(on).toEqual(["billing", "cfo", "compliance", "coo", "growth", "hiring", "inbox", "leads", "projects", "receptionist"]);
   });
 
-  it("refuses an employee outside the six, and one from another practice", async () => {
+  it("refuses an employee outside the ten, and one from another practice", async () => {
     const org = (await db.getOrganizationByEhrLocation(A.loc))!;
-    const outside = (await db.listAllEmployeesByOrg(org.id)).find((e) => !["billing", "receptionist", "inbox", "leads", "compliance", "hiring"].includes(e.kind))!;
+    const outside = (await db.listAllEmployeesByOrg(org.id)).find((e) => !["coo", "cfo", "billing", "receptionist", "inbox", "leads", "compliance", "hiring", "growth", "projects"].includes(e.kind))!;
     expect((await ask(A, admin, "messages", { employeeId: outside.id })).status).toBe(404);
     expect((await ask(A, admin, "send", { employeeId: outside.id, text: "hello" })).status).toBe(404);
     await open(B, other);
@@ -205,5 +206,33 @@ describe("The Group Partner team called from LeadDash EHR", () => {
 
   it("refuses a request it does not know", async () => {
     expect((await ask(A, admin, "terminate", { employeeId: 1 })).status).toBe(404);
+  });
+});
+
+describe("The finance lead and the growth lead", () => {
+  it("are a practice's employees only, read totals, and never look one client up", async () => {
+    const { ROSTER, onTeam, worksWithClientInfo, CLIENT_INFO_KINDS } = await import("./employees/roster");
+    const cfo = ROSTER.find((r) => r.kind === "cfo")!;
+    const growth = ROSTER.find((r) => r.kind === "growth")!;
+    expect([cfo.name, growth.name]).toEqual(["Devon", "Naomi"]);
+    // No two employees share a name.
+    expect(new Set(ROSTER.map((r) => r.name)).size).toBe(ROSTER.length);
+    for (const k of ["cfo", "growth"] as const) {
+      expect(onTeam(k, "healthcare")).toBe(true);
+      expect(onTeam(k, "business")).toBe(false);
+      expect(onTeam(k, "nonprofit")).toBe(false);
+      expect(CLIENT_INFO_KINDS.includes(k)).toBe(false);
+      expect(worksWithClientInfo(k, "healthcare")).toBe(false);
+    }
+    expect(cfo.description).toMatch(/never from one client's record/);
+    expect(cfo.description).toMatch(/Never moves money/);
+    expect(growth.description).toMatch(/Never contacts a client or a referral source/);
+  });
+  it("send what each one supports to LeadDash EHR with the team", async () => {
+    const r = await ask(A, admin, "team");
+    const devon = r.json.result.team.find((e: any) => e.kind === "cfo");
+    expect(devon.supports.length).toBeGreaterThan(2);
+    expect(devon.supports.join(" ")).toMatch(/no client is named/);
+    expect(devon.avatar).toBe("/avatars/cfo.webp");
   });
 });

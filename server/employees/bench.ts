@@ -30,7 +30,7 @@ export const EHR_GROUP = "Works with LeadDash EHR";
  * were written for the Employees app's own bench and kept Avery off a Group
  * Partner practice's team with no way to bring him on (2026-11-14).
  */
-export const PARTNER_KINDS: EmployeeKind[] = ["billing", "receptionist", "inbox", "leads", "compliance", "hiring"];
+export const PARTNER_KINDS: EmployeeKind[] = ["coo", "cfo", "billing", "receptionist", "inbox", "leads", "compliance", "hiring", "growth", "projects"];
 export const START_LIMIT = 5;
 /** Vacation lasts at least this long; a terminated employee is rehirable after TERMINATE_DAYS. */
 export const VACATION_MIN_DAYS = 30;

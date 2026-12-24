@@ -459,6 +459,54 @@ export const INTERVIEWS: Record<EmployeeKind, Interview> = {
     "a short ad"
   ),
 
+  cfo: build(
+    [],
+    [
+      job("What should I keep on top of?", ["Collections against the goal", "What is owed and how old", "Payer mix", "Hiring and pay decisions"], "money"),
+      {
+        key: "money",
+        title: "How the money works here",
+        intro: "What I need to read the practice's money the way you do.",
+        questions: [
+          { key: "target", label: "Monthly collection goal", type: "text", placeholder: "$95,000", short: "Goal", guide: "money" },
+          { key: "pay", label: "How clinicians are paid", type: "choice", options: ["Percentage of collections", "Flat per session", "Salary", "A mix"], short: "Clinician pay", guide: "money" },
+          { key: "expenses", label: "Fixed monthly expenses, roughly", type: "text", placeholder: "Rent, software, payroll taxes and benefits", short: "Fixed expenses", guide: "money" },
+        ],
+      },
+      voice("voice", [{ key: "never", label: "Never do on my own", type: "text", placeholder: "Move money, change a rate, tell a clinician about pay", short: "Never on my own", guide: "rules" }]),
+    ],
+    [
+      { key: "money", title: "How do I read the money?" },
+      { key: "voice", title: "How should I write?" },
+      { key: "rules", title: "What do I never do on my own?" },
+    ],
+    { label: "Read this month's money", prompt: "Tell me where we stand against the goal this month." },
+    "a monthly money summary"
+  ),
+  growth: build(
+    [],
+    [
+      job("What should I grow first?", ["New clients", "Filling open hours", "Referral sources", "Keeping clients coming"], "growth"),
+      {
+        key: "growth",
+        title: "How growth works here",
+        intro: "What I need to plan growth the way you would.",
+        questions: [
+          { key: "services", label: "Services you want more of", type: "text", placeholder: "Couples counseling, adult evaluations", short: "Services", guide: "growth" },
+          { key: "sources", label: "Where most new clients come from now", type: "text", placeholder: "Psychology Today, provider referrals, Google", short: "Sources", guide: "growth" },
+          { key: "capacity", label: "Who has room for new clients", type: "choice", options: ["Every clinician", "Some clinicians", "Almost nobody"], short: "Capacity", guide: "growth" },
+        ],
+      },
+      voice("voice", [{ key: "never", label: "Never do on my own", type: "text", placeholder: "Contact a client or a referral source, post or send anything", short: "Never on my own", guide: "rules" }]),
+    ],
+    [
+      { key: "growth", title: "What am I growing?" },
+      { key: "voice", title: "How should I write?" },
+      { key: "rules", title: "What do I never do on my own?" },
+    ],
+    { label: "Read where clients come from", prompt: "Tell me where our new clients came from and which open hours to fill first." },
+    "a monthly growth plan"
+  ),
   billing: build(
     [],
     [
