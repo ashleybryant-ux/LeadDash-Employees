@@ -66,7 +66,7 @@ describe("Certified VA work from LeadDash EHR", () => {
 
   it("makes a task in the practice's own list, with no words from the caller, and goes first to owners and admins", async () => {
     expect((await ask(A, admin, "vaDelegate", { kind: "notes", count: 3 })).status).toBe(400);
-    expect((await ask(A, admin, "vaDelegate", { kind: "denied", count: 0 })).status).toBe(400);
+    expect((await ask(A, admin, "vaDelegate", { kind: "denied", count: -1 })).status).toBe(400);
     const r = await ask(A, admin, "vaDelegate", { kind: "denied", count: 5, cents: 124000, title: "Call T.D. about her claim", note: "client name here" });
     expect(r.status).toBe(200);
     expect(r.json.result.work).toHaveLength(1);
@@ -120,7 +120,25 @@ describe("Certified VA work from LeadDash EHR", () => {
     expect(db.work.lists.all(home).map((l) => l.name).sort()).toEqual(["Juniper Row Therapy", "Maple Crest Counseling"]);
     const a = await ask(A, admin, "vaWork");
     expect(a.json.result.work.every((w: any) => !/2 denied/.test(w.title))).toBe(true);
-    expect(Object.keys(a.json.result.work[0]).sort()).toEqual(["at", "by", "doneAt", "id", "kind", "minutes", "state", "title", "with"]);
+    expect(Object.keys(a.json.result.work[0]).sort()).toEqual(["at", "by", "doneAt", "id", "kind", "limitMinutes", "minutes", "state", "title", "with"]);
+  });
+
+  it("takes every kind of work on the board, with the hours the practice authorized", async () => {
+    const C = { loc: "locCCCCvawork0000003", practice: "Cedar Point Counseling", tz: "America/Chicago" };
+    const boss = { email: "owner@cedar-va.test", name: "Priya Shah", role: "admin" };
+    await open(C, boss);
+    await ask(C, boss, "team");
+    for (const kind of ["denied", "balances", "unstarted", "blocked", "ready"]) expect((await ask(C, boss, "vaDelegate", { kind, count: 3, cents: 30000, limitMinutes: 180 })).status).toBe(200);
+    const r = await ask(C, boss, "vaDelegate", { kind: "paperwork", count: 0, limitMinutes: 9999 });
+    expect(r.status).toBe(200);
+    const titles = r.json.result.work.map((w: any) => w.title);
+    expect(titles).toContain("Remind clients to complete paperwork");
+    expect(titles).toContain("File claims for 3 sessions with no claim, $300");
+    expect(titles).toContain("File 3 claims that are ready, $300");
+    expect(r.json.result.work.find((w: any) => w.kind === "paperwork").limitMinutes).toBe(60);
+    expect(r.json.result.work.find((w: any) => w.kind === "ready").limitMinutes).toBe(180);
+    const list = db.work.lists.all(home).find((l) => l.name === "Cedar Point Counseling")!;
+    expect(db.work.tasks.where(home, "listId", list.id).map((x) => x.timeEstimate).sort()).toEqual([180, 180, 180, 180, 180, 60].sort());
   });
 
   it("leaves every other list's statuses alone", async () => {

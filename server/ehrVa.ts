@@ -16,9 +16,15 @@ import { TRPCError } from "@trpc/server";
 import * as db from "./db";
 import { createTask, statusesOf, parse, type Assignee, type StatusDef } from "./work/projects";
 
+/* Every kind of work on the practice's board can go to its VA (the owner, 2026-12-24: "va delegation should not be
+ * limited. vas need to be able to do claims payments and billing"). */
 const KINDS = {
-  denied: { one: "denied claim", many: "denied claims", verb: "Follow up on" },
-  balances: { one: "client balance", many: "client balances", verb: "Collect" },
+  denied: { one: "denied claim", many: "denied claims", verb: "Follow up on", plain: "Follow up on denied claims" },
+  balances: { one: "client balance", many: "client balances", verb: "Collect", plain: "Collect client balances" },
+  unstarted: { one: "session with no claim", many: "sessions with no claim", verb: "File claims for", plain: "File claims for sessions with no claim" },
+  blocked: { one: "session that cannot be billed yet", many: "sessions that cannot be billed yet", verb: "Fix", plain: "Fix sessions that cannot be billed yet" },
+  ready: { one: "claim that is ready", many: "claims that are ready", verb: "File", plain: "File claims that are ready" },
+  paperwork: { one: "client with paperwork to finish", many: "clients with paperwork to finish", verb: "Remind", plain: "Remind clients to complete paperwork" },
 } as const;
 export type VaKind = keyof typeof KINDS;
 export const VA_STATUSES: StatusDef[] = [
@@ -33,12 +39,15 @@ const WORK = "ehr-va-work"; // in the practice's workspace: what it delegated
 const KEEP = 80;
 const SYS = { type: "system" as const, id: null, name: "LeadDash EHR" };
 
-type Row = { id: number; kind: VaKind; count: number; cents: number; title: string; taskId: number; at: string; by: string; takenBack?: boolean };
+type Row = { id: number; kind: VaKind; count: number; cents: number; title: string; taskId: number; at: string; by: string; takenBack?: boolean; limitMinutes?: number };
 type Who = { orgId: number; name: string; practice: string; tz?: string };
 export type VaState = "waiting" | "in_progress" | "checking" | "done" | "taken_back" | "removed";
 
 const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
-export const vaTitle = (kind: VaKind, count: number, cents: number) => `${KINDS[kind].verb} ${count} ${count === 1 ? KINDS[kind].one : KINDS[kind].many}${cents > 0 ? `, ${dollars(cents)}` : ""}`;
+/** With a count when the practice's board has one; plain when it does not (paperwork has no count on the board). */
+export const vaTitle = (kind: VaKind, count: number, cents: number) => (count > 0 ? `${KINDS[kind].verb} ${count} ${count === 1 ? KINDS[kind].one : KINDS[kind].many}${cents > 0 ? `, ${dollars(cents)}` : ""}` : KINDS[kind].plain);
+/** The hours a practice may authorize for one request: fixed choices, as the owner's VA support screen has them. */
+export const VA_LIMITS = [60, 120, 180, 300, 600];
 
 /** LeadDash's own workspace, where VAs work. Named in the server's environment; without it VA work is off. */
 export async function vaHome() {
@@ -79,7 +88,8 @@ export async function vaDelegate(who: Who, raw: Record<string, unknown>) {
   if (!KINDS[kind]) throw new TRPCError({ code: "BAD_REQUEST", message: "That kind of work cannot be given to your VA from here." });
   const count = Number(raw.count);
   const cents = Number(raw.cents ?? 0);
-  if (!Number.isInteger(count) || count < 1 || count > 5000 || !Number.isInteger(cents) || cents < 0 || cents > 5_000_000_00) throw new TRPCError({ code: "BAD_REQUEST", message: "There is nothing there to delegate right now." });
+  if (!Number.isInteger(count) || count < 0 || count > 5000 || !Number.isInteger(cents) || cents < 0 || cents > 5_000_000_00) throw new TRPCError({ code: "BAD_REQUEST", message: "There is nothing there to delegate right now." });
+  const limitMinutes = VA_LIMITS.includes(Number(raw.limitMinutes)) ? Number(raw.limitMinutes) : 60;
   const home = await vaHome();
   const rows = rowsOf(who.orgId);
   const open = (await vaBoard(who)).work.find((w) => w.kind === kind && (w.state === "waiting" || w.state === "in_progress" || w.state === "checking"));
@@ -91,9 +101,11 @@ export async function vaDelegate(who: Who, raw: Record<string, unknown>) {
     name: title,
     description: `Delegated from ${who.practice || "the practice"}'s Command center in LeadDash EHR. Open that practice's LeadDash EHR to see which. Start the timer when you begin and stop it when you finish. Move this to ready to check when it is done. Keep client names out of this task.`,
     assignees: await assigneesFor(home.id, list.id),
+    // The time the practice authorized for this request, in the task's own estimate (minutes).
+    timeEstimate: limitMinutes,
   }, SYS);
   const id = rows.reduce((m, r) => Math.max(m, r.id), 0) + 1;
-  keep(who.orgId, [{ id, kind, count, cents, title, taskId: task.id, at: new Date().toISOString(), by: who.name }, ...rows]);
+  keep(who.orgId, [{ id, kind, count, cents, title, taskId: task.id, at: new Date().toISOString(), by: who.name, limitMinutes }, ...rows]);
   console.log(`[ehr-va] delegated: workspace ${who.orgId}, kind ${kind}, count ${count}`);
 }
 
@@ -129,7 +141,7 @@ export async function vaBoard(who: Who) {
       state = st?.type === "done" || st?.type === "closed" ? "done" : mine.status === "ready to check" ? "checking" : st?.type === "active" || mine.startedAt || minutes > 0 ? "in_progress" : "waiting";
     }
     const withWho = mine ? parse<Assignee[]>(mine.assignees, []).filter((a) => a.type === "user").map((a) => String(a.name || "").trim().split(/\s+/)[0]).filter(Boolean) : [];
-    return { id: r.id, kind: r.kind, title: r.title, at: r.at, by: r.by, state, minutes, with: withWho, doneAt: mine?.closedAt ? new Date(mine.closedAt).toISOString() : null };
+    return { id: r.id, kind: r.kind, title: r.title, at: r.at, by: r.by, state, minutes, limitMinutes: r.limitMinutes ?? 60, with: withWho, doneAt: mine?.closedAt ? new Date(mine.closedAt).toISOString() : null };
   });
   const month = monthIn(who.tz);
   const usedMinutes = listId === null ? 0 : db.work.tasks.where(home.id, "listId", listId).reduce((t, task) => t + timed(home.id, task.id).filter((x) => String(x.day).startsWith(month)).reduce((a, x) => a + (x.minutes || 0), 0), 0);
