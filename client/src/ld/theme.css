@@ -4096,3 +4096,20 @@ button.hm-name:hover b { text-decoration: underline; }
   .gp-tm { max-height: none !important; height: auto !important; width: 100% !important; box-shadow: none !important; border: 0 !important; display: block !important; overflow: visible !important; }
   .gp-tm .tml, .gp-tm .tmr, .gp-tm .gp-acts { overflow: visible !important; max-height: none !important; height: auto !important; }
 }
+
+/* ---- Project Management inside LeadDash EHR (embed=ehr, 2026-12-24) ----
+ * No rail and no side list: LeadDash EHR's menu is the menu. The main places
+ * sit across the top as folder tabs, and Lists opens the folders as a drawer. */
+html.ld-embed { --ld-railw: 0px; }
+html.ld-embed .ld-rail, html.ld-embed .ld-bottomnav, html.ld-embed .ld-reviewbar, html.ld-embed .ld-nextbar { display: none !important; }
+html.ld-embed.ld-next .ld, html.ld-embed.ld-review .ld-main { padding-top: 0 !important; }
+html.ld-embed.ld-next .gp-ptree { top: 0; height: 100vh; height: 100dvh; }
+html.ld-embed .gp-ptree { display: none; }
+html.ld-embed .gp-ptree.open { display: flex; position: fixed; left: 0; top: 0; bottom: 0; z-index: 60; width: 290px !important; height: 100vh; height: 100dvh; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2); }
+html.ld-embed .gp-tree-grip { display: none; }
+html.ld-embed .gp-drawer-bg { display: block; position: fixed; inset: 0; z-index: 59; background: rgba(15, 25, 20, 0.35); }
+html.ld-embed .gp-main { min-height: 100vh; background: #F8FAFB; }
+.pe-tabs { display: flex; gap: 4px; padding: 12px 24px 0; border-bottom: 1px solid var(--ld-line); overflow-x: auto; scrollbar-width: none; background: #F8FAFB; }
+.pe-tabs button { flex: none; padding: 9px 16px; border: 1px solid var(--ld-line); border-bottom: 0; border-radius: 10px 10px 0 0; background: #eef1ef; color: #10231c; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; margin-bottom: -1px; white-space: nowrap; }
+.pe-tabs button.on { background: #F8FAFB; border-bottom: 1px solid #F8FAFB; color: #0d3b2e; }
+.pe-tabs button:focus-visible { outline: 3px solid #e88a3a; outline-offset: 2px; }

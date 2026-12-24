@@ -108,6 +108,13 @@ async function minutesByPersonNow(orgId: number, back = 0) {
   return minutesByPerson(orgId, start, end);
 }
 
+/** Every work-hour minute the workspace used this month: each person's, and scheduled work. */
+export async function workspaceMinutesNow(orgId: number) {
+  let total = 0;
+  (await minutesByPersonNow(orgId)).forEach((m) => { total += m; });
+  return total;
+}
+
 /** Where one person stands this month. Null for LeadDash staff and anyone not on the team. */
 export async function personStatus(orgId: number, userId: number) {
   const user = (await db.getUsersByIds([userId]))[0];

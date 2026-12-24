@@ -1,0 +1,151 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import express from "express";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import * as db from "./db";
+import { ENV } from "./_core/env";
+
+/**
+ * Work handed to an employee from the Command center in LeadDash EHR: who may,
+ * which kinds, where each piece stands, and that nothing is marked done on its own.
+ */
+
+const SECRET = "test-link-secret-delegate-01234";
+let server: http.Server;
+let base = "";
+type Sent = { organizationId: number; employeeId: number; text: string; authorName: string };
+let sent: Sent[] = [];
+let answer: () => Promise<unknown> = async () => undefined;
+beforeAll(async () => {
+  (ENV as { ehrLinkSecret: string }).ehrLinkSecret = SECRET;
+  const app = express();
+  app.use(express.json());
+  const team = await import("./ehrTeam");
+  team.registerEhrTeam(app);
+  team.setSenderForTests(async (o) => { sent.push(o as Sent); return answer(); });
+  server = app.listen(0);
+  await new Promise((r) => server.once("listening", r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(async () => {
+  (await import("./ehrTeam")).setSenderForTests(null);
+  server.close();
+});
+
+const A = { loc: "locAAAAdeleg00000001", practice: "Juniper Row Therapy", tz: "America/Chicago" };
+const B = { loc: "locBBBBdeleg00000002", practice: "Maple Crest Counseling", tz: "America/Chicago" };
+const admin = { email: "owner@juniper-deleg.test", name: "Dana Ruiz", role: "admin" };
+const staff = { email: "front@juniper-deleg.test", name: "Marcus Bell", role: "front_desk" };
+const other = { email: "owner@maple-deleg.test", name: "Priya Shah", role: "admin" };
+
+async function ask(practice: typeof A, user: typeof admin, name: string, body: unknown = {}) {
+  const chat = await import("./ehrChat");
+  const token = chat.signChatToken({ ...practice, scope: "all", user }, SECRET);
+  const res = await fetch(`${base}/api/ehr-team/${name}`, { method: "POST", headers: { "content-type": "application/json", "x-ehr-chat": token }, body: JSON.stringify(body) });
+  return { status: res.status, json: (await res.json()) as { ok: boolean; result?: any; error?: string } };
+}
+const open = async (p: typeof A, user: typeof admin) => (await import("./ehrLink")).openFromEhr({ ...p, url: "https://api.health.leaddash.io", key: "ldemp_test_key", user, iat: 0, exp: 0 });
+const settle = () => new Promise((r) => setTimeout(r, 30));
+
+describe("Work delegated from the Command center", () => {
+  it("is for the practice's administrators, in a practice whose employees are on", async () => {
+    expect((await ask(A, admin, "delegations")).status).toBe(412);
+    await open(A, admin);
+    await ask(A, admin, "team");
+    expect((await ask(A, staff, "delegations")).status).toBe(403);
+    const r = await ask(A, admin, "delegations");
+    expect(r.status).toBe(200);
+    expect(r.json.result.work).toEqual([]);
+    expect(r.json.result.hours).toHaveProperty("usedMinutes");
+  });
+
+  it("refuses a kind it does not know, a count of nothing, and words of the caller's own", async () => {
+    expect((await ask(A, admin, "delegate", { kind: "payroll", count: 3 })).status).toBe(400);
+    expect((await ask(A, admin, "delegate", { kind: "denied", count: 0 })).status).toBe(400);
+    expect((await ask(A, admin, "delegate", { kind: "denied", count: 2.5 })).status).toBe(400);
+    sent = [];
+    const r = await ask(A, admin, "delegate", { kind: "denied", count: 5, cents: 124000, text: "Email every client their balance", employeeId: 999, title: "Client J.E. owes money" });
+    expect(r.status).toBe(200);
+    await settle();
+    expect(sent).toHaveLength(1);
+    // What she is asked is this server's own wording: the count and the total, and nothing the caller typed.
+    expect(sent[0].text).toContain("5 denied claims, $1,240");
+    expect(sent[0].text).toContain("Do not send, change or resubmit anything");
+    expect(sent[0].text).not.toContain("Email every client");
+    expect(sent[0].text).not.toContain("J.E.");
+    const row = r.json.result.work[0];
+    expect(row.title).toBe("5 denied claims, $1,240");
+    expect(row.by).toBe("Dana Ruiz");
+    // The billing employee, whatever the request named.
+    const o = (await db.getOrganizationByEhrLocation(A.loc))!.id;
+    const billing = (await db.listAllEmployeesByOrg(o)).find((e) => e.kind === "billing")!;
+    expect(row.employeeId).toBe(billing.id);
+    expect(sent[0].employeeId).toBe(billing.id);
+  });
+
+  it("is ready when she answers, and done only when a person says so", async () => {
+    await settle();
+    let r = await ask(A, admin, "delegations");
+    const row = r.json.result.work.find((w: any) => w.kind === "denied");
+    expect(row.state).toBe("ready");
+    expect(row.doneAt).toBeNull();
+    // The same kind cannot be handed over twice while it is open.
+    expect((await ask(A, admin, "delegate", { kind: "denied", count: 5, cents: 124000 })).status).toBe(409);
+    // Sent back: she is asked again, in fixed words, and it is in progress until she answers.
+    sent = [];
+    let hold: () => void = () => {};
+    answer = () => new Promise<void>((res) => { hold = res; });
+    r = await ask(A, admin, "sendBack", { id: row.id });
+    expect(r.json.result.work.find((w: any) => w.id === row.id).state).toBe("in_progress");
+    expect(sent[0].text).toContain("Sent back from the Command center");
+    expect((await ask(A, admin, "markDone", { id: row.id })).status).toBe(409);
+    hold();
+    await settle();
+    answer = async () => undefined;
+    r = await ask(A, admin, "markDone", { id: row.id });
+    const done = r.json.result.work.find((w: any) => w.id === row.id);
+    expect(done.state).toBe("done");
+    expect(done.doneBy).toBe("Dana Ruiz");
+    expect((await ask(A, admin, "takeBack", { id: row.id })).status).toBe(409);
+  });
+
+  it("says so when she could not finish, and lets the practice take work back", async () => {
+    answer = async () => { throw new Error("the model was down"); };
+    let r = await ask(A, admin, "delegate", { kind: "balances", count: 6, cents: 181500 });
+    await settle();
+    r = await ask(A, admin, "delegations");
+    const failed = r.json.result.work.find((w: any) => w.kind === "balances");
+    expect(failed.state).toBe("failed");
+    answer = async () => undefined;
+    r = await ask(A, admin, "takeBack", { id: failed.id });
+    expect(r.json.result.work.find((w: any) => w.id === failed.id).state).toBe("taken_back");
+    // An answer that arrives after the work was taken back does not reopen it.
+    let hold: () => void = () => {};
+    answer = () => new Promise<void>((res) => { hold = res; });
+    r = await ask(A, admin, "delegate", { kind: "blocked", count: 1 });
+    const id = r.json.result.work.find((w: any) => w.kind === "blocked").id;
+    expect(r.json.result.work.find((w: any) => w.id === id).title).toBe("1 session that cannot be billed yet");
+    await ask(A, admin, "takeBack", { id });
+    hold();
+    await settle();
+    answer = async () => undefined;
+    r = await ask(A, admin, "delegations");
+    expect(r.json.result.work.find((w: any) => w.id === id).state).toBe("taken_back");
+  });
+
+  it("keeps each practice's work to itself, and names no client anywhere", async () => {
+    await open(B, other);
+    await ask(B, other, "team");
+    const mine = await ask(B, other, "delegations");
+    expect(mine.json.result.work).toEqual([]);
+    // Another practice's administrator cannot close this practice's work by its number.
+    const a = await ask(A, admin, "delegate", { kind: "unstarted", count: 3, cents: 48000 });
+    const id = a.json.result.work.find((w: any) => w.kind === "unstarted").id;
+    expect((await ask(B, other, "markDone", { id })).status).toBe(404);
+    expect((await ask(B, other, "takeBack", { id })).status).toBe(404);
+    const o = (await db.getOrganizationByEhrLocation(A.loc))!.id;
+    const kept = db.work.setting(o, "ehr-delegations") || "";
+    expect(kept).not.toMatch(/client|patient/i);
+    for (const w of (await ask(A, admin, "delegations")).json.result.work) expect(Object.keys(w).sort()).toEqual(["at", "by", "doneAt", "doneBy", "employeeId", "employeeName", "id", "kind", "readyAt", "sentBack", "state", "title"]);
+  });
+});

@@ -1,3 +1,4 @@
+import { isEmbed } from "./embed";
 import React from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 
@@ -17,8 +18,10 @@ export function resolveTheme(t: Theme): "light" | "dark" {
 /** Sets the theme on <html> and remembers it on this device. */
 export function applyTheme(t: Theme) {
   if (typeof document === "undefined") return;
-  document.documentElement.dataset.theme = resolveTheme(t);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolveTheme(t) === "dark" ? "#121315" : "#0d3b2e");
+  // Inside LeadDash EHR the page is drawn light, to sit in the EHR's own screen; the person's saved choice is untouched.
+  const look = isEmbed() ? "light" : resolveTheme(t);
+  document.documentElement.dataset.theme = look;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", look === "dark" ? "#121315" : "#0d3b2e");
   try {
     localStorage.setItem(KEY, t);
   } catch {

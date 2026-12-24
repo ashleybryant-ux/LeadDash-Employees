@@ -183,6 +183,20 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
     return { answered: done };
   }
 
+  /* Work handed to an employee from the Command center, and where each piece stands (ehrDelegate.ts). */
+  if (name === "delegations" || name === "delegate" || name === "markDone" || name === "sendBack" || name === "takeBack") {
+    const d = await import("./ehrDelegate");
+    const emps = (await db.listAllEmployeesByOrg(o)).filter((e) => KINDS.has(e.kind));
+    const who = { orgId: o, userId: user.id, name: me.name, visible };
+    const send: SendFn = sender ?? (async (opts) => (await import("./employees/chat")).sendChatMessage(opts));
+    if (name === "delegate") await d.delegate(who, emps, i, send);
+    else if (name === "markDone") await d.markDone(who, i.id);
+    else if (name === "sendBack") await d.sendBack(who, emps, i.id, send);
+    else if (name === "takeBack") await d.takeBack(who, i.id);
+    const { workingOn } = await import("./employees/chat");
+    return d.board(o, emps, async (emp) => (await workingOn(o, emp)).busy);
+  }
+
   if (name === "bringOn") {
     const emp = await employee(int(i.employeeId));
     const bench = await import("./employees/bench");

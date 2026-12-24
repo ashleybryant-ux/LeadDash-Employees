@@ -8,8 +8,11 @@ import superjson from "superjson";
 import App from "./App";
 import "./index.css";
 import { applyTheme, cachedTheme } from "./ld/theme";
+import { isEmbed } from "./ld/embed";
 
 // Appearance before the first paint, from what this device remembers; the account's choice takes over once it loads.
+// Inside LeadDash EHR (embed=ehr): no rail, light, set before the first paint.
+isEmbed();
 applyTheme(cachedTheme());
 
 const queryClient = new QueryClient({

@@ -38,6 +38,7 @@ import { PortfolioPage, PortfoliosPage } from "../projects/Portfolios";
 import { StatusPill, StatusUpdate } from "../projects/StatusUpdate";
 import { Customize, exportRows, GroupPop, groupLabel, SORT_CHOICES, SortPop, useExport, type Flags } from "../projects/Customize";
 import { SidebarPage } from "../projects/Sidebar";
+import { isEmbed } from "../embed";
 
 /**
  * Projects, in place of ClickUp: Home (what needs a person, the work by when,
@@ -147,6 +148,17 @@ function readUrl(): { where: Where; view: View; savedId: number | null; task: nu
                   : { scope: "home" };
   return { where, view, savedId: Number(p.get("saved")) || null, task: Number(p.get("task")) || null, hadView: !!p.get("view") || !!p.get("saved") };
 }
+
+/** The places shown across the top when Project Management sits inside LeadDash EHR. */
+const EMBED_TABS: { scope: "home" | "mine" | "ai" | "all" | "team" | "docs" | "dash"; label: string }[] = [
+  { scope: "home", label: "Home" },
+  { scope: "mine", label: "My Tasks" },
+  { scope: "ai", label: "AI Team" },
+  { scope: "all", label: "All Tasks" },
+  { scope: "team", label: "Team Responsibilities" },
+  { scope: "docs", label: "Docs" },
+  { scope: "dash", label: "Dashboards" },
+];
 
 export default function Projects() {
   const { currentOrgId, currentOrg } = useTenant();
@@ -475,6 +487,15 @@ export default function Projects() {
         onHome={() => pick({ scope: "home" })}
       />
       <main className="gp-main">
+        {/* Inside LeadDash EHR there is no rail and no side list: the main places sit across the top, and Lists opens the folders. */}
+        {!guest && isEmbed() && (
+          <nav className="pe-tabs" aria-label="Project Management">
+            {EMBED_TABS.map((t) => (
+              <button key={t.scope} type="button" className={where.scope === t.scope ? "on" : ""} aria-current={where.scope === t.scope ? "page" : undefined} onClick={() => pick({ scope: t.scope } as Where)}>{t.label}</button>
+            ))}
+            <button type="button" className={where.scope === "list" || where.scope === "folder" ? "on" : ""} aria-haspopup="dialog" onClick={() => setDrawer(true)}>Lists</button>
+          </nav>
+        )}
         {guest && <GuestBar name={currentOrg?.name ?? ""} />}
         {home ? (
           <>

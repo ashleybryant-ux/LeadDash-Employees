@@ -175,6 +175,8 @@ export function registerEhrLink(app: Express) {
       const { org, user, created } = await openFromEhr(read.pass);
       await db.updateUser(user.id, { lastSignedIn: new Date() });
       await startSession(user.id, req, res);
+      // Projects and tasks in LeadDash EHR opens Project Management itself, as the embedded view (client/src/ld/embed.ts).
+      if (String(req.query.to || "") === "projects") return res.redirect(`/projects?org=${org.id}&embed=ehr`);
       res.redirect(created ? `/welcome?org=${org.id}` : `/chats?org=${org.id}`);
     } catch (err) {
       console.error("[ehr-link] open failed:", err);
