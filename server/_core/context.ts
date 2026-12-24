@@ -2,7 +2,7 @@ import type { CreateExpressContextOptions } from "@trpc/server/adapters/express"
 import { parse as parseCookies } from "cookie";
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
-import { SESSION_COOKIE } from "@shared/const";
+import { EMBED_HEADER, EMBED_SESSION_COOKIE, SESSION_COOKIE } from "@shared/const";
 import { sha256 } from "./crypto";
 import { ENV } from "./env";
 import { isReviewUser, reviewCanSignIn, sweepExpired } from "../review";
@@ -14,8 +14,21 @@ export type TrpcContext = {
   sessionTokenHash?: string | null;
 };
 
+/**
+ * Who is asking. Project Management framed inside LeadDash EHR holds its own sign-in (EMBED_SESSION_COOKIE) and says
+ * so with a header: it is then that sign-in and never the app's own, so the frame cannot act as whoever is signed in
+ * to the app in the same browser, and the app cannot be taken over by the frame. A request without the header is
+ * the app's own sign-in; only when there is none does the frame's count (a file the frame asks for without the header).
+ */
 export async function authenticateRequest(req: CreateExpressContextOptions["req"]) {
-  const token = parseCookies(req.headers.cookie ?? "")[SESSION_COOKIE];
+  const cookies = parseCookies(req.headers.cookie ?? "");
+  const framed = String(req.headers[EMBED_HEADER] || "") === "ehr";
+  if (framed) return authenticateToken(cookies[EMBED_SESSION_COOKIE]);
+  const own = await authenticateToken(cookies[SESSION_COOKIE]);
+  return own.user || !cookies[EMBED_SESSION_COOKIE] ? own : authenticateToken(cookies[EMBED_SESSION_COOKIE]);
+}
+
+async function authenticateToken(token: string | undefined): Promise<{ user: User | null; tokenHash: string | null }> {
   if (!token) return { user: null, tokenHash: null };
   const tokenHash = sha256(token);
   const session = await db.getSessionByTokenHash(tokenHash);

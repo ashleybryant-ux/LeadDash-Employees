@@ -34,6 +34,8 @@ export type EhrPass = {
   url: string;
   key: string;
   user: { email: string; name?: string; role?: string };
+  /** The practice's staff who may open Projects and tasks (LeadDash EHR, Settings, Team). Sent when Project Management is opened. */
+  projects?: string[];
   iat: number;
   exp: number;
 };
@@ -75,9 +77,15 @@ export function signPass(payload: Omit<EhrPass, "iat" | "exp">, secret = ENV.ehr
   return `${h}.${p}.${sig}`;
 }
 
-/** The EHR role, as the workspace role. Administrators own or administer; everyone else the EHR lets in is a member. */
-export function roleFor(ehrRole: string | undefined, hasOwner: boolean): "owner" | "admin" | "member" {
-  if (String(ehrRole || "").toLowerCase() === "admin") return hasOwner ? "admin" : "owner";
+/**
+ * The EHR role, as the workspace role. Administrators own or administer. Staff an administrator let into Projects and
+ * tasks (role "staff", 2026-12-24) get the chat role: Project Management and Team chat, never the AI employees.
+ * Everyone else the EHR lets in is a member.
+ */
+export function roleFor(ehrRole: string | undefined, hasOwner: boolean): "owner" | "admin" | "member" | "chat" {
+  const r = String(ehrRole || "").toLowerCase();
+  if (r === "admin") return hasOwner ? "admin" : "owner";
+  if (r === "staff") return "chat";
   return "member";
 }
 
@@ -172,9 +180,15 @@ export function registerEhrLink(app: Express) {
     const read = readPass(String(req.query.pass || ""));
     if ("error" in read) return res.status(400).send(page("Could not open LeadDash Employees", read.error));
     try {
+      const staff = String(read.pass.user.role || "").toLowerCase() === "staff";
+      // A staff pass opens Project Management and nothing else.
+      if (staff && String(req.query.to || "") !== "projects") return res.status(403).send(page("Could not open LeadDash Employees", "Your sign-in opens Projects and tasks only. Open it from LeadDash EHR."));
       const { org, user, created } = await openFromEhr(read.pass);
+      // Who on the practice's staff may open Project Management, as LeadDash EHR has it right now (ehrProjectsAccess.ts).
+      if (Array.isArray(read.pass.projects)) (await import("./ehrProjectsAccess")).setFor(org.id, read.pass.projects);
       await db.updateUser(user.id, { lastSignedIn: new Date() });
-      await startSession(user.id, req, res);
+      // Projects and tasks is shown in a frame inside LeadDash EHR: it gets a sign-in of its own, so the app's sign-in in this browser stays whoever it was.
+      await startSession(user.id, req, res, { embed: String(req.query.to || "") === "projects" });
       // Projects and tasks in LeadDash EHR opens Project Management itself, as the embedded view (client/src/ld/embed.ts).
       if (String(req.query.to || "") === "projects") {
         // Never an empty screen: sample projects are loaded the first time, once (pjStarters.ts). A failure here never stops the open.
@@ -184,12 +198,34 @@ export function registerEhrLink(app: Express) {
         } catch (err) {
           console.error("[ehr-link] sample projects were not loaded:", err instanceof Error ? err.name : "error");
         }
-        return res.redirect(`/projects?org=${org.id}&embed=ehr`);
+        // tab=1: LeadDash EHR opened it in a tab of its own, which keeps the frame's separate sign-in and look.
+        return res.redirect(`/projects?org=${org.id}&embed=ehr${String(req.query.tab || "") === "1" ? "&alone=1" : ""}`);
       }
       res.redirect(created ? `/welcome?org=${org.id}` : `/chats?org=${org.id}`);
     } catch (err) {
       console.error("[ehr-link] open failed:", err);
       res.status(500).send(page("Could not open LeadDash Employees", "Something went wrong setting up the workspace. Try again from LeadDash EHR, or write to info@leaddash.io."));
+    }
+  });
+
+  /**
+   * WHO MAY OPEN PROJECT MANAGEMENT, SENT BY LEADDASH EHR (2026-12-24)
+   * A practice administrator saved the list in LeadDash EHR. Only the EHR's server can call this, with the shared
+   * secret; the practice is the one it names, and a practice with no workspace yet has nothing to keep.
+   */
+  app.post("/api/ehr-link/projects-access", async (req, res) => {
+    if (!fromEhrServer(req)) return res.status(401).json({ ok: false, error: "Not from LeadDash EHR" });
+    const body = (req.body ?? {}) as { loc?: unknown; emails?: unknown };
+    const loc = String(body.loc || "").trim();
+    if (!loc || !Array.isArray(body.emails)) return res.status(400).json({ ok: false, error: "Send the practice and the list." });
+    try {
+      const org = await db.getOrganizationByEhrLocation(loc);
+      if (!org) return res.json({ ok: true, kept: 0, workspace: false });
+      const kept = (await import("./ehrProjectsAccess")).setFor(org.id, body.emails);
+      res.json({ ok: true, kept: kept.length, workspace: true });
+    } catch (err) {
+      console.error("[ehr-link] projects access failed:", err instanceof Error ? err.name : "error");
+      res.status(500).json({ ok: false, error: "The list could not be kept." });
     }
   });
 

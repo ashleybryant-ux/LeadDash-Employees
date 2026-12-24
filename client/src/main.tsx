@@ -9,6 +9,7 @@ import App from "./App";
 import "./index.css";
 import { applyTheme, cachedTheme } from "./ld/theme";
 import { isEmbed } from "./ld/embed";
+import { EMBED_HEADER } from "@shared/const";
 
 // Appearance before the first paint, from what this device remembers; the account's choice takes over once it loads.
 // Inside LeadDash EHR (embed=ehr): no rail, light, set before the first paint.
@@ -40,7 +41,9 @@ const trpcClient = trpc.createClient({
       url: "/api/trpc",
       transformer: superjson,
       fetch(input, init) {
-        return globalThis.fetch(input, { ...(init ?? {}), credentials: "same-origin" });
+        // Project Management framed inside LeadDash EHR uses its own sign-in, and says it is the frame on every request.
+        const headers = isEmbed() ? { ...((init?.headers as Record<string, string>) ?? {}), [EMBED_HEADER]: "ehr" } : init?.headers;
+        return globalThis.fetch(input, { ...(init ?? {}), headers, credentials: "same-origin" });
       },
     }),
   ],

@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { TRPCError } from "@trpc/server";
-import { SESSION_COOKIE } from "@shared/const";
+import { EMBED_HEADER, EMBED_SESSION_COOKIE, SESSION_COOKIE } from "@shared/const";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { randomCode, randomToken, safeEqual, sha256 } from "./crypto";
@@ -99,14 +99,17 @@ export async function verifyCode(rawEmail: string, rawCode: string, req: Request
   return user;
 }
 
-export async function startSession(userId: number, req: Request, res: Response) {
+/** Signs a person in. With embed, the sign-in is the framed Project Management's own and leaves the app's sign-in as it is. */
+export async function startSession(userId: number, req: Request, res: Response, opts: { embed?: boolean } = {}) {
   const token = randomToken();
   const expiresAt = new Date(Date.now() + ENV.sessionDays * 86400_000);
   await db.createSession(userId, sha256(token), expiresAt, req.ip ?? null);
-  res.cookie(SESSION_COOKIE, token, { ...getSessionCookieOptions(req), maxAge: ENV.sessionDays * 86400_000 });
+  res.cookie(opts.embed ? EMBED_SESSION_COOKIE : SESSION_COOKIE, token, { ...getSessionCookieOptions(req), maxAge: ENV.sessionDays * 86400_000 });
 }
 
 export async function signOut(tokenHash: string | null | undefined, req: Request, res: Response) {
   if (tokenHash) await db.revokeSession(tokenHash);
-  res.clearCookie(SESSION_COOKIE, { ...getSessionCookieOptions(req), maxAge: undefined });
+  // Signing out inside the frame ends the frame's sign-in only; the app's own is left alone.
+  const framed = String(req.headers[EMBED_HEADER] || "") === "ehr";
+  res.clearCookie(framed ? EMBED_SESSION_COOKIE : SESSION_COOKIE, { ...getSessionCookieOptions(req), maxAge: undefined });
 }

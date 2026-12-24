@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { isEmbed } from "@/ld/embed";
 import { trpc } from "@/lib/trpc";
 
 export interface Organization {
@@ -54,11 +55,14 @@ interface TenantContextType {
 const TenantContext = createContext<TenantContextType | undefined>(undefined);
 
 const STORAGE_KEY = "leaddash_employees_active_org_id";
+/* Framed inside LeadDash EHR, the workspace shown is kept for the frame alone (2026-12-24): opening a practice's
+   Projects and tasks must not change which workspace this app opens on in the same browser. */
+const store = (): Storage => (isEmbed() ? sessionStorage : localStorage);
 
 export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { data: orgs, isLoading, refetch } = trpc.organizations.list.useQuery();
   const [currentOrgId, setCurrentOrgId] = useState<number>(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = store().getItem(STORAGE_KEY);
     return saved ? parseInt(saved, 10) : 1;
   });
   const [isCreateOrgModalOpen, setIsCreateOrgModalOpen] = useState(false);
@@ -69,7 +73,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const exists = orgs.some((o) => o.id === currentOrgId);
       if (!exists && orgs[0]) {
         setCurrentOrgId(orgs[0].id);
-        localStorage.setItem(STORAGE_KEY, orgs[0].id.toString());
+        store().setItem(STORAGE_KEY, orgs[0].id.toString());
       }
     }
   }, [orgs, currentOrgId]);
@@ -104,7 +108,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const switchOrganization = (orgId: number) => {
     setCurrentOrgId(orgId);
-    localStorage.setItem(STORAGE_KEY, orgId.toString());
+    store().setItem(STORAGE_KEY, orgId.toString());
   };
 
   const currentOrg = orgs?.find((o) => o.id === currentOrgId) || null;

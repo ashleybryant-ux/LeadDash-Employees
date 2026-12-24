@@ -29,6 +29,8 @@ describe("Who may frame a page", () => {
     expect(css).not.toContain("html.ld-embed .gp-ptree { display: none; }");
     expect(css).toContain("@media (min-width: 761px) { html.ld-embed .pe-tabs { display: none; } }");
     // LeadDash EHR's sign-in lands on Project Management as the embedded view, for the workspace the pass names.
-    expect(read("server/ehrLink.ts")).toContain("res.redirect(`/projects?org=${org.id}&embed=ehr`)");
+    expect(read("server/ehrLink.ts")).toContain("res.redirect(`/projects?org=${org.id}&embed=ehr${String(req.query.tab || \"\") === \"1\" ? \"&alone=1\" : \"\"}`)");
+    // A tab LeadDash EHR opened by itself is the same view, and only when this server marked it so.
+    expect(embed).toContain('q.get("embed") === "ehr" && q.get("alone") === "1"');
   });
 });

@@ -490,7 +490,7 @@ export default function Projects() {
         {/* Inside LeadDash EHR the Project Management menu stays down the side. A narrow frame shows these tabs instead, and Lists opens the menu. */}
         {!guest && isEmbed() && (
           <nav className="pe-tabs" aria-label="Project Management">
-            {EMBED_TABS.map((t) => (
+            {EMBED_TABS.filter((t) => currentOrg?.role !== "chat" || t.scope === "home" || t.scope === "mine" || t.scope === "docs").map((t) => (
               <button key={t.scope} type="button" className={where.scope === t.scope ? "on" : ""} aria-current={where.scope === t.scope ? "page" : undefined} onClick={() => pick({ scope: t.scope } as Where)}>{t.label}</button>
             ))}
             <button type="button" className={where.scope === "list" || where.scope === "folder" ? "on" : ""} aria-haspopup="dialog" onClick={() => setDrawer(true)}>Lists</button>

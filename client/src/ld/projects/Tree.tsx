@@ -29,6 +29,9 @@ const NOUN: Record<Kind, string> = { folder: "Folder", list: "List", doc: "Doc",
 /** The page can ask the tree to open a form: a new folder, a new list (in a folder), or editing a folder. */
 export type Ask = { kind: "folder" | "list"; n: number; folderId?: number | null; id?: number } | null;
 
+/** What practice staff (the chat role) see in the menu. */
+export const STAFF_NAV: NavKey[] = ["home", "mine", "everything", "docs"];
+
 export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTask, onHome, ask, drawer, onCloseDrawer }: { orgId: number; tree: Tree | undefined; where: Where; onPick: (w: Where) => void; onPickView?: (w: Where, kind: string, savedId: number | null) => void; refresh: () => Promise<unknown>; onNewTask: () => void; onHome?: () => void; ask: Ask; drawer: boolean; onCloseDrawer: () => void }) {
   const [form, setForm] = React.useState<{ kind: Kind; id?: number; folderId?: number | null; spaceId?: number | null; name: string; color: string } | null>(null);
   // The page can ask for a new folder or list (from the empty state).
@@ -89,8 +92,11 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
   const navQ = trpc.pj.nav.useQuery({ organizationId: orgId }, { enabled: orgId > 0 && !tree?.guest });
   const favQ = trpc.pj.favorites.useQuery({ organizationId: orgId }, { enabled: orgId > 0 && !tree?.guest });
   const [more, setMore] = React.useState(false);
-  const shownNav = (navQ.data?.shown ?? ["home", "mine", "ai", "everything", "docs", "portfolios", "dash"]) as NavKey[];
-  const moreNav = (navQ.data?.more ?? NAV.map((n) => n.key).filter((k) => !shownNav.includes(k) && k !== "all")) as NavKey[];
+  /* Practice staff let in from LeadDash EHR (the chat role) get their own work only: Home, My Tasks, Everything they can see, and Docs. */
+  const staffOnly = useTenant().currentOrg?.role === "chat";
+  const allShown = (navQ.data?.shown ?? ["home", "mine", "ai", "everything", "docs", "portfolios", "dash"]) as NavKey[];
+  const shownNav = staffOnly ? STAFF_NAV.filter((k) => allShown.includes(k) || k === "home" || k === "mine") : allShown;
+  const moreNav = staffOnly ? [] : ((navQ.data?.more ?? NAV.map((n) => n.key).filter((k) => !shownNav.includes(k) && k !== "all")) as NavKey[]);
   const navWhere = (k: NavKey): Where | null =>
     k === "home" ? { scope: "home" } : k === "mine" ? { scope: "mine" } : k === "ai" ? { scope: "ai" } : k === "all" ? { scope: "all" } : k === "team" ? { scope: "team" } : k === "everything" ? { scope: "everything" } : k === "docs" ? { scope: "docs" } : k === "portfolios" ? { scope: "portfolios" } : k === "dash" ? { scope: "dash" } : k === "time" ? { scope: "time" } : k === "templates" ? { scope: "templates" } : k === "boards" ? { scope: "docs", tab: "boards" } : k === "forms" ? { scope: "docs", tab: "forms" } : k === "import" ? { scope: "import" } : null;
   const navOn = (k: NavKey) =>
@@ -324,7 +330,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
               )}
             </Menu>
             {shownNav.map((k) => navBtn(k))}
-            <div className="gp-more">
+            {!staffOnly && <div className="gp-more">
               <button type="button" className={`gp-tl top ${more ? "on" : ""}`} aria-expanded={more} onClick={() => setMore((v) => !v)}>
                 <span><span className="gp-nic">{NAV_ICONS.more}</span>More</span>
               </button>
@@ -337,7 +343,7 @@ export function Tree({ orgId, tree, where, onPick, onPickView, refresh, onNewTas
                   </button>
                 </div>
               )}
-            </div>
+            </div>}
             {(favQ.data?.length ?? 0) > 0 && (
               <>
                 <div className="ph2" style={{ marginTop: 10 }}><span>Favorites</span></div>

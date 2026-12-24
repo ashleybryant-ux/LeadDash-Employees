@@ -1,4 +1,5 @@
 import React from "react";
+import { isEmbed } from "./ld/embed";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Redirect, Route, Switch } from "wouter";
@@ -86,6 +87,8 @@ function Router() {
   if (chatOnly)
     return (
       <Switch>
+        {/* Practice staff let into Projects and tasks from LeadDash EHR (2026-12-24): Project Management in the frame, and only there. The server refuses anyone not on the practice's list. */}
+        {isEmbed() && <Route path="/projects" component={Projects} />}
         <Route path="/chats" component={ChatPage} />
         <Route path="/chats/team/:channel" component={TeamChatPage} />
         <Route path="/chats/search" component={TeamSearchPage} />

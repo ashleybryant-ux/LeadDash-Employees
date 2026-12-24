@@ -20,7 +20,16 @@ function read(): boolean {
     // A frame whose parent cannot be read is still a frame.
     framed = true;
   }
-  if (!framed) return false;
+  // "Open in new tab" in LeadDash EHR: the same view in a tab of its own, marked alone=1 by this server when it opens it.
+  if (!framed) {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      if (q.get("embed") === "ehr" && q.get("alone") === "1") sessionStorage.setItem(KEY, "ehr-tab");
+      return sessionStorage.getItem(KEY) === "ehr-tab";
+    } catch {
+      return false;
+    }
+  }
   try {
     if (new URLSearchParams(window.location.search).get("embed") === "ehr") sessionStorage.setItem(KEY, "ehr");
     return sessionStorage.getItem(KEY) === "ehr";
