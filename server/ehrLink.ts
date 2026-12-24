@@ -176,7 +176,16 @@ export function registerEhrLink(app: Express) {
       await db.updateUser(user.id, { lastSignedIn: new Date() });
       await startSession(user.id, req, res);
       // Projects and tasks in LeadDash EHR opens Project Management itself, as the embedded view (client/src/ld/embed.ts).
-      if (String(req.query.to || "") === "projects") return res.redirect(`/projects?org=${org.id}&embed=ehr`);
+      if (String(req.query.to || "") === "projects") {
+        // Never an empty screen: sample projects are loaded the first time, once (pjStarters.ts). A failure here never stops the open.
+        try {
+          const today = new Intl.DateTimeFormat("en-CA", { timeZone: org.timezone || "America/Chicago" }).format(new Date());
+          await (await import("./work/pjStarters")).seedSamples(org.id, today);
+        } catch (err) {
+          console.error("[ehr-link] sample projects were not loaded:", err instanceof Error ? err.name : "error");
+        }
+        return res.redirect(`/projects?org=${org.id}&embed=ehr`);
+      }
       res.redirect(created ? `/welcome?org=${org.id}` : `/chats?org=${org.id}`);
     } catch (err) {
       console.error("[ehr-link] open failed:", err);

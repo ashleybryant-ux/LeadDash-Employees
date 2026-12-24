@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { addLink, addDaysYmd, createTask, saveList, type Actor } from "./projects";
+import { addLink, addDaysYmd, createTask, saveFolder, saveList, type Actor } from "./projects";
+import * as db from "../db";
 
 /**
  * Starter lists for a practice (2026-12-23): ready-made lists a workspace can
@@ -121,4 +122,23 @@ export async function useStarter(orgId: number, key: string, input: { folderId: 
   }
   s.tasks.forEach((t, i) => (t.waits ?? []).forEach((w) => addLink(orgId, made[i], made[w], "waits", by)));
   return list;
+}
+
+/**
+ * Sample projects for a Group Partner practice (2026-12-24): the first time Projects and tasks is opened from
+ * LeadDash EHR, the workspace gets a "Sample projects" folder with three of the starters above, so the screen is
+ * never empty. Once per workspace, ever: deleting the samples does not bring them back. The tasks are assigned to
+ * nobody, so nobody is notified, and they name no client and no staff member.
+ */
+export const SAMPLE_FOLDER = "Sample projects";
+const SAMPLE_KEYS = ["new-client-intake", "month-end-billing", "new-clinician-onboarding"];
+const SAMPLES_DONE = "gp-samples";
+export async function seedSamples(orgId: number, today: string) {
+  if (db.work.setting(orgId, SAMPLES_DONE)) return false;
+  // Marked first, so two opens at once cannot both load them.
+  db.work.setSetting(orgId, SAMPLES_DONE, today);
+  const folder = saveFolder(orgId, { name: SAMPLE_FOLDER, color: "#155c3e" });
+  const by: Actor = { type: "system", id: null, name: "LeadDash" };
+  for (const key of SAMPLE_KEYS) await useStarter(orgId, key, { folderId: folder.id, startDate: today }, by);
+  return true;
 }
