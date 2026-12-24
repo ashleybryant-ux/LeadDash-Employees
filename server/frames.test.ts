@@ -18,14 +18,16 @@ describe("Who may frame a page", () => {
     expect(frameHeader("/studio")[0]).toBe("Content-Security-Policy");
   });
 
-  it("the embedded view hides the rail and the side list, and only inside a frame opened with embed=ehr", () => {
+  it("the embedded view hides the rail and keeps the Project Management menu, and only inside a frame opened with embed=ehr", () => {
     const read = (f: string) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
     const embed = read("client/src/ld/embed.ts");
     expect(embed).toContain("window.self !== window.top");
     expect(embed).toContain('get("embed") === "ehr"');
     const css = read("client/src/ld/theme.css");
     expect(css).toContain("html.ld-embed .ld-rail");
-    expect(css).toContain("html.ld-embed .gp-ptree { display: none; }");
+    // The Project Management menu stays down the side on every screen; only a narrow frame falls back to the tabs and the drawer.
+    expect(css).not.toContain("html.ld-embed .gp-ptree { display: none; }");
+    expect(css).toContain("@media (min-width: 761px) { html.ld-embed .pe-tabs { display: none; } }");
     // LeadDash EHR's sign-in lands on Project Management as the embedded view, for the workspace the pass names.
     expect(read("server/ehrLink.ts")).toContain("res.redirect(`/projects?org=${org.id}&embed=ehr`)");
   });

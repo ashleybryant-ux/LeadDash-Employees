@@ -487,7 +487,7 @@ export default function Projects() {
         onHome={() => pick({ scope: "home" })}
       />
       <main className="gp-main">
-        {/* Inside LeadDash EHR there is no rail and no side list: the main places sit across the top, and Lists opens the folders. */}
+        {/* Inside LeadDash EHR the Project Management menu stays down the side. A narrow frame shows these tabs instead, and Lists opens the menu. */}
         {!guest && isEmbed() && (
           <nav className="pe-tabs" aria-label="Project Management">
             {EMBED_TABS.map((t) => (

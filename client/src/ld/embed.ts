@@ -2,8 +2,9 @@
  * Project Management shown inside LeadDash EHR (2026-12-24).
  *
  * A Group Partner practice opens Projects and tasks in LeadDash EHR and sees
- * this app's own Project Management there, in a frame, with no second menu
- * down the side: LeadDash EHR's menu is the menu. The address carries
+ * this app's own Project Management there, in a frame, with no rail (LeadDash
+ * EHR's menu is the app menu) and with the Project Management menu down the
+ * side on every screen. The address carries
  * embed=ehr once, when LeadDash EHR opens it; this tab remembers it so every
  * later screen in the frame stays the embedded view. The server lets only
  * LeadDash EHR's own addresses show it in a frame, and only this page.
