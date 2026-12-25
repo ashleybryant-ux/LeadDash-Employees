@@ -55,7 +55,7 @@ const KINDS = new Set<string>(PARTNER_TEAM.map((p) => p.kind));
 const NOT_ON = "Your LeadDash employees are not turned on for this practice yet.";
 const WAIT_MS = 6_000;
 
-type SendFn = (opts: { organizationId: number; employeeId: number; text: string; authorName: string; userId: number | null; visible?: "all" | (number | null)[] }) => Promise<unknown>;
+type SendFn = (opts: { organizationId: number; employeeId: number; text: string; authorName: string; userId: number | null; visible?: "all" | (number | null)[]; readFirst?: string }) => Promise<unknown>;
 let sender: SendFn | null = null;
 /** Tests stand in for the employee's reply; the app uses the real chat engine. */
 export function setSenderForTests(fn: SendFn | null) {

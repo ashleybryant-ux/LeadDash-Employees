@@ -126,7 +126,9 @@ export function titleOf(kind: DelegateKind, count: number, cents: number) {
   return `${count} ${count === 1 ? k.one : k.many}${k.money && cents > 0 ? `, ${dollars(cents)}` : ""}`;
 }
 
-type SendFn = (opts: { organizationId: number; employeeId: number; text: string; authorName: string; userId: number | null; visible?: "all" | (number | null)[] }) => Promise<unknown>;
+type SendFn = (opts: { organizationId: number; employeeId: number; text: string; authorName: string; userId: number | null; visible?: "all" | (number | null)[]; readFirst?: string }) => Promise<unknown>;
+/* Every piece of delegated work starts from the Command center's own lists, read before the employee answers (chat.ts, readFirst). */
+const READ_FIRST = "work";
 type Who = { orgId: number; userId: number | null; name: string; visible: "all" | (number | null)[] };
 
 /** Her answer arriving (or not) moves the row; a row taken back meanwhile stays taken back. */
@@ -160,7 +162,7 @@ export async function delegate(who: Who, emps: AIEmployee[], raw: Record<string,
   const row: Delegation = { id: rows.reduce((m, d) => Math.max(m, d.id), 0) + 1, kind, title, employeeId: emp.id, employeeName: emp.name, by: who.name, at: new Date().toISOString(), state: "in_progress" };
   writeAll(who.orgId, [...rows, row]);
   await db.logAction({ organizationId: who.orgId, actorType: "human_user", actorName: who.name, action: "Work delegated from LeadDash EHR", details: `${def.many}, to ${emp.name}` });
-  follow(who.orgId, row.id, send({ organizationId: who.orgId, employeeId: emp.id, text: toLead ? `${LEAD_ASK} ${def.ask(title)}` : def.ask(title), authorName: who.name, userId: who.userId, visible: who.visible }));
+  follow(who.orgId, row.id, send({ organizationId: who.orgId, employeeId: emp.id, text: toLead ? `${LEAD_ASK} ${def.ask(title)}` : def.ask(title), authorName: who.name, userId: who.userId, visible: who.visible, readFirst: READ_FIRST }));
   return view(row);
 }
 
@@ -186,7 +188,7 @@ export async function sendBack(who: Who, emps: AIEmployee[], id: unknown, send: 
   if (!emp || emp.status === "paused") throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${d.employeeName} is not on your team right now.` });
   const out = patch(who.orgId, d.id, (x) => { x.state = "in_progress"; x.readyAt = undefined; x.sentBack = (x.sentBack || 0) + 1; })!;
   await db.logAction({ organizationId: who.orgId, actorType: "human_user", actorName: who.name, action: "Delegated work sent back", details: KINDS[d.kind].many });
-  follow(who.orgId, d.id, send({ organizationId: who.orgId, employeeId: emp.id, text: `${SEND_BACK} (${d.title}.)`, authorName: who.name, userId: who.userId, visible: who.visible }));
+  follow(who.orgId, d.id, send({ organizationId: who.orgId, employeeId: emp.id, text: `${SEND_BACK} (${d.title}.)`, authorName: who.name, userId: who.userId, visible: who.visible, readFirst: READ_FIRST }));
   return view(out);
 }
 

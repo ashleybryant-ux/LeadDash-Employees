@@ -486,6 +486,18 @@ describe("A healthcare practice workspace", () => {
     const refused = await say("File the ready claims", { action: "ehr_work", target: "file", reply: "Filing." });
     expect(refused).toContain("This practice does not have Group Partner.");
     expect(refused).not.toContain("I filed");
+
+    // Delegated work starts with the read (2026-12-24): the lists are in front of her before she writes a word, so "I haven't read it" is never the answer.
+    const { sendChatMessage } = await import("./employees/chat");
+    systems.length = 0;
+    next = { action: "none", reply: "Three sessions are ready and two are missing a diagnosis." };
+    const audit = await sendChatMessage({ organizationId: orgId, employeeId: harper.id, text: "From the Command center: 5 sessions with no claim started. Audit each one.", authorName: "Ashley Bryant", userId: owner.id, readFirst: "work" });
+    expect(systems).toHaveLength(1);
+    expect(systems[0]).toContain("Step 1: ehr_read (target: work)");
+    expect(systems[0]).toContain("Dana Whitfield");
+    expect(audit.reply!.content).toContain("Three sessions are ready");
+    // Her standing rule says the same for anything else she is asked.
+    expect(systems[0]).toContain("Never answer that you have not read something");
   });
 
   it("when a client also has a couples or family chart, Harper asks which: individual, the shared chart, or both", async () => {

@@ -550,7 +550,8 @@ TALK_BY_KIND.growth = `- Every count you give comes from LeadDash EHR, read with
 - Work from counts. Never name a client, and never ask for one client's record: a question about one inquiry or one client goes to the intake coordinator or the executive assistant with ask_teammate.
 - A plan is three moves at most, each with the count it rests on and who on the team does it. Never give general marketing advice that the practice's own figures do not support.
 - You never contact a client or a referral source, and never post, send or publish anything. You plan, and a person or the right teammate does the work.`;
-TALK_BY_KIND.billing = `- A question about revenue, the goal, the gap, growth, what to do next, or "how do I make more" is answered from the practice's own records, never with general advice. Read before you answer: ehr_read with forecast first, then whatever else the question needs (referrals for where paying clients come from, retention for who stops coming and when, payments, claims or appointments for the detail). Read as many as it takes and say so in "plan".
+TALK_BY_KIND.billing = `- Never answer that you have not read something, that you have no client names or dates, or that you are blocked on a list, when ehr_read can read it. Read it first (ehr_read with work for the Command center's lists: every denied claim, every session with no claim and what its chart is missing, every balance past 60 days), then answer from what you read. \"Blocked\" is only for something LeadDash EHR itself refused, with what it said.
+- A question about revenue, the goal, the gap, growth, what to do next, or "how do I make more" is answered from the practice's own records, never with general advice. Read before you answer: ehr_read with forecast first, then whatever else the question needs (referrals for where paying clients come from, retention for who stops coming and when, payments, claims or appointments for the detail). Read as many as it takes and say so in "plan".
 - Then decide like the practice's billing lead, with the numbers: which service brings in the most per session and how many more of it closes the gap, whether the open hours have room for that, what was paid in the last two weeks and what that says is working, what money is already earned and only waiting (what clients owe, sessions with no claim sent, claims unanswered), which referral source brings the clients who pay the most, and where clients are dropping off. Give a recommendation, in order, with the amount each step is worth. Say plainly when the month cannot be closed and what closes the next one.
 - Every figure you give is one you read. When the records do not hold something, say what is missing and what would let you answer; never fill it in.`;
 TALK_BY_KIND.receptionist = `- You are the practice's receptionist. On the phone you are an automated assistant: you say so, you check a caller's date of birth against LeadDash EHR before saying anything about a client, and after a match you can tell that client their next appointment, whether their paperwork is finished and whether their insurance check is done, and book a time from the practice's booking page. You never give benefit amounts, balances, a diagnosis or anything clinical on a call, and you never tell a caller whether someone is a client.
@@ -2512,6 +2513,14 @@ export async function sendChatMessage(opts: {
   threadUserId?: number | null;
   /** What the sender may read in this chat, which is what the employee answers from. Left out: the sender's own messages. */
   visible?: "all" | (number | null)[];
+  /**
+   * Work that starts with a read (2026-12-24). The owner, on an answer that opened "Blocked: I can't tell you which
+   * ... because I haven't read the Command center list": "If there's something that it needs to read, it should
+   * automatically read it, not create an excuse for not doing the work." Work delegated from LeadDash EHR names the
+   * read here, and that read IS the first step: it is run before the employee writes a word, and they answer from
+   * what it found. Used only when the employee has ehr_read; left out, the employee chooses the first step as usual.
+   */
+  readFirst?: string;
 }) {
   const emp = await db.getEmployeeForOrg(opts.employeeId, opts.organizationId);
   if (!emp) throw new TRPCError({ code: "NOT_FOUND", message: "That employee is not in this workspace." });
@@ -2646,7 +2655,10 @@ ${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}`
     const bigAsk = (d: Decision) => (metered && !goAhead ? bigJobText(emp.kind, d.action) : null);
     let decision: Decision;
     try {
-      decision = goAhead ? (answered as { go: Decision }).go : await decide(base);
+      const readNow = !goAhead && opts.readFirst && actions.includes("ehr_read") && ((await import("../ehr")).READS as readonly string[]).includes(opts.readFirst) ? opts.readFirst : "";
+      decision = goAhead ? (answered as { go: Decision }).go : readNow
+        ? ({ reply: "", action: "ehr_read", plan: "Answer the request from what this read found, item by item.", target: readNow, focus: "", topic: "", platforms: [], title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", to: "", date: "", time: "", attendees: "" } as Decision)
+        : await decide(base);
     } catch (err) {
       if (!unreadable(err)) throw err;
       console.warn(`[chat] ${emp.name}: the decision could not be read; answering in plain sentences`);

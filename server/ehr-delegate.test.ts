@@ -13,7 +13,7 @@ import { ENV } from "./_core/env";
 const SECRET = "test-link-secret-delegate-01234";
 let server: http.Server;
 let base = "";
-type Sent = { organizationId: number; employeeId: number; text: string; authorName: string };
+type Sent = { organizationId: number; employeeId: number; text: string; authorName: string; readFirst?: string };
 let sent: Sent[] = [];
 let answer: () => Promise<unknown> = async () => undefined;
 beforeAll(async () => {
@@ -74,6 +74,8 @@ describe("Work delegated from the Command center", () => {
     expect(sent).toHaveLength(1);
     // What she is asked is this server's own wording: the count and the total, and nothing the caller typed.
     expect(sent[0].text).toContain("5 denied claims, $1,240");
+    // The Command center's lists are read for her before she answers: she never has to decide to look.
+    expect(sent[0].readFirst).toBe("work");
     // Prepared here, done on approval: she is told what approving will do, and that nothing goes out before it.
     expect(sent[0].text).toContain("On approval LeadDash EHR sends the first group again.");
     expect(sent[0].text).toContain("Nothing goes out until a person approves it on the Command center or tells you here to go ahead");
