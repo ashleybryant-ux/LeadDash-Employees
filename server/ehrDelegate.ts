@@ -61,7 +61,7 @@ export const KINDS: Record<DelegateKind, Def> = {
   },
   unstarted: {
     employee: "billing", one: "session with no claim started", many: "sessions with no claim started", money: true,
-    ask: (n) => `From the Command center: ${n}. Read them in LeadDash EHR and tell me which are ready to bill as they stand and what each of the others is missing. On approval LeadDash EHR starts a claim for each ready session and sends it. ${ON_APPROVAL}`,
+    ask: (n) => `From the Command center: ${n}. Audit each one against its chart in LeadDash EHR (read the Command center's lists) and tell me which have everything a claim needs and what each of the others is missing. On approval LeadDash EHR starts a claim for each ready session and sends it. ${ON_APPROVAL}`,
   },
   blocked: {
     employee: "billing", one: "session that cannot be billed yet", many: "sessions that cannot be billed yet", money: true,

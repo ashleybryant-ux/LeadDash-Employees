@@ -426,6 +426,7 @@ describe("A healthcare practice workspace", () => {
       posts.push({ url: url.split("/api/employees/")[1], body });
       if (url.endsWith("/work/resend")) return { ok: true, result: { sent: 2, failed: 1, cents: 27_000, why: ["This claim has no diagnosis code."], needsPerson: 1 } };
       if (url.endsWith("/work/statements")) return { ok: true, result: { sent: 4, failed: 1, cents: 61_000 } };
+      if (url.endsWith("/work/start")) return { ok: true, result: { audited: 5, sent: 3, failed: 0, cents: 40_500, held: 2, missing: [{ missing: "a diagnosis for this date", sessions: 2 }, { missing: "a member ID on the coverage card", sessions: 1 }], why: [] } };
       if (url.endsWith("/work/file")) return { ok: false, error: "This practice does not have Group Partner." };
       return { ok: false, error: "no such work" };
     });
@@ -475,6 +476,12 @@ describe("A healthcare practice workspace", () => {
     // Told not to: it does not.
     await say("Don't send them yet", { action: "ehr_work", target: "statements", reply: "Sending." });
     expect(posts).toHaveLength(2);
+    // Starting claims: she asks once, then audits, starts and sends, and says what holds the rest.
+    const askStart = await say("How many sessions have no claim?", { action: "ehr_work", target: "start", reply: "Starting." });
+    expect(askStart).toContain("Should I audit the sessions with no claim, then start and send a claim for each one that has what it needs?");
+    const started = await say("Start the claims", { action: "ehr_work", target: "start", reply: "Starting." });
+    expect(posts[posts.length - 1].url).toBe("work/start");
+    expect(started).toContain("I audited 5 sessions with no claim. I started and sent 3 claims, $405.00 billed. 2 sessions are held because the chart is missing something: a diagnosis for this date (2), a member ID on the coverage card (1).");
     // LeadDash EHR refusing is said as it is, never as done.
     const refused = await say("File the ready claims", { action: "ehr_work", target: "file", reply: "Filing." });
     expect(refused).toContain("This practice does not have Group Partner.");
