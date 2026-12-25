@@ -220,6 +220,10 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
     return { ok: true };
   }
 
+  /* Avery's Inbox, Calendar and Rules tabs: the administrator's own Google mailbox and calendar (ehrDesk.ts). */
+  const { DESK_CALLS, deskCall } = await import("./ehrDesk");
+  if (DESK_CALLS.has(name)) return deskCall({ orgId: o, user, name: me.name, tz: t.tz || org.timezone || "America/Chicago" }, name, i);
+
   throw new TRPCError({ code: "NOT_FOUND", message: "Your LeadDash team does not have that." });
 }
 

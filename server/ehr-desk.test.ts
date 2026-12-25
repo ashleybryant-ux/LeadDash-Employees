@@ -1,0 +1,276 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import express from "express";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import * as db from "./db";
+import { ENV } from "./_core/env";
+
+/**
+ * Avery's Inbox, Calendar and Rules tabs called from LeadDash EHR: a Group Partner administrator connects their own
+ * Google Workspace mailbox through the External project, and only that person ever sees inside it.
+ */
+
+const SECRET = "test-link-secret-0123456789";
+const realFetch = globalThis.fetch;
+let server: http.Server;
+let base = "";
+
+const A = { loc: "locAAAAdesk000000001", practice: "Maple Desk Counseling", tz: "America/Chicago" };
+const B = { loc: "locBBBBdesk000000002", practice: "Cedar Desk Therapy", tz: "America/Chicago" };
+const admin = { email: "owner@maple-desk.test", name: "Sarah Chen", role: "admin" };
+const second = { email: "manager@maple-desk.test", name: "Priya Shah", role: "admin" };
+const staff = { email: "front@maple-desk.test", name: "Dana Ruiz", role: "front_desk" };
+const other = { email: "owner@cedar-desk.test", name: "Jordan Ellis", role: "admin" };
+
+const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
+const soon = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
+let google: { email: string; scope: string; calls: { url: string; method: string; body: any }[]; events: any[] };
+
+function stubGoogle() {
+  google = {
+    email: "sarah@maplecrest.example",
+    scope: "openid email https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+    calls: [],
+    events: [
+      { id: "ev-open", summary: "Spring groups planning", organizer: { email: "priya@schools.example", displayName: "Priya Raman" }, start: { dateTime: soon(50) }, end: { dateTime: soon(51) }, attendees: [{ email: "priya@schools.example" }, { email: "sarah@maplecrest.example", self: true, responseStatus: "needsAction" }] },
+      { id: "ev-clash", summary: "Payer webinar", organizer: { email: "rep@payer.example" }, start: { dateTime: soon(74) }, end: { dateTime: soon(75) }, attendees: [{ email: "sarah@maplecrest.example", self: true, responseStatus: "needsAction" }] },
+      { id: "ev-busy", summary: "SECRET-EVENT-TITLE", organizer: { self: true }, start: { dateTime: soon(74) }, end: { dateTime: soon(75) } },
+    ],
+  };
+  vi.stubGlobal("fetch", async (url: any, init: any = {}) => {
+    const u = String(url);
+    if (u.startsWith(base)) return realFetch(url, init);
+    const method = init.method ?? "GET";
+    let body: any = init.body;
+    try {
+      body = JSON.parse(init.body);
+    } catch {
+      /* a form */
+    }
+    google.calls.push({ url: u, method, body });
+    const json = (d: unknown) => new Response(JSON.stringify(d), { status: 200 });
+    if (u.includes("oauth2.googleapis.com/token")) return json({ access_token: "at", refresh_token: "REFRESH-TOKEN-VALUE", expires_in: 3600, scope: google.scope });
+    if (u.includes("oauth2.googleapis.com/revoke")) return json({});
+    if (u.endsWith("/profile")) return json({ emailAddress: google.email });
+    if (u.includes("/users/me/calendarList")) return json({ items: [{ id: "sarah@maplecrest.example", summary: "Work", primary: true, accessRole: "owner" }, { id: "fam", summary: "Family", accessRole: "reader" }] });
+    if (/\/calendars\/[^/]+\/events\?/.test(u) && method === "GET") return json({ items: u.includes("/calendars/fam/") ? [] : google.events });
+    if (/\/calendars\/[^/]+\/events\/ev-/.test(u) && method === "GET") return json(google.events.find((e) => u.includes(`/events/${e.id}`)));
+    if (/\/calendars\/[^/]+\/events/.test(u)) return json({ id: "made1" });
+    if (u.includes("/labels")) return method === "POST" ? json({ id: `L_${body.name}` }) : json({ labels: [] });
+    if (u.includes("/messages/send")) return json({ id: "sent1" });
+    if (u.includes("/messages?")) return json({ messages: [{ id: "m1" }] });
+    if (/\/messages\/m1\?/.test(u)) return json({ id: "m1", threadId: "t1", internalDate: String(Date.now() - 3600_000), snippet: "", payload: { headers: [{ name: "From", value: "Dana Whitfield <dana@referrals.example>" }, { name: "Subject", value: "Intake this month?" }, { name: "Message-ID", value: "<m1@mail.example>" }], mimeType: "text/plain", body: { data: b64("Do you have an intake opening? SECRET-BODY-TEXT") } } });
+    return new Response("{}", { status: 500 });
+  });
+}
+
+beforeAll(async () => {
+  (ENV as { ehrLinkSecret: string }).ehrLinkSecret = SECRET;
+  const app = express();
+  app.use(express.json());
+  (await import("./employees/inbox")).registerInbox(app);
+  (await import("./ehrTeam")).registerEhrTeam(app);
+  server = app.listen(0);
+  await new Promise((r) => server.once("listening", r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => {
+  server.close();
+});
+beforeEach(async () => {
+  process.env.GOOGLE_INBOX_PUBLIC_CLIENT_ID = "public-client";
+  process.env.GOOGLE_INBOX_PUBLIC_CLIENT_SECRET = "public-secret";
+  stubGoogle();
+  const llm = await import("./_core/llm");
+  vi.spyOn(llm, "generateJson").mockImplementation(async (opts: any) => {
+    if (opts.schemaName === "inbox_sort") return { kind: "person", why: "Dana asks for an intake opening.", reply: "Hi Dana,\n\nYes, we do.\n\nSarah", confirmation: false } as any;
+    if (opts.schemaName === "calendar_invite") return { title: "Spring groups planning", date: "2031-01-07", start: "10:00", minutes: 30, guests: ["made-up@nowhere.example"], where: "", note: "Looking forward to it." } as any;
+    return {} as any;
+  });
+});
+afterEach(() => {
+  delete process.env.GOOGLE_INBOX_PUBLIC_CLIENT_ID;
+  delete process.env.GOOGLE_INBOX_PUBLIC_CLIENT_SECRET;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function ask(practice: typeof A, user: typeof admin, name: string, body: unknown = {}) {
+  const chat = await import("./ehrChat");
+  const token = chat.signChatToken({ ...practice, scope: "all", user }, SECRET);
+  const res = await realFetch(`${base}/api/ehr-team/${name}`, { method: "POST", headers: { "content-type": "application/json", "x-ehr-chat": token }, body: JSON.stringify(body) });
+  return { status: res.status, json: (await res.json()) as { ok: boolean; result?: any; error?: string } };
+}
+const open = async (p: typeof A, user: typeof admin) => (await import("./ehrLink")).openFromEhr({ ...p, url: "https://api.health.leaddash.io", key: "ldemp_test_key", user, iat: 0, exp: 0 });
+const BACK = "https://ehr.leaddash.io/partner?tab=team";
+
+/** Press Connect Google, come back from Google, and return where LeadDash EHR is sent. */
+async function throughGoogle(practice: typeof A, user: typeof admin) {
+  const start = await ask(practice, user, "mailConnect", { back: BACK });
+  expect(start.status).toBe(200);
+  const url = new URL(start.json.result.url);
+  const res = await realFetch(`${base}/api/oauth/inbox/callback?state=${encodeURIComponent(url.searchParams.get("state") || "")}&code=abc`, { redirect: "manual" });
+  expect(res.status).toBe(302);
+  return { google: url, back: new URL(res.headers.get("location") || "") };
+}
+
+describe("Avery's mailbox and calendar from LeadDash EHR", () => {
+  it("sends the administrator to Google through the practice project, asking for mail and calendar, and only back to LeadDash EHR", async () => {
+    await open(A, admin);
+    const first = await ask(A, admin, "mail");
+    expect(first.json.result).toMatchObject({ ready: true, connected: false, mine: false });
+    expect((await ask(A, admin, "mailConnect", { back: "https://evil.example/partner" })).status).toBe(400);
+    const t = await throughGoogle(A, admin);
+    expect(t.google.searchParams.get("client_id")).toBe("public-client");
+    expect(t.google.searchParams.get("scope")).toContain("gmail.modify");
+    expect(t.google.searchParams.get("scope")).toContain("calendar.events");
+    expect(t.google.searchParams.get("hd")).toBeNull();
+    expect(t.back.origin + t.back.pathname).toBe("https://ehr.leaddash.io/partner");
+    expect(t.back.searchParams.get("mail")).toBeTruthy();
+    // Nothing is connected until the same person's page claims it.
+    expect((await ask(A, admin, "mail")).json.result.connected).toBe(false);
+  });
+
+  it("lets only the person who started the sign-in claim it, and refuses a free gmail.com address", async () => {
+    await open(A, admin);
+    await open(A, second);
+    const t = await throughGoogle(A, admin);
+    const stolen = await ask(A, second, "mailFinish", { key: t.back.searchParams.get("mail") });
+    expect(stolen.status).toBe(400);
+    expect(google.calls.some((c) => c.url.includes("/revoke"))).toBe(true);
+    expect((await ask(A, admin, "mail")).json.result.connected).toBe(false);
+    // The key works once: the right person cannot use it after that either.
+    expect((await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") })).status).toBe(400);
+
+    google.email = "sarah@gmail.com";
+    const free = await throughGoogle(A, admin);
+    expect(free.back.searchParams.get("mailError")).toBe("free");
+    expect(free.back.searchParams.get("mail")).toBeNull();
+  });
+
+  it("connects, reads, sends a reply and a new email, and shows another administrator nothing inside it", async () => {
+    await open(A, admin);
+    await open(A, second);
+    const t = await throughGoogle(A, admin);
+    const done = await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") });
+    expect(done.status).toBe(200);
+    expect(done.json.result).toMatchObject({ connected: true, mine: true, calendar: true, email: "sarah@maplecrest.example" });
+    const org = (await db.getOrganizationByEhrLocation(A.loc))!;
+    const link = db.listAccountLinks(org.id, "inbox")[0];
+    expect(link.secretsEncrypted).not.toContain("REFRESH-TOKEN-VALUE");
+    expect(JSON.parse(link.sync || "{}")).toMatchObject({ via: "public", cal: true });
+
+    const read = await ask(A, admin, "mailRead");
+    expect(read.json.result.needs).toHaveLength(1);
+    expect(read.json.result.needs[0]).toMatchObject({ fromName: "Dana Whitfield", did: "drafted" });
+    const id = read.json.result.needs[0].id;
+    expect((await ask(A, admin, "mailOpen", { id })).json.result.body).toContain("SECRET-BODY-TEXT");
+
+    // Another administrator of the same practice: told it is connected and by whom, and nothing else.
+    const theirs = await ask(A, second, "mail");
+    expect(theirs.json.result).toMatchObject({ connected: true, mine: false, by: "Sarah Chen", needs: [], email: "" });
+    expect(JSON.stringify(theirs.json)).not.toContain("Dana");
+    for (const name of ["mailOpen", "mailSend", "mailRead", "mailDisconnect", "cal", "calInvite", "mailCompose"]) expect((await ask(A, second, name, { id })).status).toBe(403);
+    // Another practice has no mailbox at all.
+    await open(B, other);
+    expect((await ask(B, other, "mail")).json.result.connected).toBe(false);
+    expect((await ask(B, other, "mailOpen", { id })).status).toBe(412);
+    // Not an administrator: the door is closed.
+    expect((await ask(A, staff, "mail")).status).toBe(403);
+
+    const sent = await ask(A, admin, "mailSend", { id, text: "Hi Dana,\n\nYes, Tuesday at 4:00 PM.\n\nSarah" });
+    expect(sent.status).toBe(200);
+    expect(sent.json.result.needs).toHaveLength(0);
+    expect(sent.json.result.sent).toHaveLength(1);
+    const raw = Buffer.from(google.calls.filter((c) => c.url.includes("/messages/send")).pop()!.body.raw, "base64url").toString("utf8");
+    expect(raw).toContain("To: dana@referrals.example");
+    expect(raw).toContain("Tuesday at 4:00 PM");
+
+    expect((await ask(A, admin, "mailCompose", { to: "not-an-address", subject: "Hi", body: "Hello" })).status).toBe(400);
+    expect((await ask(A, admin, "mailCompose", { to: "priya@schools.example", subject: "Spring groups", body: "Can we meet?" })).status).toBe(200);
+    expect(Buffer.from(google.calls.filter((c) => c.url.includes("/messages/send")).pop()!.body.raw, "base64url").toString("utf8")).toContain("To: priya@schools.example");
+
+    const rules = await ask(A, admin, "mailRules", { files: ["newsletters"], drafts: ["person"], autoSend: true, never: "Personal", every: 30 });
+    expect(rules.json.result.rules).toMatchObject({ files: ["newsletters"], autoSend: true, every: 30 });
+  });
+
+  it("checks invitations against the calendar, answers them, and sends a new one only with what the person typed", async () => {
+    await open(A, admin);
+    const t = await throughGoogle(A, admin);
+    await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") });
+
+    const v = (await ask(A, admin, "cal")).json.result;
+    expect(v.waiting.map((w: any) => [w.title, w.open])).toEqual([["Spring groups planning", true], ["Payer webinar", false]]);
+    expect(v.waiting[1].overlaps).toBe("SECRET-EVENT-TITLE");
+    expect(v.calendars.map((k: any) => [k.name, k.on])).toEqual([["Work", true], ["Family", false]]);
+    expect(v.meetChoices.map((m: any) => m.key)).toEqual(["meet", "in_person", "phone"]);
+
+    expect((await ask(A, admin, "calRespond", { id: "ev-open", calendarId: "sarah@maplecrest.example", answer: "accepted" })).status).toBe(200);
+    const patch = google.calls.filter((c) => c.method === "PATCH").pop()!;
+    expect(patch.url).toContain("/events/ev-open?sendUpdates=all");
+    expect(patch.body.attendees.find((a: any) => a.self).responseStatus).toBe("accepted");
+    expect((await ask(A, admin, "calRespond", { id: "ev-clash", calendarId: "sarah@maplecrest.example", answer: "new_time", date: "01/08/2031", time: "2:00 PM" })).status).toBe(200);
+    const maybe = google.calls.filter((c) => c.method === "PATCH").pop()!.body.attendees.find((a: any) => a.self);
+    expect(maybe.responseStatus).toBe("tentative");
+    expect(maybe.comment).toContain("2:00 PM");
+    expect((await ask(A, admin, "calRespond", { id: "ev-open", calendarId: "sarah@maplecrest.example", answer: "anything" })).status).toBe(400);
+
+    // The AI's made-up guest is dropped: only an address in the person's own line is kept.
+    const d = (await ask(A, admin, "calDraft", { line: "30 minutes with priya@schools.example next week about spring groups" })).json.result;
+    expect(d).toMatchObject({ title: "Spring groups planning", date: "01/07/2031", start: "10:00 AM", end: "10:30 AM", guests: ["priya@schools.example"], where: "meet", open: true });
+
+    expect((await ask(A, admin, "calInvite", { ...d, guests: [] })).status).toBe(400);
+    expect((await ask(A, admin, "calInvite", { ...d, where: "zoom" })).status).toBe(400);
+    expect((await ask(A, admin, "calInvite", d)).status).toBe(200);
+    const made = google.calls.filter((c) => c.method === "POST" && /\/calendars\/[^/]+\/events\?/.test(c.url)).pop()!;
+    expect(made.url).toContain("sendUpdates=all");
+    expect(made.url).toContain("conferenceDataVersion=1");
+    expect(made.body).toMatchObject({ summary: "Spring groups planning", attendees: [{ email: "priya@schools.example" }], start: { dateTime: "2031-01-07T10:00:00", timeZone: "America/Chicago" } });
+
+    const r = (await ask(A, admin, "calRules", { ids: ["sarah@maplecrest.example", "fam"], autoAccept: true, meetOn: "phone", days: [1, 2, 3, 4], from: "09:30", to: "16:00" })).json.result;
+    expect(r.calendars.every((k: any) => k.on)).toBe(true);
+    expect(r.rules).toEqual({ autoAccept: true, meetOn: "phone" });
+    expect(r.hours).toEqual({ days: [1, 2, 3, 4], from: "09:30", to: "16:00" });
+    expect((await ask(A, admin, "calRules", { from: "17:00", to: "09:00" })).status).toBe(400);
+  });
+
+  it("accepts a teammate's invitation by itself only when that is turned on and the time is open", async () => {
+    await open(A, admin);
+    const t = await throughGoogle(A, admin);
+    await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") });
+    const org = (await db.getOrganizationByEhrLocation(A.loc))!;
+    const cal = await import("./employees/partnerCalendar");
+    const desk = await import("./employees/desk");
+    desk.saveRules(org.id, { time: { ...desk.rulesOf(org.id).time, meetDays: [0, 1, 2, 3, 4, 5, 6], meetFrom: "00:00", meetTo: "23:59" } });
+    const at = (h: number) => {
+      const d = new Date(Date.now() + 3 * 86_400_000);
+      d.setUTCHours(h + 6, 0, 0, 0);
+      return d.toISOString();
+    };
+    google.events = [
+      { id: "ev-team", summary: "Team huddle", organizer: { email: "tomas@maplecrest.example" }, start: { dateTime: at(10) }, end: { dateTime: at(11) }, attendees: [{ email: "sarah@maplecrest.example", self: true, responseStatus: "needsAction" }] },
+      { id: "ev-out", summary: "Vendor call", organizer: { email: "rep@vendor.example" }, start: { dateTime: at(13) }, end: { dateTime: at(14) }, attendees: [{ email: "sarah@maplecrest.example", self: true, responseStatus: "needsAction" }] },
+    ];
+    await ask(A, admin, "calRules", { autoAccept: false });
+    google.calls.length = 0;
+    expect(await cal.autoAccept(org.id)).toBe(0);
+    await ask(A, admin, "calRules", { autoAccept: true });
+    expect(await cal.autoAccept(org.id)).toBe(1);
+    const patches = google.calls.filter((c) => c.method === "PATCH");
+    expect(patches).toHaveLength(1);
+    expect(patches[0].url).toContain("/events/ev-team");
+  });
+
+  it("reads plain dates and times in the practice's zone", async () => {
+    const cal = await import("./employees/partnerCalendar");
+    expect(cal.localTime("01/05/2027", "10:00 AM", "America/Chicago")!.toISOString()).toBe("2027-01-05T16:00:00.000Z");
+    expect(cal.localTime("2027-07-05", "14:30", "America/New_York")!.toISOString()).toBe("2027-07-05T18:30:00.000Z");
+    expect(cal.localTime("13/40/2027", "10:00 AM", "America/Chicago")).toBeNull();
+    expect(cal.localTime("01/05/2027", "25:00", "America/Chicago")).toBeNull();
+    const inbox = await import("./employees/inbox");
+    expect(inbox.ehrPage("https://ehr.leaddash.io/partner?tab=team")).toBe("https://ehr.leaddash.io/partner");
+    expect(inbox.ehrPage("https://demo.leaddash.io/x")).toBe("https://demo.leaddash.io/partner");
+    expect(inbox.ehrPage("https://leaddash.io.evil.example/partner")).toBeNull();
+    expect(inbox.ehrPage("http://ehr.leaddash.io.evil.example")).toBeNull();
+  });
+});

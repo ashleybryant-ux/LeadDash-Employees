@@ -25,6 +25,19 @@
  * The email is data. It is handed to the AI to be sorted, never as
  * instructions, and in a healthcare workspace that call carries client
  * information, so it runs only where a BAA is signed (clientInfo).
+ *
+ * GROUP PARTNER PRACTICES (2026-12-25)
+ * A practice connects from LeadDash EHR (Avery's Inbox tab in Group
+ * Partner), never from this app. Its mailbox is on its own Google
+ * Workspace, which no Internal project can sign in, so that door uses one
+ * more Google project: GOOGLE_INBOX_PUBLIC_CLIENT_ID / _SECRET, set to
+ * External and In production. Google has not verified it for reading mail,
+ * so each person sees Google's "unverified app" notice once and Google
+ * stops at 100 people in all until its review is passed. A free gmail.com
+ * address is refused: client email belongs in a Workspace mailbox under the
+ * practice's own BAA with Google. That door also asks for the calendar, so
+ * one press connects both (partnerCalendar.ts). This app's own Connect row
+ * is unchanged: Internal projects only, mail only.
  * ============================================================ */
 import crypto from "crypto";
 import type { Express, Request } from "express";
@@ -36,6 +49,9 @@ import type { AccountLink, InboxMessage } from "../../drizzle/schema";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.modify"];
+const CAL_SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.calendarlist.readonly"];
+/** Free addresses: no BAA covers them, so a practice's client email is never read from one. */
+const CONSUMER = new Set(["gmail.com", "googlemail.com"]);
 const PER_READ = 20;
 const BODY_MAX = 12_000;
 
@@ -98,16 +114,25 @@ function clients(): Client[] {
 }
 const domainOf = (email: string | null | undefined) => String(email || "").toLowerCase().split("@")[1] || "";
 const clientFor = (domain: string) => clients().find((c) => c.domains.includes(domain)) ?? null;
+/** The External project a Group Partner practice connects through from LeadDash EHR. */
+function publicClient(): { id: string; secret: string } | null {
+  const id = (process.env.GOOGLE_INBOX_PUBLIC_CLIENT_ID || "").trim();
+  const secret = (process.env.GOOGLE_INBOX_PUBLIC_CLIENT_SECRET || "").trim();
+  return id && secret ? { id, secret } : null;
+}
+export const publicReady = () => hasSecretsKey() && Boolean(publicClient());
 /** Every mailbox domain that can connect on this server. */
 export const domains = () => clients().flatMap((c) => c.domains);
-export const ready = () => hasSecretsKey() && clients().length > 0;
+export const ready = () => hasSecretsKey() && (clients().length > 0 || Boolean(publicClient()));
 const redirectUri = () => `${ENV.appUrl}/api/oauth/inbox/callback`;
 /** The Connect row is drawn only for a person whose own address is on one of those domains. */
 export const mayConnect = (email: string | null | undefined) => ready() && Boolean(clientFor(domainOf(email)));
 
 type Tokens = { accessToken: string; refreshToken: string | null; expiresAt: number | null };
 /** by: the person who connected the mailbox. It is their mail, so only they see it. */
-type Sync = { by?: number; lastRead?: string; problem?: string; labels?: Record<string, string>; told?: number };
+export type CalRules = { ids: string[]; autoAccept: boolean; meetOn: "zoom" | "meet" | "in_person" | "phone" };
+/** via "public": connected from LeadDash EHR through the External project. cal: the calendar was allowed too. calRules: partnerCalendar.ts. */
+type Sync = { by?: number; lastRead?: string; problem?: string; labels?: Record<string, string>; told?: number; via?: "public"; cal?: boolean; calRules?: Partial<CalRules>; calSeen?: string[] };
 
 async function form(url: string, body: Record<string, string>) {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body: new URLSearchParams(body).toString(), signal: AbortSignal.timeout(20_000) });
@@ -127,7 +152,7 @@ async function g(token: string, path: string, init: { method?: string; body?: un
   return data;
 }
 
-const syncOf = (link: AccountLink): Sync => {
+export const syncOf = (link: AccountLink): Sync => {
   try {
     return JSON.parse(link.sync || "{}");
   } catch {
@@ -135,18 +160,19 @@ const syncOf = (link: AccountLink): Sync => {
   }
 };
 /** Adds to the link's notes as they stand now, so two things happening at once do not undo each other. */
-function note(link: AccountLink, patch: Sync) {
+export function note(link: AccountLink, patch: Sync) {
   const now = db.getAccountLink(link.id, link.organizationId);
   if (!now) return null;
   return db.updateAccountLink(link.id, link.organizationId, { sync: JSON.stringify({ ...syncOf(now), ...patch }) });
 }
 
-async function tokenOf(link: AccountLink) {
+export async function tokenOf(link: AccountLink) {
   const t = decryptJson<Tokens>(link.secretsEncrypted);
   if (!t?.accessToken) throw Object.assign(new Error("reconnect"), { status: 401 });
   if (t.expiresAt && t.expiresAt > Date.now() + 90_000) return t.accessToken;
   if (!t.refreshToken) throw Object.assign(new Error("reconnect"), { status: 401 });
-  const c = clientFor(domainOf(link.email));
+  // A sign-in is refreshed with the keys it was made with.
+  const c = syncOf(link).via === "public" ? publicClient() : clientFor(domainOf(link.email));
   if (!c) throw Object.assign(new Error("reconnect"), { status: 401 });
   const d = await form("https://oauth2.googleapis.com/token", { grant_type: "refresh_token", refresh_token: t.refreshToken, client_id: c.id, client_secret: c.secret });
   const next: Tokens = { accessToken: d.access_token, refreshToken: d.refresh_token || t.refreshToken, expiresAt: d.expires_in ? Date.now() + Number(d.expires_in) * 1000 : null };
@@ -161,8 +187,70 @@ export const linkOf = (orgId: number) => db.listAccountLinks(orgId, "inbox")[0] 
 // Connect and disconnect
 // ==========================================
 
-type Pending = { orgId: number; userId: number; domain: string; exp: number };
+/** ehr: started from LeadDash EHR, where the person has no sign-in to this app; back is the EHR page Google returns them to. */
+type Pending = { orgId: number; userId: number; domain: string; exp: number; ehr?: { back: string; via: "public" | "internal" } };
 const pending = new Map<string, Pending>();
+type Granted = { email: string; tokens: Tokens; cal: boolean };
+/** A Google sign-in that came back for LeadDash EHR, held a few minutes until the same person's EHR page claims it. */
+const held = new Map<string, { orgId: number; userId: number; via: "public" | "internal"; g: Granted; exp: number }>();
+const sweep = () => {
+  const now = Date.now();
+  pending.forEach((v, k) => v.exp < now && pending.delete(k));
+  held.forEach((v, k) => {
+    if (v.exp >= now) return;
+    held.delete(k);
+    if (v.g.tokens.refreshToken) form("https://oauth2.googleapis.com/revoke", { token: v.g.tokens.refreshToken }).catch(() => null);
+  });
+};
+/** Only LeadDash EHR's own pages are returned to: the address set on this server, or one on leaddash.io. */
+export function ehrPage(raw: unknown): string | null {
+  try {
+    const u = new URL(String(raw || ""));
+    const own = (process.env.EHR_APP_URL || "https://ehr.leaddash.io").trim();
+    const ok = u.origin === new URL(own).origin || (u.protocol === "https:" && (u.hostname === "leaddash.io" || u.hostname.endsWith(".leaddash.io")));
+    return ok ? `${u.origin}/partner` : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * LeadDash EHR asks where to send an administrator to connect Google. The practice and the person come from the
+ * signed token (ehrTeam.ts), never from the browser. The External project is used; where this server has none,
+ * an Internal project that matches the person's own address.
+ */
+export function startFromEhr(orgId: number, user: { id: number; email: string | null }, backRaw: unknown) {
+  const back = ehrPage(backRaw);
+  if (!back) throw new Error("no-page");
+  const pub = publicReady() ? publicClient() : null;
+  const own = pub ? null : hasSecretsKey() ? clientFor(domainOf(user.email)) : null;
+  const c = pub ?? own;
+  if (!c) throw new Error("not-ready");
+  const existing = linkOf(orgId);
+  if (existing && syncOf(existing).by !== user.id) throw new Error("taken");
+  sweep();
+  const state = crypto.randomBytes(24).toString("base64url");
+  const domain = pub ? "" : domainOf(user.email);
+  pending.set(state, { orgId, userId: user.id, domain, exp: Date.now() + 10 * 60_000, ehr: { back, via: pub ? "public" : "internal" } });
+  const q = new URLSearchParams({ client_id: c.id, redirect_uri: redirectUri(), response_type: "code", scope: [...SCOPES, ...CAL_SCOPES].join(" "), access_type: "offline", prompt: "consent select_account", include_granted_scopes: "false", state, ...(domain ? { hd: domain } : {}) });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${q.toString()}`;
+}
+
+/** The EHR page the person landed on claims the sign-in. Only the person who started it, in the practice they started it in. */
+export async function finishFromEhr(orgId: number, userId: number, key: unknown) {
+  sweep();
+  const k = String(key || "");
+  const h = held.get(k);
+  if (!h) throw new Error("gone");
+  held.delete(k);
+  if (h.orgId !== orgId || h.userId !== userId) {
+    if (h.g.tokens.refreshToken) await form("https://oauth2.googleapis.com/revoke", { token: h.g.tokens.refreshToken }).catch(() => null);
+    throw new Error("not-yours");
+  }
+  const row = await saveGranted(orgId, userId, h.g, h.via);
+  read(orgId).catch(() => null);
+  return row;
+}
 
 async function canManage(req: Request, orgId: number) {
   const { user } = await authenticateRequest(req);
@@ -183,7 +271,7 @@ export function registerInbox(app: Express) {
     if (!user) return back(res, { error: "Only a workspace owner or admin can connect accounts." });
     if (!mayConnect(user.email)) return back(res, { error: "Reading the inbox is not available for this account yet." });
     const now = Date.now();
-    pending.forEach((v, k) => v.exp < now && pending.delete(k));
+    sweep();
     // Which Workspace's mailbox: the one picked on the card, else the domain of the person's own address.
     const asked = String(req.query.domain || "").toLowerCase();
     const domain = domains().includes(asked) ? asked : domainOf(user.email);
@@ -199,6 +287,29 @@ export function registerInbox(app: Express) {
     const state = String(req.query.state || "");
     const p = pending.get(state);
     pending.delete(state);
+    if (p?.ehr) {
+      // Back to LeadDash EHR with a one-time key, or with a short reason. Nothing is connected until that page claims it.
+      const to = (params: Record<string, string>) => res.redirect(`${p.ehr!.back}?${new URLSearchParams({ tab: "team", avery: "inbox", ...params }).toString()}`);
+      if (p.exp < Date.now()) return to({ mailError: "late" });
+      const code = String(req.query.code || "");
+      if (req.query.error || !code) return to({ mailError: "cancelled" });
+      try {
+        const c = p.ehr.via === "public" ? publicClient() : clientFor(p.domain);
+        if (!c) throw new Error("not-ready");
+        const g2 = await exchange(c, code);
+        const d2 = domainOf(g2.email);
+        if (CONSUMER.has(d2) || (p.ehr.via === "internal" && d2 !== p.domain)) {
+          if (g2.tokens.refreshToken) await form("https://oauth2.googleapis.com/revoke", { token: g2.tokens.refreshToken }).catch(() => null);
+          return to({ mailError: CONSUMER.has(d2) ? "free" : "wrong" });
+        }
+        const key = crypto.randomBytes(24).toString("base64url");
+        held.set(key, { orgId: p.orgId, userId: p.userId, via: p.ehr.via, g: g2, exp: Date.now() + 5 * 60_000 });
+        return to({ mail: key });
+      } catch (err) {
+        console.warn("[inbox] connect from the EHR failed:", (err as { status?: number })?.status ?? (err instanceof Error ? err.message : "error"));
+        return to({ mailError: err instanceof Error && err.message === "no-mail" ? "nomail" : "failed" });
+      }
+    }
     if (!p || p.exp < Date.now()) return back(res, { error: "That sign-in took too long or was already used. Turn it on again." });
     const { user } = await authenticateRequest(req);
     if (!user || user.id !== p.userId) return back(res, { error: "Sign in to LeadDash Employees, then turn it on again." });
@@ -220,29 +331,48 @@ export function registerInbox(app: Express) {
   if (process.env.NODE_ENV !== "test") setInterval(() => tick().catch(() => null), 60_000).unref();
 }
 
-export async function finishConnect(orgId: number, code: string, userId: number, domain = domains()[0] ?? "") {
-  const c = clientFor(domain);
-  if (!c) throw new Error("not-ready");
+/** Google's code for a sign-in: the mailbox it is, its tokens, and whether the calendar was allowed too. */
+async function exchange(c: { id: string; secret: string }, code: string): Promise<Granted> {
   const d = await form("https://oauth2.googleapis.com/token", { code, grant_type: "authorization_code", client_id: c.id, client_secret: c.secret, redirect_uri: redirectUri() });
   if (!d.access_token || !d.refresh_token) throw new Error("no-token");
-  const me = await g(d.access_token, "/profile");
-  const email = String(me.emailAddress || "").toLowerCase();
-  // The mailbox has to be on the domain that was picked: one Workspace's keys never read another's mail.
-  if (domainOf(email) !== domain) {
+  const scopes = String(d.scope || "").split(/\s+/).filter(Boolean);
+  // Google lets a person untick a permission: without mail there is nothing to connect.
+  if (scopes.length && !scopes.includes(SCOPES[2])) {
     await form("https://oauth2.googleapis.com/revoke", { token: d.refresh_token }).catch(() => null);
-    throw new Error("wrong-account");
+    throw new Error("no-mail");
   }
-  const tokens: Tokens = { accessToken: d.access_token, refreshToken: d.refresh_token, expiresAt: d.expires_in ? Date.now() + Number(d.expires_in) * 1000 : null };
-  const row = { email, secretsEncrypted: encryptJson(tokens), status: "connected" as const, error: null };
+  const me = await g(d.access_token, "/profile");
+  return { email: String(me.emailAddress || "").toLowerCase(), tokens: { accessToken: d.access_token, refreshToken: d.refresh_token, expiresAt: d.expires_in ? Date.now() + Number(d.expires_in) * 1000 : null }, cal: CAL_SCOPES.every((x) => scopes.includes(x)) };
+}
+
+async function saveGranted(orgId: number, userId: number, gr: Granted, via: "public" | "internal") {
+  const row = { email: gr.email, secretsEncrypted: encryptJson(gr.tokens), status: "connected" as const, error: null };
   const existing = linkOf(orgId);
   // A mailbox someone else connected is never taken over: they turn theirs off first.
   if (existing && syncOf(existing).by !== userId) {
-    await form("https://oauth2.googleapis.com/revoke", { token: d.refresh_token }).catch(() => null);
+    if (gr.tokens.refreshToken) await form("https://oauth2.googleapis.com/revoke", { token: gr.tokens.refreshToken }).catch(() => null);
     throw new Error("taken");
   }
-  const sync = JSON.stringify({ by: userId });
-  if (existing) return db.updateAccountLink(existing.id, orgId, { ...row, sync })!;
+  // The calendar choices a person already made are kept when they connect the same mailbox again.
+  const kept = existing && existing.email === gr.email ? syncOf(existing).calRules : undefined;
+  const sync = JSON.stringify({ by: userId, ...(via === "public" ? { via } : {}), ...(gr.cal ? { cal: true } : {}), ...(kept ? { calRules: kept } : {}) });
+  if (existing) {
+    if (existing.email !== gr.email) db.inbox.clear(orgId, existing.id);
+    return db.updateAccountLink(existing.id, orgId, { ...row, sync })!;
+  }
   return db.createAccountLink({ organizationId: orgId, purpose: "inbox", kind: "google", name: "Inbox", sync, ...row });
+}
+
+export async function finishConnect(orgId: number, code: string, userId: number, domain = domains()[0] ?? "") {
+  const c = clientFor(domain);
+  if (!c) throw new Error("not-ready");
+  const gr = await exchange(c, code);
+  // The mailbox has to be on the domain that was picked: one Workspace's keys never read another's mail.
+  if (domainOf(gr.email) !== domain) {
+    if (gr.tokens.refreshToken) await form("https://oauth2.googleapis.com/revoke", { token: gr.tokens.refreshToken }).catch(() => null);
+    throw new Error("wrong-account");
+  }
+  return saveGranted(orgId, userId, gr, "internal");
 }
 
 /** Turning it off: Google is told to forget the sign-in, and every email kept for this workspace is deleted. */
@@ -318,9 +448,10 @@ American English. No em dashes or en dashes.`;
 /** When the owner is booked over the next week, for replies about times. Busy times only, never what an event is. */
 async function busyText(orgId: number) {
   try {
-    const { calendarBusy } = await import("../integrations");
     const now = new Date();
-    const rows = await calendarBusy(orgId, now, new Date(now.getTime() + 7 * 86_400_000));
+    // A practice that connected from LeadDash EHR: the calendar of that same sign-in.
+    const link = linkOf(orgId);
+    const rows = link && syncOf(link).cal ? await (await import("./partnerCalendar")).busyNextWeek(orgId) : await (await import("../integrations")).calendarBusy(orgId, now, new Date(now.getTime() + 7 * 86_400_000));
     if (!rows.length) return "Calendar, next 7 days: nothing booked.";
     return `Calendar, next 7 days, booked times (UTC): ${rows.slice(0, 60).map((r) => `${r.start.toISOString().slice(0, 16)} to ${r.end.toISOString().slice(11, 16)}`).join("; ")}. Any other time is open.`;
   } catch {
@@ -340,9 +471,18 @@ async function labelId(link: AccountLink, token: string, name: string) {
 }
 
 const reading = new Set<number>();
+/** A look already under way is waited for, so "Read now" answers with what that look found. */
+const looks = new Map<number, Promise<{ added: number; needs: number }>>();
+export function read(orgId: number): Promise<{ added: number; needs: number }> {
+  const going = looks.get(orgId);
+  if (going) return going;
+  const p = readOnce(orgId).finally(() => looks.delete(orgId));
+  looks.set(orgId, p);
+  return p;
+}
 
 /** Look in the mailbox now. Only mail still in the inbox from the last week is looked at, and mail under the "never" label is left out of the search. */
-export async function read(orgId: number): Promise<{ added: number; needs: number }> {
+async function readOnce(orgId: number): Promise<{ added: number; needs: number }> {
   const link = linkOf(orgId);
   if (!link || !ready() || reading.has(orgId)) return { added: 0, needs: 0 };
   reading.add(orgId);
@@ -404,6 +544,7 @@ export async function read(orgId: number): Promise<{ added: number; needs: numbe
     }
     note(link, { lastRead: new Date().toISOString(), problem: "" });
     if (needs) await tell(orgId, link);
+    if (syncOf(link).cal) await (await import("./partnerCalendar")).autoAccept(orgId).catch(() => 0);
   } catch (err) {
     const status = (err as { status?: number })?.status;
     console.warn("[inbox] read failed:", status ?? "error");
@@ -458,6 +599,27 @@ export async function send(orgId: number, id: number, by: string) {
   const lines = [`To: ${m.fromEmail}`, `Subject: ${enc(subject.replace(/[\r\n]/g, " "))}`, ...(m.messageId ? [`In-Reply-To: ${m.messageId.replace(/[\r\n]/g, "")}`, `References: ${m.messageId.replace(/[\r\n]/g, "")}`] : []), "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: 8bit", "", m.reply];
   await g(token, "/messages/send", { method: "POST", body: { raw: Buffer.from(lines.join("\r\n"), "utf8").toString("base64url"), ...(m.threadId ? { threadId: m.threadId } : {}) } });
   return db.inbox.update(orgId, id, { state: "done", replyState: "sent", sentAt: new Date(), sentBy: by })!;
+}
+
+/** A new email (not a reply) from the owner's own address. It shows in their Gmail Sent folder. */
+export async function compose(orgId: number, input: { to: unknown; subject: unknown; body: unknown }) {
+  const link = linkOf(orgId);
+  if (!link) throw new Error("The inbox is not connected.");
+  const to = String(input.to || "").split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!to.length || to.length > 10 || to.some((x) => !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x))) throw new Error("Enter the email address this goes to.");
+  const subject = String(input.subject || "").replace(/[\r\n]/g, " ").trim().slice(0, 300);
+  const body = String(input.body || "").trim().slice(0, 8000);
+  if (!subject) throw new Error("Add a subject.");
+  if (!body) throw new Error("Write the message first.");
+  const token = await tokenOf(link);
+  const lines = [`To: ${to.join(", ")}`, `Subject: ${enc(subject)}`, "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: 8bit", "", body];
+  await g(token, "/messages/send", { method: "POST", body: { raw: Buffer.from(lines.join("\r\n"), "utf8").toString("base64url") } });
+  return { ok: true, from: link.email ?? "" };
+}
+
+/** Replies that went out, newest first. */
+export function sentList(orgId: number) {
+  return db.inbox.list(orgId, "done", 300).filter((m) => m.replyState === "sent").sort((a, b) => (b.sentAt?.getTime() ?? 0) - (a.sentAt?.getTime() ?? 0)).slice(0, 100).map((m) => ({ ...row(m), sentAt: m.sentAt, sentBy: m.sentBy }));
 }
 
 export function saveReply(orgId: number, id: number, text: string) {
