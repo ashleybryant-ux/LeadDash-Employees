@@ -18,6 +18,10 @@ describe("handbook: the LeadDash base plus each workspace's additions", () => {
     const { system } = await systemPromptFor(morgan, "Find grants.");
     expect(system).toContain("# LeadDash Employees Handbook");
     expect(system).toContain("Part 3: Ownership and autonomy");
+    // Cut down on Dec 25, 2026 ("there are too many rules"): the default is to act, and no part teaches an employee to report "Blocked".
+    expect(system).toContain("When you are asked for something, do it, all the way through.");
+    expect(system).not.toContain("Blocked");
+    expect(system).not.toMatch(/When you are stuck, report four things|weekly self-review/i);
     expect(system).toContain("Daily report at 8:00 AM Central, bullets only.");
     expect(handbookText(b.orgId)).not.toContain("Daily report at 8:00 AM Central");
 
