@@ -2123,7 +2123,8 @@ export const accountLinks = sqliteTable(
     organizationId: integer("organizationId").notNull(),
     /** inbox: a Gmail mailbox Avery reads and files (its own Google client; see server/employees/inbox.ts). */
     purpose: text("purpose", { enum: ["calendar", "send", "press", "inbox"] }).notNull(),
-    kind: text("kind", { enum: ["google", "link"] }).notNull(),
+    /** microsoft: an Outlook mailbox Avery reads beside Gmail (purpose inbox; see server/employees/outlook.ts). */
+    kind: text("kind", { enum: ["google", "link", "microsoft"] }).notNull(),
     name: text("name").notNull(),
     color: text("color").notNull().default("#1b6b4a"),
     email: text("email"),

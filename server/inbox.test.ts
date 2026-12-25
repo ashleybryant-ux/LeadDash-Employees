@@ -242,6 +242,6 @@ describe("Avery's inbox", () => {
 
   it("cleans the rules: only known choices, and the label name cannot break the search", () => {
     const r = inbox.cleanInbox({ files: ["receipts", "made-up"], drafts: ["list"], autoSend: "yes" as any, never: 'Pers"onal', every: 7, keep: ["A@B.example", "a@b.example"] });
-    expect(r).toEqual({ files: ["receipts"], drafts: ["list"], autoSend: false, never: "Personal", every: 15, keep: ["a@b.example"] });
+    expect(r).toEqual({ files: ["receipts"], drafts: ["list"], autoSend: false, never: "Personal", every: 15, keep: ["a@b.example"], scope: "both", from: "google" });
   });
 });

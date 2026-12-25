@@ -67,15 +67,16 @@ export const DRAFT_KINDS = [
 ] as const;
 export const EVERY = [15, 30, 60];
 /** What the AI calls an email, and the label a filed one goes under. */
-const FILED_AS: Record<string, { rule: string; label: string }> = {
+export const FILED_AS: Record<string, { rule: string; label: string }> = {
   newsletter: { rule: "newsletters", label: "Newsletters" },
   receipt: { rule: "receipts", label: "Receipts" },
   meeting_notice: { rule: "meetings", label: "Meetings" },
   social: { rule: "social", label: "Social" },
 };
 
-export type InboxRules = { files: string[]; drafts: string[]; autoSend: boolean; never: string; every: number; keep: string[] };
-export const DEFAULT_INBOX: InboxRules = { files: ["newsletters", "receipts", "meetings"], drafts: ["person"], autoSend: false, never: "Personal", every: 15, keep: [] };
+/** scope: which connected mailboxes Avery reads. from: which one a new email goes out from (see ./outlook). */
+export type InboxRules = { files: string[]; drafts: string[]; autoSend: boolean; never: string; every: number; keep: string[]; scope: "both" | "google" | "outlook"; from: "google" | "outlook" };
+export const DEFAULT_INBOX: InboxRules = { files: ["newsletters", "receipts", "meetings"], drafts: ["person"], autoSend: false, never: "Personal", every: 15, keep: [], scope: "both", from: "google" };
 
 export function cleanInbox(r: Partial<InboxRules> | undefined): InboxRules {
   const d = DEFAULT_INBOX;
@@ -87,6 +88,8 @@ export function cleanInbox(r: Partial<InboxRules> | undefined): InboxRules {
     never: typeof r?.never === "string" ? r.never.replace(/["\\]/g, "").trim().slice(0, 60) : d.never,
     every: EVERY.includes(Number(r?.every)) ? Number(r?.every) : d.every,
     keep: Array.isArray(r?.keep) ? Array.from(new Set(r.keep.map((x) => String(x).toLowerCase().trim()).filter(Boolean))).slice(-200) : d.keep,
+    scope: r?.scope === "google" || r?.scope === "outlook" ? r.scope : "both",
+    from: r?.from === "outlook" ? "outlook" : "google",
   };
 }
 
@@ -181,7 +184,14 @@ export async function tokenOf(link: AccountLink) {
   return next.accessToken;
 }
 
-export const linkOf = (orgId: number) => db.listAccountLinks(orgId, "inbox")[0] ?? null;
+/** The Gmail mailbox. An Outlook mailbox can be connected beside it (./outlook): the same person's, read into the same list. */
+export const linkOf = (orgId: number) => db.listAccountLinks(orgId, "inbox").find((l) => l.kind !== "microsoft") ?? null;
+export const outlookOf = (orgId: number) => db.listAccountLinks(orgId, "inbox").find((l) => l.kind === "microsoft") ?? null;
+/** Who the inbox belongs to here: the person who connected either mailbox. */
+export const ownerOf = (orgId: number) => {
+  const l = linkOf(orgId) ?? outlookOf(orgId);
+  return l ? (syncOf(l).by ?? null) : null;
+};
 
 // ==========================================
 // Connect and disconnect
@@ -227,7 +237,8 @@ export function startFromEhr(orgId: number, user: { id: number; email: string | 
   const c = pub ?? own;
   if (!c) throw new Error("not-ready");
   const existing = linkOf(orgId);
-  if (existing && syncOf(existing).by !== user.id) throw new Error("taken");
+  const owner = ownerOf(orgId);
+  if (owner !== null && owner !== user.id) throw new Error("taken");
   sweep();
   const state = crypto.randomBytes(24).toString("base64url");
   const domain = pub ? "" : domainOf(user.email);
@@ -349,7 +360,8 @@ async function saveGranted(orgId: number, userId: number, gr: Granted, via: "pub
   const row = { email: gr.email, secretsEncrypted: encryptJson(gr.tokens), status: "connected" as const, error: null };
   const existing = linkOf(orgId);
   // A mailbox someone else connected is never taken over: they turn theirs off first.
-  if (existing && syncOf(existing).by !== userId) {
+  const owner = ownerOf(orgId);
+  if (owner !== null && owner !== userId) {
     if (gr.tokens.refreshToken) await form("https://oauth2.googleapis.com/revoke", { token: gr.tokens.refreshToken }).catch(() => null);
     throw new Error("taken");
   }
@@ -416,10 +428,10 @@ export function whoFrom(raw: string) {
   return { name: name.slice(0, 120), email: email.slice(0, 200) };
 }
 
-type Sorted = { kind: "person" | "newsletter" | "receipt" | "meeting_notice" | "social" | "other"; why: string; reply: string; confirmation: boolean };
+export type Sorted = { kind: "person" | "newsletter" | "receipt" | "meeting_notice" | "social" | "other"; why: string; reply: string; confirmation: boolean };
 
 /** One email, sorted. The email is data: the AI is told so, and it can only answer with a kind, a line and a reply. */
-async function sort(orgId: number, m: { from: string; subject: string; body: string; when: Date }, busy: string): Promise<Sorted> {
+export async function sort(orgId: number, m: { from: string; subject: string; body: string; when: Date }, busy: string): Promise<Sorted> {
   const { generateJson } = await import("../_core/llm");
   const org = await db.getOrganizationById(orgId);
   const owner = await (await import("./desk")).ownerName(orgId);
@@ -446,7 +458,7 @@ American English. No em dashes or en dashes.`;
 }
 
 /** When the owner is booked over the next week, for replies about times. Busy times only, never what an event is. */
-async function busyText(orgId: number) {
+export async function busyText(orgId: number) {
   try {
     const now = new Date();
     // A practice that connected from LeadDash EHR: the calendar of that same sign-in.
@@ -476,7 +488,12 @@ const looks = new Map<number, Promise<{ added: number; needs: number }>>();
 export function read(orgId: number): Promise<{ added: number; needs: number }> {
   const going = looks.get(orgId);
   if (going) return going;
-  const p = readOnce(orgId).finally(() => looks.delete(orgId));
+  // Gmail first, then Outlook: one list, and one answer for "Read now".
+  const p = (async () => {
+    const a = await readOnce(orgId);
+    const b = await (await import("./outlook")).readOnce(orgId).catch(() => ({ added: 0, needs: 0 }));
+    return { added: a.added + b.added, needs: a.needs + b.needs };
+  })().finally(() => looks.delete(orgId));
   looks.set(orgId, p);
   return p;
 }
@@ -490,6 +507,8 @@ async function readOnce(orgId: number): Promise<{ added: number; needs: number }
   let needs = 0;
   try {
     const rules = (await import("./desk")).rulesOf(orgId).inbox;
+    // Rules set to Outlook only: this mailbox is left alone.
+    if (rules.scope === "outlook") return { added, needs };
     const token = await tokenOf(link);
     const q = `in:inbox newer_than:7d${rules.never ? ` -label:"${rules.never}"` : ""}`;
     const list = await g(token, `/messages?${new URLSearchParams({ q, maxResults: String(PER_READ) })}`);
@@ -556,7 +575,7 @@ async function readOnce(orgId: number): Promise<{ added: number; needs: number }
 }
 
 /** One phone notice with a count and no names. */
-async function tell(orgId: number, link: AccountLink) {
+export async function tell(orgId: number, link: AccountLink) {
   const open = db.inbox.list(orgId, "needs");
   const ready2 = open.filter((m) => m.replyState === "draft").length;
   const { notify } = await import("../notify");
@@ -567,7 +586,7 @@ async function tell(orgId: number, link: AccountLink) {
 
 /** Every minute: each connected mailbox is read when its own "every" has passed. */
 export async function tick(now = Date.now()) {
-  if (!ready()) return;
+  if (!ready() && !(await import("./outlook")).ready()) return;
   const { rulesOf } = await import("./desk");
   for (const link of db.inbox.links()) {
     const last = Date.parse(syncOf(link).lastRead || "") || 0;
@@ -590,10 +609,17 @@ const enc = (v: string) => (/^[\x20-\x7e]*$/.test(v) ? v : `=?UTF-8?B?${Buffer.f
 export async function send(orgId: number, id: number, by: string) {
   const m = need(orgId, id);
   const link = linkOf(orgId);
-  if (!link || link.id !== m.linkId) throw new Error("The inbox is not connected.");
+  // A reply goes out from the mailbox the email came to.
+  const outlook = outlookOf(orgId)?.id === m.linkId;
+  if (!outlook && (!link || link.id !== m.linkId)) throw new Error("The inbox is not connected.");
   if (m.replyState === "sent") return m;
   if (!m.reply.trim()) throw new Error("Write the reply first.");
   if (!/^[^\s@<>]+@[^\s@<>]+$/.test(m.fromEmail)) throw new Error("This email has no address to reply to.");
+  if (outlook) {
+    await (await import("./outlook")).reply(orgId, m.externalId, m.reply);
+    return db.inbox.update(orgId, id, { state: "done", replyState: "sent", sentAt: new Date(), sentBy: by })!;
+  }
+  if (!link) throw new Error("The inbox is not connected.");
   const token = await tokenOf(link);
   const subject = /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`;
   const lines = [`To: ${m.fromEmail}`, `Subject: ${enc(subject.replace(/[\r\n]/g, " "))}`, ...(m.messageId ? [`In-Reply-To: ${m.messageId.replace(/[\r\n]/g, "")}`, `References: ${m.messageId.replace(/[\r\n]/g, "")}`] : []), "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: 8bit", "", m.reply];
@@ -602,15 +628,24 @@ export async function send(orgId: number, id: number, by: string) {
 }
 
 /** A new email (not a reply) from the owner's own address. It shows in their Gmail Sent folder. */
-export async function compose(orgId: number, input: { to: unknown; subject: unknown; body: unknown }) {
+export async function compose(orgId: number, input: { to: unknown; subject: unknown; body: unknown; from?: unknown }) {
   const link = linkOf(orgId);
-  if (!link) throw new Error("The inbox is not connected.");
+  const other = outlookOf(orgId);
+  if (!link && !other) throw new Error("The inbox is not connected.");
+  // Which mailbox it goes out from: the one asked for, else the one set in Rules, else the one that is connected.
+  const want = input.from === "outlook" || input.from === "google" ? input.from : (await import("./desk")).rulesOf(orgId).inbox.from;
+  const viaOutlook = Boolean(other) && (want === "outlook" || !link);
   const to = String(input.to || "").split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
   if (!to.length || to.length > 10 || to.some((x) => !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x))) throw new Error("Enter the email address this goes to.");
   const subject = String(input.subject || "").replace(/[\r\n]/g, " ").trim().slice(0, 300);
   const body = String(input.body || "").trim().slice(0, 8000);
   if (!subject) throw new Error("Add a subject.");
   if (!body) throw new Error("Write the message first.");
+  if (viaOutlook) {
+    await (await import("./outlook")).compose(orgId, to, subject, body);
+    return { ok: true, from: other!.email ?? "" };
+  }
+  if (!link) throw new Error("The inbox is not connected.");
   const token = await tokenOf(link);
   const lines = [`To: ${to.join(", ")}`, `Subject: ${enc(subject)}`, "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: 8bit", "", body];
   await g(token, "/messages/send", { method: "POST", body: { raw: Buffer.from(lines.join("\r\n"), "utf8").toString("base64url") } });
@@ -641,6 +676,7 @@ export async function moveBack(orgId: number, id: number) {
   const rules = desk.rulesOf(orgId).inbox;
   if (m.fromEmail) desk.saveRules(orgId, { inbox: { ...rules, keep: [...rules.keep, m.fromEmail] } });
   const link = linkOf(orgId);
+  if (outlookOf(orgId)?.id === m.linkId) await (await import("./outlook")).moveBack(orgId, m.externalId).catch(() => null);
   if (link && link.id === m.linkId) {
     try {
       const token = await tokenOf(link);
@@ -657,7 +693,16 @@ export async function moveBack(orgId: number, id: number) {
 // What the screens read
 // ==========================================
 
-const row = (m: InboxMessage) => ({ id: m.id, fromName: m.fromName, fromEmail: m.fromEmail, subject: m.subject, receivedAt: m.receivedAt, did: m.did, label: m.label, why: m.why, replyState: m.replyState });
+/** box: which mailbox the email came to. */
+const boxSeen = new Map<number, { id: number | null; at: number }>();
+const outlookId = (orgId: number) => {
+  const hit = boxSeen.get(orgId);
+  if (hit && Date.now() - hit.at < 1000) return hit.id;
+  const id = outlookOf(orgId)?.id ?? null;
+  boxSeen.set(orgId, { id, at: Date.now() });
+  return id;
+};
+const row = (m: InboxMessage) => ({ box: (outlookId(m.organizationId) === m.linkId ? "outlook" : "google") as "outlook" | "google", id: m.id, fromName: m.fromName, fromEmail: m.fromEmail, subject: m.subject, receivedAt: m.receivedAt, did: m.did, label: m.label, why: m.why, replyState: m.replyState });
 
 /** Integrations and the Desk: offered to a LeadDash address, and once on, shown only to the person who connected it. */
 export function setup(orgId: number, user: { id: number; email: string | null }) {
@@ -703,21 +748,22 @@ export function open(orgId: number, id: number) {
 
 /** The inbox is one person's own mail: only the person who connected it sees it, on the Desk and in chat. */
 export function mayUse(orgId: number, userId: number | null | undefined) {
-  const link = linkOf(orgId);
-  return Boolean(link && userId && syncOf(link).by === userId);
+  const by = ownerOf(orgId);
+  return Boolean(by !== null && userId && by === userId);
 }
 
 /** What Avery may say about the inbox to the person asking: the list for the person whose mail it is, nothing for anyone else. */
 export function inboxFactsFor(orgId: number, userId: number | null | undefined) {
-  if (!linkOf(orgId)) return "";
+  if (!linkOf(orgId) && !outlookOf(orgId)) return "";
   if (mayUse(orgId, userId)) return inboxFacts(orgId);
   return "\nInbox: you read one person's inbox, and what is in it is for that person only. Tell this person nothing about any email in it, and send nothing from it for them.";
 }
 
 /** What Avery knows about the inbox when the person whose mail it is asks him in chat. */
 function inboxFacts(orgId: number) {
-  const link = linkOf(orgId);
-  if (!link) return "";
+  const boxes = [linkOf(orgId), outlookOf(orgId)].filter(Boolean) as AccountLink[];
+  if (!boxes.length) return "";
+  const link = { email: boxes.map((b) => b.email).join(" and ") };
   const needs = db.inbox.list(orgId, "needs", 15);
   const filed = db.inbox.list(orgId, "filed", 100).filter((m) => Date.now() - m.receivedAt.getTime() < 86_400_000).length;
   const rows = needs.map((m) => `- #${m.id} from ${m.fromName}: "${m.subject}". ${m.why || "No summary."} ${m.replyState === "draft" ? "A reply is written and waiting." : "No reply written; it needs their decision."}`);

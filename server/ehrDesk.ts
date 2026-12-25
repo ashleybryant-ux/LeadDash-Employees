@@ -21,7 +21,7 @@ import * as db from "./db";
  * when they press Send invitation. Nothing else leaves.
  */
 
-const NAMES = ["mail", "mailConnect", "mailFinish", "mailDisconnect", "mailOpen", "mailSend", "mailSaveReply", "mailSkip", "mailMoveBack", "mailRead", "mailCompose", "mailRules", "cal", "calRespond", "calDraft", "calInvite", "calRules"] as const;
+const NAMES = ["mail", "mailConnect", "mailFinish", "mailDisconnect", "mailOpen", "mailSend", "mailSaveReply", "mailSkip", "mailMoveBack", "mailRead", "mailCompose", "mailRules", "outlookConnect", "outlookFinish", "outlookDisconnect", "cal", "calRespond", "calDraft", "calInvite", "calRules"] as const;
 export const DESK_CALLS = new Set<string>(NAMES);
 
 type Who = { orgId: number; user: { id: number; email: string | null; name?: string | null }; name: string; tz: string };
@@ -66,15 +66,18 @@ async function mailView(w: Who) {
   const desk = await import("./employees/desk");
   const link = inbox.linkOf(w.orgId);
   const mine = inbox.mayUse(w.orgId, w.user.id);
-  const base = { ready: inbox.publicReady() || inbox.mayConnect(w.user.email), connected: Boolean(link), mine, calendar: Boolean(link && inbox.syncOf(link).cal) };
-  if (link && !mine) {
+  // Outlook beside Google: either one, or both, and always the same person's.
+  const outlook = (await import("./employees/outlook")).setup(w.orgId, w.user.id);
+  const any = Boolean(link) || outlook.connected;
+  const base = { ready: inbox.publicReady() || inbox.mayConnect(w.user.email), connected: Boolean(link), mine, calendar: Boolean(link && inbox.syncOf(link).cal), outlook, since: mine && link?.createdAt ? link.createdAt : null };
+  if (any && !mine) {
     // Someone else's mailbox: who connected it, and nothing in it.
-    const by = inbox.syncOf(link).by;
+    const by = inbox.ownerOf(w.orgId);
     const who = by ? (await db.listMembers(w.orgId)).find((m) => m.userId === by) : null;
     return { ...base, by: String(who?.name || "another administrator").trim(), email: "", lastRead: "", problem: "", counts: { needs: 0, drafted: 0, filedToday: 0, filed: 0, sent: 0, week: 0 }, needs: [], filed: [], sent: [], rules: null, choices: null };
   }
   const v = inbox.view(w.orgId, w.user, w.tz);
-  const sent = link ? inbox.sentList(w.orgId) : [];
+  const sent = any ? inbox.sentList(w.orgId) : [];
   return {
     ...base,
     by: "",
@@ -109,10 +112,23 @@ export async function deskCall(w: Who, name: string, i: Record<string, unknown>)
       return await mailView(w);
     }
 
+    const outlook = await import("./employees/outlook");
+    if (name === "outlookConnect") return { url: outlook.startFromEhr(w.orgId, w.user, i.back) };
+    if (name === "outlookFinish") {
+      const row = await outlook.finishFromEhr(w.orgId, w.user.id, i.key);
+      await db.logAction({ organizationId: w.orgId, actorType: "human_user", actorName: w.name, action: "Connected Outlook for Avery", details: `${row.email ?? ""}, from LeadDash EHR` });
+      return await mailView(w);
+    }
+
     // Everything past here is inside the mailbox: only the person whose mailbox it is.
-    if (!inbox.linkOf(w.orgId)) throw bad("Google is not connected.", "PRECONDITION_FAILED");
+    if (!inbox.linkOf(w.orgId) && !inbox.outlookOf(w.orgId)) throw bad("No mailbox is connected.", "PRECONDITION_FAILED");
     if (!inbox.mayUse(w.orgId, w.user.id)) throw bad("This mailbox belongs to the administrator who connected it.", "FORBIDDEN");
 
+    if (name === "outlookDisconnect") {
+      await outlook.disconnect(w.orgId);
+      await db.logAction({ organizationId: w.orgId, actorType: "human_user", actorName: w.name, action: "Disconnected Outlook for Avery", details: "From LeadDash EHR" });
+      return await mailView(w);
+    }
     if (name === "mailDisconnect") {
       await inbox.disconnect(w.orgId);
       await db.logAction({ organizationId: w.orgId, actorType: "human_user", actorName: w.name, action: "Disconnected Google for Avery", details: "From LeadDash EHR" });
@@ -144,7 +160,7 @@ export async function deskCall(w: Who, name: string, i: Record<string, unknown>)
       return await mailView(w);
     }
     if (name === "mailCompose") {
-      const r = await inbox.compose(w.orgId, { to: i.to, subject: i.subject, body: i.body });
+      const r = await inbox.compose(w.orgId, { to: i.to, subject: i.subject, body: i.body, from: i.from });
       await db.logAction({ organizationId: w.orgId, actorType: "human_user", actorName: w.name, action: "Sent an email from Avery's page", details: "From LeadDash EHR" });
       return r;
     }
@@ -152,7 +168,7 @@ export async function deskCall(w: Who, name: string, i: Record<string, unknown>)
       const desk = await import("./employees/desk");
       const cur = desk.rulesOf(w.orgId).inbox;
       // Senders the person moved back are kept: this screen does not list them.
-      desk.saveRules(w.orgId, { inbox: inbox.cleanInbox({ files: i.files as string[], drafts: i.drafts as string[], autoSend: i.autoSend === true, never: i.never as string, every: Number(i.every), keep: cur.keep }) });
+      desk.saveRules(w.orgId, { inbox: inbox.cleanInbox({ files: i.files as string[], drafts: i.drafts as string[], autoSend: i.autoSend === true, never: i.never as string, every: Number(i.every), keep: cur.keep, scope: (i.scope ?? cur.scope) as "both", from: (i.from ?? cur.from) as "google" }) });
       return await mailView(w);
     }
 
