@@ -198,6 +198,14 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
     else if (name === "vaTakeBack") await v.vaTakeBack(who, i.id);
     return v.vaBoard(who);
   }
+  /* Hiring in People operations (2026-12-25, ehrHiring.ts): listings, the careers page and applicants, all kept and run here. */
+  if (name.startsWith("hiring")) {
+    const h = await import("./ehrHiring");
+    const call = (h.HIRING_CALLS as Record<string, (orgId: number, input: Record<string, unknown>) => Promise<unknown>>)[name];
+    if (!Object.prototype.hasOwnProperty.call(h.HIRING_CALLS, name) || !call) throw new TRPCError({ code: "NOT_FOUND", message: "Not found." });
+    return call(o, i);
+  }
+
   /* Work handed to an employee from the Command center, and where each piece stands (ehrDelegate.ts). */
   if (name === "delegations" || name === "delegate" || name === "markDone" || name === "sendBack" || name === "takeBack") {
     const d = await import("./ehrDelegate");
