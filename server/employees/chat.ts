@@ -72,7 +72,7 @@ const ACTIONS: Record<string, string[]> = {
   social: ["none", "report", "write_post", "post_graphic", "schedule_posts", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
   blog: ["none", "report", "write_article", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
   website: ["none", "report", "site_audit", "mockup_site", "ask_layout", "build_page", "restore_page", "change_page", "plan_page", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
-  inbox: ["none", "report", "draft_reply", "write_email", "check_schedule", "calendar_hold", "meeting_link", "sat_in_notes", "sitting_in", "join_or_skip", "send_notes", "desk_brief", "inbox_send", "inbox_skip", "decide", "send_back", "add_waiting", "add_promise", "to_nora", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
+  inbox: ["none", "report", "draft_reply", "write_email", "check_schedule", "calendar_hold", "meeting_link", "sat_in_notes", "sitting_in", "join_or_skip", "send_notes", "desk_brief", "inbox_send", "inbox_skip", "invite_answer", "invite_send", "decide", "send_back", "add_waiting", "add_promise", "to_nora", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
   developer: ["none", "report", "fix_code", "merge_change", "change_request", "check_status", "ask_teammate", "add_guideline", "start_onboarding"],
   onboarding: ["none", "report", "onboard_hire", "offboard", "onboard_customer", "check_status", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
   hiring: ["none", "report", "find_people", "write_job_post", "publish_job", "unpublish_job", "check_status", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
@@ -124,7 +124,9 @@ const ACTION_HELP: Record<string, string> = {
   cold_research: "cold_research: research the next best leads on the list (progressive enrichment). Put how many in `count` (default 100, at most 1000) and a state in `target` if she named one.",
   cold_review: "cold_review: she asks how cold email is doing, what's working, or for the weekly review now.",
   cold_replies: "cold_replies: check Instantly for new replies now.",
-  inbox_send: "inbox_send: the person tells you to send a reply you already wrote for an email in the Inbox list in your facts. Put that email's number (the digits after #) in `target`. One email per action; never send one the person did not name.",
+  inbox_send: "inbox_send: the person tells you to send a reply you already wrote for an email in the Inbox list in your facts. Put that email's number (the digits after #) in `target`; for several (\"send both\", \"send all the ready ones\") put each number, separated by commas. Never send one the person did not mean.",
+  invite_answer: "invite_answer: the person tells you to accept or decline a calendar invitation in the Calendar list in your facts. Put its number in `target` (several: separated by commas) and \"accepted\" or \"declined\" in `notes`.",
+  invite_send: "invite_send: the person says to send the invitation you just laid out for them (\"send it\", \"yes\", \"send the invitation\").",
   inbox_skip: "inbox_skip: the person says an email in the Inbox list needs no reply or to set it aside. Put its number in `target`.",
   desk_brief: "desk_brief: the person asks what needs them, for the brief, for their decisions or what you handled (\"what needs me?\", \"show all decisions\", \"what did you handle?\"). Put \"handled\" in `focus` when they ask what was handled, else \"\".",
   decide: "decide: the person makes a decision on your desk in chat (\"approve option B\", \"go with A for the price\"). Put words from the decision's title in `target` and the option label they picked in `focus` ('' to take your suggestion).",
@@ -832,7 +834,29 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
     case "inbox_skip": {
       const inbox = await import("./inbox");
       if (!inbox.mayUse(org, ctx.userId)) return { text: "The inbox belongs to the person who connected it. I can't send or set aside email from it for you.", cards: [], queries: [] };
-      const id = Number(String(d.target).replace(/[^0-9]/g, ""));
+      // Several at once ("send both"): each one named is done, and each is reported.
+      const ids = Array.from(new Set((String(d.target).match(/\d+/g) ?? []).map(Number).filter(Boolean)));
+      if (ids.length > 1) {
+        const lines: string[] = [];
+        for (const one of ids.slice(0, 20)) {
+          const e = db.inbox.get(org, one);
+          if (!e || e.state !== "needs") continue;
+          if (d.action === "inbox_skip") {
+            inbox.skip(org, one);
+            lines.push(`Set aside: "${e.subject}" from ${e.fromName}.`);
+          } else if (e.replyState !== "draft") lines.push(`No reply is written for "${e.subject}" from ${e.fromName}, so nothing went to them.`);
+          else {
+            try {
+              await inbox.send(org, one, ctx.who ?? "The owner");
+              lines.push(`Sent to ${e.fromName}.`);
+            } catch (err) {
+              lines.push(`I couldn't send the reply to ${e.fromName}: ${err instanceof Error ? err.message : String(err)}`);
+            }
+          }
+        }
+        return { text: lines.join("\n") || "I don't see those emails on my Inbox list. Tell me who they are from.", cards: [], queries: [] };
+      }
+      const id = ids[0] ?? 0;
       const m = id ? db.inbox.get(org, id) : null;
       if (!m || m.state !== "needs") return { text: "I don't see that email on my Inbox list. Tell me who it is from.", cards: [], queries: [] };
       if (d.action === "inbox_skip") {
@@ -845,6 +869,16 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
         return { text: `Sent to ${m.fromName}.`, cards: [], queries: [] };
       } catch (err) {
         return { text: `I couldn't send the reply to ${m.fromName}: ${err instanceof Error ? err.message : String(err)}`, cards: [], queries: [] };
+      }
+    }
+    case "invite_answer":
+    case "invite_send": {
+      const pc = await import("./partnerCalendar");
+      if (!pc.usable(org, ctx.userId)) return { text: "The calendar belongs to the person who connected it, so I can't answer or send invitations from it for you.", cards: [], queries: [] };
+      try {
+        return { text: d.action === "invite_send" ? await pc.chatSend(org, ctx.userId as number) : await pc.chatAnswer(org, d.target, d.notes), cards: [], queries: [] };
+      } catch (err) {
+        return { text: `I couldn't do that on the calendar: ${(err as { shown?: boolean })?.shown && err instanceof Error ? err.message : "Google did not take it. Try again."}`, cards: [], queries: [] };
       }
     }
     case "desk_brief": {
@@ -2127,6 +2161,16 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return { text: "Which day should I check?", cards: [], queries: [] };
       const cal = await import("./calendars");
       const days = Math.max(1, Math.min(14, d.count || 1));
+      // A practice that connected Google from LeadDash EHR: that calendar, for the person whose it is.
+      const pcRead = await import("./partnerCalendar");
+      if (pcRead.usable(org, ctx.userId)) {
+        try {
+          const r = await pcRead.chatSchedule(org, d.date, days);
+          return { text: r.text, cards: r.events.length ? [{ type: "schedule", id: Date.now(), title: "Schedule", events: r.events }] : [], queries: [], facts: r.facts || undefined, quiet: true };
+        } catch {
+          return { text: "I couldn't read your calendar just now. Try again in a minute.", cards: [], queries: [] };
+        }
+      }
       try {
         const r = await cal.scheduleReply(org, d.date, days);
         if (r.text.startsWith("I don't have") && (await worksWithEhr(emp))) {
@@ -2148,6 +2192,16 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
     }
     case "calendar_hold": {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return { text: "What day should it go on? Tell me the date and time.", cards: [], queries: [] };
+      // A practice that connected Google from LeadDash EHR: the invitation is laid out here and goes when the person says to send it.
+      const pcHold = await import("./partnerCalendar");
+      if (pcHold.usable(org, ctx.userId)) {
+        try {
+          const r = await pcHold.chatLayOut(org, ctx.userId as number, { title: d.title, date: d.date, time: d.time, attendees: d.attendees || "", notes: d.notes || "", zoom: d.focus.toLowerCase() === "zoom", minutes: d.count || 30 });
+          return { text: r.text, cards: [], queries: [], choices: r.ready ? ["Send the invitation", "Change the time"] : [] };
+        } catch {
+          return { text: "I couldn't reach your calendar just now. Try again in a minute.", cards: [], queries: [] };
+        }
+      }
       const cal = await import("./calendars");
       const pick = cal.holdCalendarFor(org, d.target || "");
       if (pick.refused) return { text: pick.refused.kind === "link" ? `I can read ${pick.refused.name} but can't add to it. Want it on another calendar?` : `${pick.refused.name} is set to never take holds. Want it on another calendar, or change that on Integrations?`, cards: [], queries: [] };
@@ -2619,7 +2673,7 @@ export async function sendChatMessage(opts: {
 Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "tomorrow" or "Friday" into exact dates.
 Work it out before you act: in "thinking", say what they want and what you know, then choose. When the message asks you to do your job now, choose the matching action and fill its fields. Otherwise choose "none" and answer in "reply".
 Fill every field; use "" or [] for fields the action does not use.
-Never ask the person for a password or login in chat; sign-ins are saved on Integrations.${taggedFacts}${await connectedFacts(emp)}${emp.kind === "inbox" ? await (await import("./inbox")).inboxFactsFor(emp.organizationId, opts.userId) : ""}${historyFacts(emp.organizationId)}${await webFacts(emp)}${await bidprimeFacts(emp)}${await applyFacts(emp)}${await leadershipFacts(emp)}${await teamFacts(emp)}
+Never ask the person for a password or login in chat; sign-ins are saved on Integrations.${taggedFacts}${await connectedFacts(emp)}${emp.kind === "inbox" ? await (await import("./inbox")).inboxFactsFor(emp.organizationId, opts.userId) : ""}${emp.kind === "inbox" ? await (await import("./partnerCalendar")).chatFacts(emp.organizationId, opts.userId) : ""}${historyFacts(emp.organizationId)}${await webFacts(emp)}${await bidprimeFacts(emp)}${await applyFacts(emp)}${await leadershipFacts(emp)}${await teamFacts(emp)}
 ${scheduled ? "This message comes from a scheduled task: never ask a question and leave choices empty; do the job." : `${TALK}${talkFor(emp)}\n${REMEMBER}`}${opts.spoken ? `\n${ONE_ON_ONE}` : ""}${filesText(files)}
 Actions you can take:
 ${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}`

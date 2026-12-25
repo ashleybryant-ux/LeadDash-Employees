@@ -120,13 +120,13 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
       catch (err) { /* away (vacation, or not rehirable yet): shown as away */ }
     }
     const v = await bench.benchView(o, { partner: true });
-    const summaries = await db.chatSummaries(o, user.id, visible).catch(() => [] as { employeeId: number; unread?: number }[]);
+    const summaries = await db.chatSummaries(o, user.id, visible).catch(() => [] as { employeeId: number; unread?: number; content?: string; role?: string; createdAt?: Date }[]);
     return {
       practice: org.name,
       team: PARTNER_TEAM.map((p) => {
         const e = v.employees.find((x) => x.kind === p.kind);
         if (!e) return null;
-        const s = (summaries as { employeeId: number; unread?: number }[]).find((x) => x.employeeId === e.id);
+        const s = (summaries as { employeeId: number; unread?: number; content?: string; role?: string; createdAt?: Date }[]).find((x) => x.employeeId === e.id);
         return {
           id: e.id,
           kind: e.kind,
@@ -141,6 +141,8 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
           canBringOn: e.canBringOn,
           away: e.away ? { kind: e.away.kind, canReturn: e.away.canReturn } : null,
           unread: Number(s?.unread) || 0,
+          // The newest line this person may read in that chat, for the list on the Chat screen.
+          last: s && s.createdAt ? { text: String(s.content || "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 120), at: s.createdAt, mine: s.role === "user" } : null,
         };
       }).filter(Boolean),
     };

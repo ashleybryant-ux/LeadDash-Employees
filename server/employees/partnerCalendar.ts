@@ -394,3 +394,95 @@ export async function busyNextWeek(orgId: number) {
   const { evs } = await load(orgId, now, new Date(now.getTime() + 7 * 86_400_000), tz);
   return evs.filter(blocks).map((e) => ({ start: e.start, end: e.end }));
 }
+
+// ==========================================
+// Avery's chat (2026-12-25)
+// ==========================================
+
+/** The person asking is the one whose calendar this is. Nobody else is told anything about it. */
+export function usable(orgId: number, userId: number | null | undefined) {
+  const link = linkOf(orgId);
+  return Boolean(link && userId && syncOf(link).cal && syncOf(link).by === userId);
+}
+
+/** The invitations Avery last listed in chat, by their number, so "accept the first one" names a real event. */
+const listed = new Map<number, { id: string; calendarId: string; title: string }[]>();
+/** An invitation Avery laid out in chat and has not sent: it goes only when the person says to. */
+const laidOut = new Map<string, { input: Record<string, unknown>; exp: number }>();
+
+/** What Avery knows about the calendar when the person whose calendar it is talks to him. Nothing for anyone else. */
+export async function chatFacts(orgId: number, userId: number | null | undefined) {
+  if (!usable(orgId, userId)) return "";
+  const org = await db.getOrganizationById(orgId);
+  const tz = org?.timezone || "America/Chicago";
+  try {
+    const v = await Promise.race([view(orgId, tz), new Promise<null>((r) => setTimeout(() => r(null), 6_000))]);
+    if (!v) return "\nCalendar: connected, but Google was slow just now. Use check_schedule to read a day.";
+    listed.set(orgId, v.waiting.map((w) => ({ id: w.id, calendarId: w.calendarId, title: w.title })));
+    const waiting = v.waiting.map((w, n) => `- #${n + 1} "${w.title}" from ${w.from || "the organizer"}, ${w.when}. ${w.open ? "That time is open." : `It overlaps ${w.overlaps}.`}`);
+    const today = v.day.events.map((e) => `- ${e.time}: ${e.title} (${e.calendar})`);
+    return `\nCalendar: you work in ${v.email}'s Google Calendar. Today, ${v.day.label}:\n${today.join("\n") || "- Nothing on the calendar."}\nInvitations waiting on their answer (${v.waiting.length}):\n${waiting.join("\n") || "- None."}\nTo accept or decline one, use invite_answer with its number in \`target\` and "accepted" or "declined" in \`notes\`. Another day: check_schedule. A new meeting with guests: calendar_hold, which lays the invitation out first; it goes when they say to send it (invite_send).`;
+  } catch {
+    return "\nCalendar: connected, but it could not be read just now.";
+  }
+}
+
+/** Accept or decline the invitations the person named by number. */
+export async function chatAnswer(orgId: number, target: string, answerRaw: string) {
+  const org = await db.getOrganizationById(orgId);
+  const tz = org?.timezone || "America/Chicago";
+  const rows = listed.get(orgId) ?? [];
+  const nums = Array.from(new Set((String(target).match(/\d+/g) ?? []).map(Number)));
+  const picked = nums.map((n) => rows[n - 1]).filter(Boolean);
+  if (!picked.length) return "Which invitation? Tell me who it is from or what it is called.";
+  const answer = /declin|no\b/i.test(answerRaw) ? "declined" : "accepted";
+  const done: string[] = [];
+  for (const w of picked) {
+    await respond(orgId, tz, { id: w.id, calendarId: w.calendarId, answer });
+    done.push(`"${w.title}"`);
+  }
+  return `${answer === "accepted" ? "Accepted" : "Declined"}: ${done.join(", ")}. The organizer has been told.`;
+}
+
+/** One or more days, read for chat. */
+export async function chatSchedule(orgId: number, ymd: string, days: number) {
+  const org = await db.getOrganizationById(orgId);
+  const tz = org?.timezone || "America/Chicago";
+  const a = dayStart(ymd, tz);
+  const b = dayStart(ymd, tz, Math.max(1, Math.min(14, days)));
+  const { evs, use } = await load(orgId, a, b, tz);
+  const rows = evs.filter((e) => self(e.raw)?.responseStatus !== "declined").sort((p, q) => p.start.getTime() - q.start.getTime()).slice(0, 60);
+  const events = rows.map((e) => ({ when: e.allDay ? "All day" : `${timeText(e.start, tz)} to ${timeText(e.end, tz)}`, day: days > 1 ? dateText(e.start, tz) : undefined, title: e.title, calendar: use.find((k) => k.id === e.calendarId)?.name ?? "", color: use.find((k) => k.id === e.calendarId)?.color ?? COLORS[0], clash: Boolean(blocks(e) && !waitingOn(e) && clash(e, rows)) }));
+  const label = days > 1 ? `the ${days} days from ${dateText(a, tz)}` : dateText(a, tz);
+  return { events, text: rows.length ? `Here is ${label}.` : `Nothing is on your calendars for ${label}.`, facts: rows.map((e) => `${dateText(e.start, tz)} ${e.allDay ? "all day" : `${timeText(e.start, tz)} to ${timeText(e.end, tz)}`}: ${e.title}`).join("\n") };
+}
+
+/** Lays an invitation out in chat. It is checked like any other, and nothing is sent. */
+export async function chatLayOut(orgId: number, userId: number, input: { title: string; date: string; time: string; attendees: string; notes: string; zoom: boolean; minutes?: number }) {
+  const org = await db.getOrganizationById(orgId);
+  const tz = org?.timezone || "America/Chicago";
+  const start = localTime(input.date, input.time || "9:00 AM", tz);
+  if (!start) return { text: "What day and time should it be?", ready: false };
+  const guests = emails(input.attendees);
+  if (!guests.length) return { text: "Who should I invite? Give me each guest's email address.", ready: false };
+  const end = new Date(start.getTime() + Math.max(10, Math.min(480, input.minutes || 30)) * 60_000);
+  const link = calLink(orgId);
+  const choices = (await meetChoices(orgId)).map((m) => m.key as string);
+  const where = input.zoom && choices.includes("zoom") ? "zoom" : choices.includes(rulesOf(link).meetOn) ? rulesOf(link).meetOn : "meet";
+  const { evs } = await load(orgId, new Date(start.getTime() - 86_400_000), new Date(end.getTime() + 86_400_000), tz);
+  const over = clash({ id: "", start, end }, evs);
+  laidOut.set(`${orgId}:${userId}`, { exp: Date.now() + 20 * 60_000, input: { title: input.title || "Meeting", date: usDate(start, tz), start: timeText(start, tz), end: timeText(end, tz), guests, where, calendarId: "", note: input.notes || "" } });
+  const whereWords = MEET_ON.find((m) => m.key === where)?.label ?? "Google Meet";
+  return { text: `Here is the invitation: "${input.title || "Meeting"}" on ${dateText(start, tz)}, ${timeText(start, tz)} to ${timeText(end, tz)}, on ${whereWords}, to ${guests.join(", ")}. ${over ? `That time overlaps ${over}.` : "That time is open on your calendars."} Should I send it?`, ready: true };
+}
+
+/** Sends the invitation Avery last laid out for this person. */
+export async function chatSend(orgId: number, userId: number) {
+  const key = `${orgId}:${userId}`;
+  const h = laidOut.get(key);
+  if (!h || h.exp < Date.now()) return "I don't have an invitation waiting to send. Tell me who to invite and when.";
+  const org = await db.getOrganizationById(orgId);
+  const r = await invite(orgId, org?.timezone || "America/Chicago", h.input);
+  laidOut.delete(key);
+  return `Sent. Google emailed the invitation to ${r.guests} ${r.guests === 1 ? "guest" : "guests"}.`;
+}

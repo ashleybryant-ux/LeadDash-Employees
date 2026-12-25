@@ -261,6 +261,60 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(patches[0].url).toContain("/events/ev-team");
   });
 
+  it("tells Avery's chat about the calendar only for the person whose it is, and answers and sends invitations from chat", async () => {
+    await open(A, admin);
+    await open(A, second);
+    const t = await throughGoogle(A, admin);
+    await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") });
+    const org = (await db.getOrganizationByEhrLocation(A.loc))!;
+    const mine = (await db.getUserByEmail(admin.email))!;
+    const theirs = (await db.getUserByEmail(second.email))!;
+    const cal = await import("./employees/partnerCalendar");
+    expect(cal.usable(org.id, mine.id)).toBe(true);
+    expect(cal.usable(org.id, theirs.id)).toBe(false);
+    expect(await cal.chatFacts(org.id, theirs.id)).toBe("");
+    expect(await cal.chatFacts(org.id, null)).toBe("");
+    const facts = await cal.chatFacts(org.id, mine.id);
+    expect(facts).toContain('#1 "Spring groups planning" from Priya Raman');
+    expect(facts).toContain("It overlaps SECRET-EVENT-TITLE");
+    expect(facts).toContain("invite_answer");
+
+    google.calls.length = 0;
+    expect(await cal.chatAnswer(org.id, "9", "accepted")).toContain("Which invitation?");
+    expect(google.calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+    expect(await cal.chatAnswer(org.id, "1, 2", "declined")).toBe('Declined: "Spring groups planning", "Payer webinar". The organizer has been told.');
+    const patches = google.calls.filter((c) => c.method === "PATCH");
+    expect(patches).toHaveLength(2);
+    expect(patches[0].body.attendees.find((a: any) => a.self).responseStatus).toBe("declined");
+
+    // A new invitation is laid out first. Nothing goes to Google's guests until the person says to send it.
+    google.calls.length = 0;
+    expect((await cal.chatLayOut(org.id, mine.id, { title: "Planning", date: "2031-01-07", time: "10:00 AM", attendees: "", notes: "", zoom: false })).ready).toBe(false);
+    const laid = await cal.chatLayOut(org.id, mine.id, { title: "Planning", date: "2031-01-07", time: "10:00 AM", attendees: "priya@schools.example", notes: "Agenda to follow.", zoom: true });
+    expect(laid.ready).toBe(true);
+    expect(laid.text).toContain("Tue, Jan 7, 2031, 10:00 AM to 10:30 AM");
+    expect(laid.text).toContain("to priya@schools.example");
+    // Zoom was asked for but is not connected here, so it is never promised.
+    expect(laid.text).not.toContain("Zoom");
+    expect(google.calls.filter((c) => c.method === "POST" && c.url.includes("/events"))).toHaveLength(0);
+    // Another person's "send it" finds nothing to send.
+    expect(await cal.chatSend(org.id, theirs.id)).toContain("don't have an invitation waiting");
+    expect(await cal.chatSend(org.id, mine.id)).toBe("Sent. Google emailed the invitation to 1 guest.");
+    const made = google.calls.filter((c) => c.method === "POST" && c.url.includes("/events")).pop()!;
+    expect(made.body).toMatchObject({ summary: "Planning", attendees: [{ email: "priya@schools.example" }] });
+    // It is sent once.
+    expect(await cal.chatSend(org.id, mine.id)).toContain("don't have an invitation waiting");
+
+    // The Chat screen's list: each employee comes with the newest line this person may read, or none yet.
+    const team = (await ask(A, admin, "team")).json.result.team as { name: string; last: { text: string; at: string; mine: boolean } | null }[];
+    expect(team.length).toBeGreaterThan(0);
+    expect(team.every((e) => e.last === null || (typeof e.last.text === "string" && e.last.text.length <= 120))).toBe(true);
+
+    const day = await cal.chatSchedule(org.id, "2031-01-07", 1);
+    expect(day.text).toBe("Here is Tue, Jan 7, 2031.");
+    expect(day.events.map((e) => e.calendar)).toContain("Work");
+  });
+
   it("reads plain dates and times in the practice's zone", async () => {
     const cal = await import("./employees/partnerCalendar");
     expect(cal.localTime("01/05/2027", "10:00 AM", "America/Chicago")!.toISOString()).toBe("2027-01-05T16:00:00.000Z");
