@@ -496,8 +496,8 @@ describe("A healthcare practice workspace", () => {
     expect(systems[0]).toContain("Step 1: ehr_read (target: work)");
     expect(systems[0]).toContain("Dana Whitfield");
     expect(audit.reply!.content).toContain("Three sessions are ready");
-    // Her standing rule says the same for anything else she is asked.
-    expect(systems[0]).toContain("Never answer that you have not read something");
+    // No rule is added for this (2026-12-25, the owner: "there are too many rules"): the list simply arrives with the work.
+    expect(systems[0]).not.toContain("Never answer that you have not read something");
   });
 
   it("when a client also has a couples or family chart, Harper asks which: individual, the shared chart, or both", async () => {
