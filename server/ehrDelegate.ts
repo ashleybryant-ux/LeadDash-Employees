@@ -22,8 +22,21 @@ import type { AIEmployee, EmployeeKind } from "../drizzle/schema";
  * NOTHING IS MARKED DONE ON ITS OWN. An employee answering is "ready",
  * never "done": only a person at the practice makes it done.
  *
- * WHAT AN EMPLOYEE CAN DO. She reads LeadDash EHR. She does not send,
- * change or resubmit anything there, and what she is asked says so.
+ * PREPARED HERE, DONE ON APPROVAL (2026-12-24). The owner: "I need ai
+ * agents are doers. I dont need just a fancy reporting system", with one
+ * approval per batch before anything goes to a payer or a client. So the
+ * employee prepares the batch (which ones can go, what each of the others
+ * needs) and says what an approval will do. When a person presses Approve
+ * on the Command center, LeadDash EHR does it: rejected claims are sent
+ * again, a claim is started and sent for each ready session, a client's
+ * open paperwork is sent again and the clinician gets a task, and each
+ * client with an old balance gets a statement. Nothing goes out before
+ * that press, and what she is asked says so.
+ *
+ * THE MORNING RUN (2026-12-24). LeadDash EHR's server hands the day's
+ * rows over each weekday morning, the same three things per row, so the
+ * owner opens the Command center to batches that are ready to approve.
+ * A row somebody already has is left alone.
  *
  * WHAT CROSSES. LeadDash EHR's server sends which kind of work, how many
  * and a total. No client is named in a request, in what is kept here, in a
@@ -39,27 +52,30 @@ export type DelegateKind = "denied" | "unstarted" | "blocked" | "balances";
 export type DelegateState = "in_progress" | "ready" | "done" | "taken_back" | "failed";
 
 type Def = { employee: EmployeeKind; one: string; many: string; money: boolean; ask: (n: string) => string };
-const NO_CHANGES = "Do not send, change or resubmit anything in LeadDash EHR. This is for my review.";
+/** One approval per batch: nothing goes to a payer or a client before a person presses Approve. */
+const ON_APPROVAL = "Do not send anything yourself for this batch: nothing goes out until a person approves it on the Command center.";
 export const KINDS: Record<DelegateKind, Def> = {
   denied: {
     employee: "billing", one: "denied claim", many: "denied claims", money: true,
-    ask: (n) => `From the Command center: ${n} waiting. Read them in LeadDash EHR, group them by the reason each was denied or rejected, and tell me what to correct on each one and in what order. ${NO_CHANGES}`,
+    ask: (n) => `From the Command center: ${n} waiting. Read them in LeadDash EHR and sort them into two groups. First, the ones the clearinghouse rejected that are complete now and can go out again as they stand. Second, the ones a payer denied, with the payer's reason and what to correct on each, in the order to work them. On approval LeadDash EHR sends the first group again. ${ON_APPROVAL}`,
   },
   unstarted: {
     employee: "billing", one: "session with no claim started", many: "sessions with no claim started", money: true,
-    ask: (n) => `From the Command center: ${n}. Read them in LeadDash EHR and tell me which are ready to bill as they stand and what each of the others is missing. ${NO_CHANGES}`,
+    ask: (n) => `From the Command center: ${n}. Read them in LeadDash EHR and tell me which are ready to bill as they stand and what each of the others is missing. On approval LeadDash EHR starts a claim for each ready session and sends it. ${ON_APPROVAL}`,
   },
   blocked: {
     employee: "billing", one: "session that cannot be billed yet", many: "sessions that cannot be billed yet", money: true,
-    ask: (n) => `From the Command center: ${n}. Read them in LeadDash EHR and list what is missing on each one (a diagnosis, an insurance card, a signed note) and who at the practice can fix it. ${NO_CHANGES}`,
+    ask: (n) => `From the Command center: ${n}. Read them in LeadDash EHR and list what is missing on each one (a diagnosis, insurance on file, a client detail) and who has it. On approval LeadDash EHR sends the client's open paperwork again, gives the clinician a task for a missing diagnosis, and gives the administrator a task for anything else. ${ON_APPROVAL}`,
   },
   balances: {
     employee: "billing", one: "balance past 60 days", many: "balances past 60 days", money: true,
-    ask: (n) => `From the Command center: ${n}. Read them in LeadDash EHR, put them in order from the most owed, and draft what to say to each client. ${NO_CHANGES} Send nothing to a client.`,
+    ask: (n) => `From the Command center: ${n}. Read them in LeadDash EHR, put them in order from the most owed, and say which clients have no way to be reached. On approval LeadDash EHR sends each client a statement. ${ON_APPROVAL}`,
   },
 };
 const LEAD_ASK = "I am leaving this one to you: say who on the team should take it and why, then get it prepared.";
-const SEND_BACK = "Sent back from the Command center: check this again and prepare it once more. Do not send, change or resubmit anything.";
+const SEND_BACK = "Sent back from the Command center: check this again and prepare it once more. Nothing goes out until a person approves it.";
+/** Who a row is from when nobody pressed Delegate: the weekday morning run. */
+export const MORNING_BY = "Morning run";
 const KEY = "ehr-delegations";
 const KEEP = 80;
 /** In progress with no answer after this long, and she is not working: it did not finish. */
@@ -111,7 +127,7 @@ export function titleOf(kind: DelegateKind, count: number, cents: number) {
 }
 
 type SendFn = (opts: { organizationId: number; employeeId: number; text: string; authorName: string; userId: number | null; visible?: "all" | (number | null)[] }) => Promise<unknown>;
-type Who = { orgId: number; userId: number; name: string; visible: "all" | (number | null)[] };
+type Who = { orgId: number; userId: number | null; name: string; visible: "all" | (number | null)[] };
 
 /** Her answer arriving (or not) moves the row; a row taken back meanwhile stays taken back. */
 function follow(orgId: number, id: number, job: Promise<unknown>) {
@@ -180,6 +196,35 @@ export async function takeBack(who: Who, id: unknown) {
   const out = patch(who.orgId, d.id, (x) => { x.state = "taken_back"; x.doneAt = new Date().toISOString(); x.doneBy = who.name; })!;
   await db.logAction({ organizationId: who.orgId, actorType: "human_user", actorName: who.name, action: "Delegated work taken back", details: KINDS[d.kind].many });
   return view(out);
+}
+
+/**
+ * THE MORNING RUN. LeadDash EHR's server sends the rows on the practice's board (a kind, a count and a total for
+ * each); every row nobody already has is handed to the employee whose job it is, as "Morning run". A row that is in
+ * progress or waiting on approval is left alone, and so is one whose employee is away. Returns the kinds started.
+ */
+export async function morning(orgId: number, emps: AIEmployee[], items: unknown, send: SendFn): Promise<DelegateKind[]> {
+  const started: DelegateKind[] = [];
+  for (const raw of (Array.isArray(items) ? items : []).slice(0, 8)) {
+    const i = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const kind = String(i.kind || "") as DelegateKind;
+    if (!KINDS[kind] || started.includes(kind)) continue;
+    try {
+      await delegate({ orgId, userId: null, name: MORNING_BY, visible: "all" }, emps, { kind, count: i.count, cents: i.cents }, send);
+      started.push(kind);
+    } catch (err) {
+      // Somebody already has it, or the employee is away: that row waits for a person.
+      if (!(err instanceof TRPCError)) console.error("[ehr-delegate] the morning run could not start a row:", err instanceof Error ? err.name : "error");
+    }
+  }
+  return started;
+}
+
+/** For the weekly brief: jobs a person marked done in the last seven days, and batches waiting on approval now. */
+export function weekOf(orgId: number) {
+  const since = Date.now() - 7 * 86_400_000;
+  const rows = readAll(orgId);
+  return { done: rows.filter((d) => d.state === "done" && Date.parse(d.doneAt || "") >= since).length, waiting: rows.filter((d) => d.state === "ready").length };
 }
 
 const view = (d: Delegation) => ({ id: d.id, kind: d.kind, title: d.title, employeeId: d.employeeId, employeeName: d.employeeName, by: d.by, at: d.at, state: d.state, readyAt: d.readyAt ?? null, doneAt: d.doneAt ?? null, doneBy: d.doneBy ?? null, sentBack: d.sentBack || 0 });

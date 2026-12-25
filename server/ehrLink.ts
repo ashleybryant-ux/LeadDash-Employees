@@ -174,6 +174,13 @@ export function rosterView() {
   });
 }
 
+type MorningSend = (opts: { organizationId: number; employeeId: number; text: string; authorName: string; userId: number | null; visible?: "all" | (number | null)[] }) => Promise<unknown>;
+let morningSender: MorningSend | null = null;
+/** Tests stand in for the employee's reply to the morning run; the app uses the real chat engine. */
+export function setMorningSenderForTests(fn: MorningSend | null) {
+  morningSender = fn;
+}
+
 export function registerEhrLink(app: Express) {
   // The person arrives from the EHR's Open button.
   app.get("/from-ehr", async (req: Request, res: Response) => {
@@ -226,6 +233,61 @@ export function registerEhrLink(app: Express) {
     } catch (err) {
       console.error("[ehr-link] projects access failed:", err instanceof Error ? err.name : "error");
       res.status(500).json({ ok: false, error: "The list could not be kept." });
+    }
+  });
+
+  /**
+   * THE MORNING RUN AND THE WEEKLY BRIEF, FROM LEADDASH EHR (2026-12-24)
+   * Each weekday morning LeadDash EHR's server sends the rows on a Group Partner practice's board (a kind, a count and
+   * a total each) and the team prepares them, so the owner opens the Command center to batches ready to approve. On
+   * Monday it asks for the week's counts for the owner's brief. Only the EHR's server can call these, with the shared
+   * secret; the practice is the one it names; a practice whose employees are not on gets nothing started. No client
+   * is named in what arrives or in what is answered.
+   */
+  const partnerTeam = async (loc: string) => {
+    const org = await db.getOrganizationByEhrLocation(loc);
+    if (!org || org.chatOnly) return null;
+    const { PARTNER_TEAM } = await import("./ehrTeam");
+    const kinds = new Set<string>(PARTNER_TEAM.map((p) => p.kind));
+    const emps = (await db.listAllEmployeesByOrg(org.id)).filter((e) => kinds.has(e.kind));
+    return { org, emps };
+  };
+  app.post("/api/ehr-link/morning", async (req, res) => {
+    if (!fromEhrServer(req)) return res.status(401).json({ ok: false, error: "Not from LeadDash EHR" });
+    const body = (req.body ?? {}) as { loc?: unknown; items?: unknown };
+    const loc = String(body.loc || "").trim();
+    if (!loc || !Array.isArray(body.items)) return res.status(400).json({ ok: false, error: "Send the practice and its rows." });
+    try {
+      const t = await partnerTeam(loc);
+      if (!t) return res.json({ ok: true, started: [], workspace: false });
+      const d = await import("./ehrDelegate");
+      const { sendChatMessage } = await import("./employees/chat");
+      const started = await d.morning(t.org.id, t.emps, body.items, morningSender ?? (async (opts) => sendChatMessage(opts)));
+      const lead = t.emps.find((e) => e.kind === "coo" && e.status !== "paused");
+      res.json({ ok: true, started, workspace: true, lead: lead ? lead.name : null });
+    } catch (err) {
+      console.error("[ehr-link] morning run failed:", err instanceof Error ? err.name : "error");
+      res.status(500).json({ ok: false, error: "The morning run could not start." });
+    }
+  });
+  app.post("/api/ehr-link/brief", async (req, res) => {
+    if (!fromEhrServer(req)) return res.status(401).json({ ok: false, error: "Not from LeadDash EHR" });
+    const loc = String(((req.body ?? {}) as { loc?: unknown }).loc || "").trim();
+    if (!loc) return res.status(400).json({ ok: false, error: "Send the practice." });
+    try {
+      const t = await partnerTeam(loc);
+      if (!t) return res.json({ ok: true, done: 0, waiting: 0, vaMinutes: null, lead: null, workspace: false });
+      const week = (await import("./ehrDelegate")).weekOf(t.org.id);
+      let vaMinutes: number | null = null;
+      try {
+        const v = await (await import("./ehrVa")).vaBoard({ orgId: t.org.id, name: "", practice: String(t.org.name || ""), tz: t.org.timezone || "America/Chicago" });
+        vaMinutes = v.hours.usedMinutes;
+      } catch { vaMinutes = null; }
+      const lead = t.emps.find((e) => e.kind === "coo" && e.status !== "paused");
+      res.json({ ok: true, done: week.done, waiting: week.waiting, vaMinutes, lead: lead ? lead.name : null, workspace: true });
+    } catch (err) {
+      console.error("[ehr-link] brief counts failed:", err instanceof Error ? err.name : "error");
+      res.status(500).json({ ok: false, error: "The week could not be read." });
     }
   });
 

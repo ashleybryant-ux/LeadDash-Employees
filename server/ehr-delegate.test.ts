@@ -23,12 +23,16 @@ beforeAll(async () => {
   const team = await import("./ehrTeam");
   team.registerEhrTeam(app);
   team.setSenderForTests(async (o) => { sent.push(o as Sent); return answer(); });
+  const link = await import("./ehrLink");
+  link.registerEhrLink(app);
+  link.setMorningSenderForTests(async (o) => { sent.push(o as Sent); return answer(); });
   server = app.listen(0);
   await new Promise((r) => server.once("listening", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(async () => {
   (await import("./ehrTeam")).setSenderForTests(null);
+  (await import("./ehrLink")).setMorningSenderForTests(null);
   server.close();
 });
 
@@ -70,7 +74,10 @@ describe("Work delegated from the Command center", () => {
     expect(sent).toHaveLength(1);
     // What she is asked is this server's own wording: the count and the total, and nothing the caller typed.
     expect(sent[0].text).toContain("5 denied claims, $1,240");
-    expect(sent[0].text).toContain("Do not send, change or resubmit anything");
+    // Prepared here, done on approval: she is told what approving will do, and that nothing goes out before it.
+    expect(sent[0].text).toContain("On approval LeadDash EHR sends the first group again.");
+    expect(sent[0].text).toContain("nothing goes out until a person approves it on the Command center");
+    expect(sent[0].text).not.toContain("This is for my review");
     expect(sent[0].text).not.toContain("Email every client");
     expect(sent[0].text).not.toContain("J.E.");
     const row = r.json.result.work[0];
@@ -140,7 +147,7 @@ describe("Work delegated from the Command center", () => {
     await settle();
     expect(sent).toHaveLength(1);
     expect(sent[0].text).toMatch(/^I am leaving this one to you: say who on the team should take it/);
-    expect(sent[0].text).toMatch(/Do not send, change or resubmit anything/);
+    expect(sent[0].text).toMatch(/On approval LeadDash EHR starts a claim for each ready session and sends it\./);
     const team = (await ask(A, admin, "team")).json.result.team as { id: number; kind: string }[];
     const row = r.json.result.work.find((w: any) => w.kind === "unstarted");
     expect(row.employeeId).toBe(team.find((e) => e.kind === "coo")!.id);
@@ -164,5 +171,58 @@ describe("Work delegated from the Command center", () => {
     const kept = db.work.setting(o, "ehr-delegations") || "";
     expect(kept).not.toMatch(/client|patient/i);
     for (const w of (await ask(A, admin, "delegations")).json.result.work) expect(Object.keys(w).sort()).toEqual(["at", "by", "doneAt", "doneBy", "employeeId", "employeeName", "id", "kind", "readyAt", "sentBack", "state", "title"]);
+  });
+  it("says, for every kind, what an approval will do and that nothing goes out before it", async () => {
+    const { KINDS } = await import("./ehrDelegate");
+    for (const k of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
+      const text = KINDS[k].ask("3 of them");
+      expect(text).toMatch(/On approval LeadDash EHR /);
+      expect(text).toMatch(/nothing goes out until a person approves it on the Command center/);
+      expect(text).not.toMatch(/[\u2013\u2014]/);
+    }
+  });
+
+  it("takes the morning run from LeadDash EHR's server only, starts what nobody has, and names no one", async () => {
+    const post = async (path: string, body: unknown, secret = SECRET) => {
+      const res = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json", "x-leaddash-link": secret }, body: JSON.stringify(body) });
+      return { status: res.status, json: (await res.json()) as any };
+    };
+    expect((await post("/api/ehr-link/morning", { loc: A.loc, items: [] }, "wrong-secret")).status).toBe(401);
+    expect((await post("/api/ehr-link/brief", { loc: A.loc }, "wrong-secret")).status).toBe(401);
+    expect((await post("/api/ehr-link/morning", { loc: A.loc })).status).toBe(400);
+    // A practice with no workspace gets nothing started.
+    const none = await post("/api/ehr-link/morning", { loc: "locNOPEdeleg00000009", items: [{ kind: "denied", count: 2, cents: 100 }] });
+    expect(none.json).toMatchObject({ ok: true, started: [], workspace: false });
+
+    // Practice A still has "unstarted" out from the test above; the morning run leaves that row alone.
+    sent = [];
+    const r = await post("/api/ehr-link/morning", { loc: A.loc, items: [
+      { kind: "unstarted", count: 3, cents: 48000 }, { kind: "blocked", count: 2, cents: 27000 }, { kind: "balances", count: 4, cents: 61000 },
+      { kind: "payroll", count: 9 }, { kind: "blocked", count: 2, cents: 27000 }, { kind: "denied", count: 0 },
+    ] });
+    expect(r.status).toBe(200);
+    expect(r.json.started).toEqual(["blocked", "balances"]);
+    expect(typeof r.json.lead).toBe("string");
+    await settle();
+    expect(sent).toHaveLength(2);
+    expect(sent.every((m) => m.authorName === "Morning run")).toBe(true);
+    const work = (await ask(A, admin, "delegations")).json.result.work as any[];
+    expect(work.filter((w) => w.by === "Morning run").map((w) => w.kind).sort()).toEqual(["balances", "blocked"]);
+    // An employee answering is "ready": a person still approves each batch.
+    expect(work.filter((w) => w.by === "Morning run").every((w) => w.state === "ready")).toBe(true);
+    // The same morning again starts nothing: somebody already has every row.
+    expect((await post("/api/ehr-link/morning", { loc: A.loc, items: [{ kind: "blocked", count: 2, cents: 27000 }] })).json.started).toEqual([]);
+    // Practice B's board is its own.
+    expect((await ask(B, other, "delegations")).json.result.work).toEqual([]);
+
+    // The week, for the owner's brief: counts only.
+    const blocked = work.find((w) => w.kind === "blocked");
+    await ask(A, admin, "markDone", { id: blocked.id });
+    const b = await post("/api/ehr-link/brief", { loc: A.loc });
+    expect(b.status).toBe(200);
+    expect(b.json.done).toBeGreaterThanOrEqual(1);
+    expect(b.json.waiting).toBeGreaterThanOrEqual(1);
+    expect(Object.keys(b.json).sort()).toEqual(["done", "lead", "ok", "vaMinutes", "waiting", "workspace"]);
+    expect((await post("/api/ehr-link/brief", { loc: "locNOPEdeleg00000009" })).json).toMatchObject({ done: 0, waiting: 0, workspace: false });
   });
 });
