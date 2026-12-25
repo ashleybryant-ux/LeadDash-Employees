@@ -495,10 +495,10 @@ export async function ehrFacts(orgId: number, kind: EmployeeKind | "" = "") {
 // Reads on request: an employee asked a question reads exactly the days it needs
 // ==========================================
 
-export const READS = ["payments", "claims", "appointments", "forecast", "referrals", "retention"] as const;
+export const READS = ["payments", "claims", "appointments", "forecast", "referrals", "retention", "work"] as const;
 export type EhrRead = (typeof READS)[number];
 /** The most days one read covers, as the EHR allows. */
-export const READ_MAX_DAYS: Record<EhrRead, number> = { payments: 400, claims: 400, appointments: 120, forecast: 62, referrals: 400, retention: 400 };
+export const READ_MAX_DAYS: Record<EhrRead, number> = { payments: 400, claims: 400, appointments: 120, forecast: 62, referrals: 400, retention: 400, work: 400 };
 /**
  * Reads the EHR works out for the practice (2026-11-14): the revenue forecast
  * with what each service brings in, where clients come from, and who stays.
@@ -506,6 +506,7 @@ export const READ_MAX_DAYS: Record<EhrRead, number> = { payments: 400, claims: 4
  * bears on the question, so the answer is a decision and not a shrug.
  */
 const MORE: Partial<Record<EhrRead, string>> = {
+  work: `The Command center's own lists from LeadDash EHR, as they stand right now (the dates of the read do not matter). Amounts ending in Cents are cents. deniedClaims: every denied or rejected claim with the client, payer, date of service, amount, status and the reason, and canGoOutAgain true on the rejected ones that are complete now. readyToFile: saved claims not sent yet, with passed true on the ones that pass their check and what is missing on the rest. missingInformation: each client whose sessions cannot be billed yet, what is missing, and the sessions. noClaimStarted: sessions with everything on them and no claim yet. balancesPast60Days: each client, what they owe and for how many days. recoveredThisMonth: what came in on work the team did. When work is null the practice does not have Group Partner.`,
   forecast: `The revenue forecast from LeadDash EHR. Amounts in fields ending in Cents are cents (divide by 100). goal.monthlyCents is the monthly revenue goal the practice set. collectedCents has come in this month, expectedCents is what sessions already held or booked should still bring this month, projectedCents is the two together. weeks is the month week by week. byClinician has each clinician's collected, expected and open hours left this month. ahead is this month and the next two from what is already booked. plan holds what closes the gap: gapCents, what clients owe today (owedByClientsCents, not in the projection), sessions held with no claim sent (unfiled), open hours and what filling them is worth, what an average session brings (perSessionCents), what an insurance and a cash pay session bring and how long payers take (lagDays), and services: for each billing code over the last 90 days, how many sessions were paid, what a paid one brought in on average (perSessionCents), what arrived in the last 14 days (recentCount sessions, recentCents), how long one takes (minutes) and how many more would close the gap (toCloseGap). basis says how much history the figures rest on. No client is named in it.`,
   referrals: `Where new clients came from over the last 12 months, from LeadDash EHR (the chart's Referred by, from the intake form's "How did you hear about us?"), beside what those clients have paid. Amounts ending in Cents are cents. rows: each source with newClients, collectedCents, perClientCents and sessionsPerClient. notOnFile: clients with no source recorded. recent: the newest clients' sources. best: the source whose clients pay the most each; most: the source with the most clients.`,
   retention: `The client retention report from LeadDash EHR for clients whose first session fell in the range: how many came back, how many reached each checkpoint session, at which session the rest stopped, by clinician, and the clients who stopped (trimmed to the first 60). A client counts as stopped after the practice's own number of days with nothing booked.`,
@@ -547,7 +548,7 @@ export async function read(orgId: number, what: EhrRead, from: string, to: strin
     const { ok: _ok, practice: _practice, ...data } = raw as Record<string, unknown>;
     let body = JSON.stringify(data);
     if (body.length > 24_000) body = `${body.slice(0, 24_000)} (cut here: the rest did not fit)`;
-    return { text: `I read the ${what === "forecast" ? "revenue forecast" : what === "referrals" ? "referral sources" : "retention report"} from LeadDash EHR.`, facts: `${MORE[what]}${named ? "" : NO_NAMES}\n${body}` };
+    return { text: `I read the ${what === "forecast" ? "revenue forecast" : what === "referrals" ? "referral sources" : what === "work" ? "Command center's lists" : "retention report"} from LeadDash EHR.`, facts: `${MORE[what]}${named ? "" : NO_NAMES}\n${body}` };
   }
   // Sessions carry each client's balance and paperwork still out, from the last snapshot, so one read answers "who tomorrow owes or has forms out".
   const snap = named && what === "appointments" ? (snapshotOf(orgId)?.data ?? null) : null;
@@ -714,6 +715,41 @@ export async function lookup(orgId: number, who: string, wants: readonly string[
  * LeadDash EHR does it the way staff do from the chart and records who
  * asked. Whether the person said to is checked by the caller, in the chat.
  */
+/**
+ * WORK FOR THE WHOLE PRACTICE, CARRIED OUT IN LEADDASH EHR (2026-12-24). The owner: the AI employees are doers; do
+ * not restrict their ability to take action. What the Command center's Approve button does, done by the billing
+ * employee when a person in its chat says to: send the rejected claims that are complete again, file the saved
+ * claims that pass their check, or send a statement to every client past 60 days. LeadDash EHR does each one through
+ * its own send and records it; this only asks and reports what came back.
+ */
+export type EhrWork = "resend" | "file" | "statements";
+export async function work(orgId: number, what: EhrWork, by: ActBy): Promise<{ text: string; facts: string; done: boolean }> {
+  const c = await connection(orgId);
+  if (!c) return { text: "LeadDash EHR isn't connected yet. Connect it on Integrations with the key from LeadDash EHR, and I can do this.", facts: "", done: false };
+  let raw: Record<string, unknown>;
+  try {
+    raw = ((await tools.postJson(`${settingsOf(c).url}/api/employees/work/${what}`, keyOf(c), { by }, 240_000)) ?? {}) as Record<string, unknown>;
+  } catch (err) {
+    const why = (err instanceof Error ? err.message : String(err)).slice(0, 240);
+    const text = /answered 404/.test(why) ? "LeadDash EHR can't do that yet. It needs its latest update deployed, and the practice needs Group Partner." : why;
+    return { text, facts: `LeadDash EHR did not do it: ${text} Tell the person exactly that; do not say it was done.`, done: false };
+  }
+  if (!raw || raw.ok === false) {
+    const text = String(raw?.error ?? "LeadDash EHR did not answer.");
+    return { text, facts: `LeadDash EHR did not do it: ${text} Tell the person exactly that; do not say it was done.`, done: false };
+  }
+  const r = (raw.result ?? {}) as Row;
+  const sent = Number(r.sent) || 0;
+  const failed = Number(r.failed) || 0;
+  const n = (x: number, one: string, many: string) => `${x.toLocaleString("en-US")} ${x === 1 ? one : many}`;
+  const why = Array.isArray(r.why) && r.why.length ? ` LeadDash EHR said: ${(r.why as unknown[]).map(String).join(" ")}` : "";
+  const person = Number(r.needsPerson) || 0;
+  const text = what === "statements"
+    ? `I sent ${n(sent, "statement", "statements")}, ${usd(r.cents)} in balances.${failed ? ` ${n(failed, "client", "clients")} could not be reached and ${failed === 1 ? "needs" : "need"} a call.` : ""}`
+    : `I ${what === "resend" ? "sent" : "filed"} ${n(sent, what === "resend" ? "rejected claim again" : "claim", what === "resend" ? "rejected claims again" : "claims")}, ${usd(r.cents)} billed.${failed ? ` ${n(failed, "claim was", "claims were")} not sent.${why}` : ""}${person ? ` ${n(person, "payer denial needs", "payer denials need")} a person: the same claim sent twice is a duplicate to the payer.` : ""}`;
+  return { text, facts: `${text}\nThis is done in LeadDash EHR and recorded on the Command center. Say exactly these counts; do not say more went than this.`, done: sent > 0 };
+}
+
 export type EhrAct = "note" | "draft-invoice" | "draft-statement" | "send";
 export type ActBy = { employee: string; title: string; askedBy: string };
 const usd = (cents: unknown) => dollars(Number(cents) || 0);
@@ -774,6 +810,11 @@ export function withoutClients(what: EhrRead, raw: Record<string, unknown>): Rec
   if (what === "payments") { out.payments = []; out.refunds = []; }
   if (what === "claims") out.claims = [];
   if (what === "appointments") out.appointments = [];
+  // The lists name clients: an employee who does not work with client information gets the counts and totals only.
+  if (what === "work" && out.work && typeof out.work === "object") {
+    const w = out.work as Record<string, any>;
+    out.work = { deniedClaims: { ...(w.deniedClaims || {}), list: [] }, readyToFile: [], missingInformation: [], noClaimStarted: w.noClaimStarted, balancesPast60Days: { ...(w.balancesPast60Days || {}), list: [] }, recoveredThisMonth: w.recoveredThisMonth };
+  }
   if (what === "retention" && out.retention && typeof out.retention === "object") {
     const { clients: _clients, ...rest } = out.retention as Record<string, unknown>;
     out.retention = rest;

@@ -53,11 +53,11 @@ export type DelegateState = "in_progress" | "ready" | "done" | "taken_back" | "f
 
 type Def = { employee: EmployeeKind; one: string; many: string; money: boolean; ask: (n: string) => string };
 /** One approval per batch: nothing goes to a payer or a client before a person presses Approve. */
-const ON_APPROVAL = "Do not send anything yourself for this batch: nothing goes out until a person approves it on the Command center.";
+const ON_APPROVAL = "Nothing goes out until a person approves it on the Command center or tells you here to go ahead; when they tell you here, carry it out yourself in LeadDash EHR.";
 export const KINDS: Record<DelegateKind, Def> = {
   denied: {
     employee: "billing", one: "denied claim", many: "denied claims", money: true,
-    ask: (n) => `From the Command center: ${n} waiting. Read them in LeadDash EHR and sort them into two groups. First, the ones the clearinghouse rejected that are complete now and can go out again as they stand. Second, the ones a payer denied, with the payer's reason and what to correct on each, in the order to work them. On approval LeadDash EHR sends the first group again. ${ON_APPROVAL}`,
+    ask: (n) => `From the Command center: ${n} waiting. Read the Command center's lists in LeadDash EHR and sort them into two groups. First, the ones the clearinghouse rejected that are complete now and can go out again as they stand. Second, the ones a payer denied, with the payer's reason and what to correct on each, in the order to work them. On approval LeadDash EHR sends the first group again. ${ON_APPROVAL}`,
   },
   unstarted: {
     employee: "billing", one: "session with no claim started", many: "sessions with no claim started", money: true,

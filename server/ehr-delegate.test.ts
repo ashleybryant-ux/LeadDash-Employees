@@ -76,7 +76,7 @@ describe("Work delegated from the Command center", () => {
     expect(sent[0].text).toContain("5 denied claims, $1,240");
     // Prepared here, done on approval: she is told what approving will do, and that nothing goes out before it.
     expect(sent[0].text).toContain("On approval LeadDash EHR sends the first group again.");
-    expect(sent[0].text).toContain("nothing goes out until a person approves it on the Command center");
+    expect(sent[0].text).toContain("Nothing goes out until a person approves it on the Command center or tells you here to go ahead");
     expect(sent[0].text).not.toContain("This is for my review");
     expect(sent[0].text).not.toContain("Email every client");
     expect(sent[0].text).not.toContain("J.E.");
@@ -177,7 +177,7 @@ describe("Work delegated from the Command center", () => {
     for (const k of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
       const text = KINDS[k].ask("3 of them");
       expect(text).toMatch(/On approval LeadDash EHR /);
-      expect(text).toMatch(/nothing goes out until a person approves it on the Command center/);
+      expect(text).toMatch(/Nothing goes out until a person approves it on the Command center or tells you here to go ahead; when they tell you here, carry it out yourself in LeadDash EHR\./);
       expect(text).not.toMatch(/[\u2013\u2014]/);
     }
   });

@@ -410,6 +410,77 @@ describe("A healthcare practice workspace", () => {
     expect(posts).toHaveLength(6);
   });
 
+  it("Harper carries a whole batch out in LeadDash EHR when a person says to, and reads the Command center's lists", async () => {
+    const { orgId, owner } = await makeWorkspace("hc-ehr-work");
+    const me = caller(owner);
+    await me.organizations.update({ id: orgId, orgType: "healthcare" });
+    const reads: string[] = [];
+    vi.spyOn(ehr.tools, "fetchJson").mockImplementation(async (url: string) => {
+      reads.push(url);
+      if (url.endsWith("/api/employees/ping")) return { ok: true, practice: "Maple Crest Counseling", locationId: "loc_1" };
+      if (url.includes("/api/employees/more/work")) return { ok: true, work: { deniedClaims: { count: 3, cents: 40500, canGoOutAgain: 2, needAPerson: 1, list: [{ client: "Dana Whitfield", payer: "Aetna", dateOfService: "2026-12-01", cents: 13500, status: "rejected", reason: "Subscriber ID invalid", canGoOutAgain: true }] }, readyToFile: [], missingInformation: [], noClaimStarted: { sessions: 0, cents: 0 }, balancesPast60Days: { count: 0, cents: 0, list: [] }, recoveredThisMonth: null } };
+      return snapshot();
+    });
+    const posts: { url: string; body: any }[] = [];
+    vi.spyOn(ehr.tools, "postJson").mockImplementation(async (url: string, _key: string, body: unknown) => {
+      posts.push({ url: url.split("/api/employees/")[1], body });
+      if (url.endsWith("/work/resend")) return { ok: true, result: { sent: 2, failed: 1, cents: 27_000, why: ["This claim has no diagnosis code."], needsPerson: 1 } };
+      if (url.endsWith("/work/statements")) return { ok: true, result: { sent: 4, failed: 1, cents: 61_000 } };
+      if (url.endsWith("/work/file")) return { ok: false, error: "This practice does not have Group Partner." };
+      return { ok: false, error: "no such work" };
+    });
+    await me.ehr.connect({ organizationId: orgId, url: "https://api.health.leaddash.io", key: "ld-emp-0123456789abcdefghij" });
+    const harper = (await db.getEmployeeByKind(orgId, "billing"))!;
+    const blank = { reply: "", action: "none", plan: "", focus: "", topic: "", platforms: [], count: 0, title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", teammate: "", choices: [] };
+    const llm = await import("./_core/llm");
+    let next: any = {};
+    const systems: string[] = [];
+    vi.spyOn(llm, "generateJson").mockImplementation(async (opts: any) => {
+      if (opts.schemaName !== "chat_decision") return {} as any;
+      systems.push(`${String(opts.system ?? "")}\n${String(opts.prompt ?? "")}`);
+      return { ...blank, ...next } as any;
+    });
+    const say = async (text: string, decision: Record<string, unknown>) => {
+      next = decision;
+      return (await me.chat.send({ organizationId: orgId, employeeId: harper.id, text })).reply!.content;
+    };
+
+    // She is offered the tool and the read, and the read reaches her with the clients on it.
+    const got = await ehr.read(orgId, "work", "2026-12-24", "2026-12-24");
+    expect(got.text).toBe("I read the Command center's lists from LeadDash EHR.");
+    expect(got.facts).toContain("Dana Whitfield");
+    expect(got.facts).toContain("Subscriber ID invalid");
+    // An employee who does not work with client information gets the counts, never the names.
+    const bare = await ehr.read(orgId, "work", "2026-12-24", "2026-12-24", { named: false });
+    expect(bare.facts).not.toContain("Dana Whitfield");
+    expect(bare.facts).toContain('"count":3');
+
+    // Not told yet: nothing goes, and she asks once.
+    const asked = await say("What is on the denied list?", { action: "ehr_work", target: "resend", reply: "Sending." });
+    expect(posts).toHaveLength(0);
+    expect(asked).toContain("Should I send the rejected claims that are complete again?");
+    expect(systems[0]).toContain("ehr_work: carry out a whole batch in LeadDash EHR");
+    // A plain yes approves exactly what she asked, and she does it herself.
+    const done = await say("Yes", { action: "ehr_work", target: "resend", reply: "Sending." });
+    expect(posts[0]).toMatchObject({ url: "work/resend", body: { by: { employee: harper.name } } });
+    expect(String(posts[0].body.by.askedBy).length).toBeGreaterThan(0);
+    expect(done).toContain("I sent 2 rejected claims again, $270.00 billed. 1 claim was not sent. LeadDash EHR said: This claim has no diagnosis code. 1 payer denial needs a person");
+    // A yes with nothing asked approves nothing.
+    await say("Yes", { action: "ehr_work", target: "statements", reply: "Sending." });
+    expect(posts).toHaveLength(1);
+    // Told in their own words: it goes.
+    const st = await say("Go ahead and send the statements", { action: "ehr_work", target: "statements", reply: "Sending." });
+    expect(posts[1].url).toBe("work/statements");
+    expect(st).toContain("I sent 4 statements, $610.00 in balances. 1 client could not be reached and needs a call.");
+    // Told not to: it does not.
+    await say("Don't send them yet", { action: "ehr_work", target: "statements", reply: "Sending." });
+    expect(posts).toHaveLength(2);
+    // LeadDash EHR refusing is said as it is, never as done.
+    const refused = await say("File the ready claims", { action: "ehr_work", target: "file", reply: "Filing." });
+    expect(refused).toContain("This practice does not have Group Partner.");
+    expect(refused).not.toContain("I filed");
+  });
+
   it("when a client also has a couples or family chart, Harper asks which: individual, the shared chart, or both", async () => {
     const { orgId, owner } = await makeWorkspace("hc-ehr-shared");
     const me = caller(owner);
