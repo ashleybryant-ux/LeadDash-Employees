@@ -11,7 +11,13 @@ describe("handbook: the LeadDash base plus each workspace's additions", () => {
     const view = await caller(a.owner).handbook.view({ organizationId: a.orgId });
     expect(view.canEdit).toBe(true);
     expect(view.parts.map((p) => p.key)).toContain("autonomy");
-    expect(view.parts.find((p) => p.key === "autonomy")!.ruleCount).toBeGreaterThan(5);
+    // No rule in the base says what an employee may do or what waits for a yes: each workspace writes its own (2026-12-25).
+    expect(view.parts.find((p) => p.key === "autonomy")!.ruleCount).toBe(3);
+    const base = (await import("./employees/handbook")).handbookText(a.orgId);
+    expect(base).toContain("The workspace sets its own rules");
+    for (const gone of ["Four levels of authority", "Ready it, then wait", "without approval", "Never spend money"]) expect(base).not.toContain(gone);
+    // What protects other people and the truth stays.
+    for (const kept of ["Never write or save a client's name or health information.", "Never invent a fact, source, quote, statistic, client or credential.", "Never contact someone who asked not to be contacted."]) expect(base).toContain(kept);
 
     await caller(a.owner).handbook.saveAdditions({ organizationId: a.orgId, partKey: "communicate", rules: ["Daily report at 8:00 AM Central, bullets only."] });
     const morgan = (await db.listEmployeesByOrg(a.orgId)).find((e) => e.kind === "grants")!;

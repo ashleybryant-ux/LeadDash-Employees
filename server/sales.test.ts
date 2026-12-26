@@ -149,6 +149,13 @@ describe("the sales team", () => {
     await connectGoogle(therapy.orgId);
     await sales.newLead(therapy.orgId, { name: "J. Doe", email: "jd@example.com", source: "Website form" });
     expect((await db.listOutboundItemsByOrg(therapy.orgId, "lead_reply"))[0].status).toBe("pending_approval");
+    // A practice that chooses "on its own" for replies gets it: the rule is the practice's, not fixed here.
+    const team = await import("./employees/team");
+    const malikT = (await db.listEmployeesByOrg(therapy.orgId)).find((e) => e.kind === "leads")!;
+    await team.saveAutonomy(malikT, { reply: "auto" });
+    await sales.newLead(therapy.orgId, { name: "K. Roe", email: "kr@example.com", source: "Website form" });
+    const second = (await db.listOutboundItemsByOrg(therapy.orgId, "lead_reply")).find((o) => JSON.parse(o.metadata || "{}").email === "kr@example.com" || /kr@example\.com/.test(o.metadata || ""))!;
+    expect(["published", "scheduled"]).toContain(second.status);
 
     const settings = await caller(owner).sales.settings({ organizationId: orgId });
     expect(settings.links.form).toMatch(/\/f\/[A-Za-z0-9_-]{20,}$/);

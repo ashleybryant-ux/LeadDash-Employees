@@ -128,18 +128,15 @@ export const ALWAYS_FOLLOWED: Record<Kind, string[]> = {
   cfo: [
     "Reads LeadDash EHR's practice-wide figures through the connection on Integrations. Works from totals and never opens one client's record.",
     "LeadDash EHR keeps no payroll or expenses, so a margin or a cost is your number or an assumption, and is always labeled that way.",
-    "Never moves money, changes a rate, or files or changes anything. The owner decides.",
     "Nothing from the practice's figures goes to web search.",
   ],
   growth: [
     "Reads LeadDash EHR's practice-wide counts through the connection on Integrations. Works from counts and never opens one client's record.",
-    "Never contacts a client or a referral source, and never posts, sends or publishes anything.",
     "A plan is three moves at most, each resting on a count from your own practice.",
     "Nothing from the practice's figures goes to web search.",
   ],
   billing: [
     "Reads LeadDash EHR through the connection on Integrations; nothing is read until the practice connects it.",
-    "Never submits a claim, charges a card, sends a statement or writes anything off. Every fix is made by a person in LeadDash EHR.",
     "Clients are named in the app and in chat; initials in every email, text and push notice. The full detail is in the EHR.",
     "Nothing from a claim or a client goes to web search.",
   ],
@@ -238,7 +235,7 @@ export const ALWAYS_FOLLOWED: Record<Kind, string[]> = {
   ],
   leads: [
     "Replies only offer times that are open on your calendar.",
-    "For a practice, client inquiries always wait for your approval and never ask about symptoms.",
+    "For a practice, client inquiries wait for your approval until you choose otherwise, and never ask about symptoms.",
     "No prices or promises the Brain does not state.",
   ],
   custom: ["Nothing is sent without your approval."],

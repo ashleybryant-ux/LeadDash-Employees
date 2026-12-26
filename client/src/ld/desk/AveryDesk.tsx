@@ -699,7 +699,7 @@ function RulesTab() {
             <span style={{ fontWeight: 700, alignSelf: "start", paddingTop: 6 }}>On his own</span>
             <Chips
               label="On His Own"
-              options={duties.filter((d) => d.key !== "new_people" && d.key !== "money").map((d) => ({ key: d.key, label: d.label }))}
+              options={duties.map((d) => ({ key: d.key, label: d.label }))}
               value={duties.filter((d) => draft.duties[d.key] === "own").map((d) => d.key)}
               onToggle={(k) => setDraft({ ...draft, duties: { ...draft.duties, [k]: (draft.duties[k as string] === "own" ? "ask" : "own") as "own" | "ask" } })}
             />

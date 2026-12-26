@@ -10,7 +10,7 @@ import { afterSent, localParts, postNow } from "../social";
 import { partsIn, zonedToUtc } from "./schedule";
 import { HUMAN_EMAIL, findTells } from "./human";
 import { actor, employeeFor, systemPromptAbout, systemPromptFor, withRealSource, working } from "./tasks";
-import { gate, handoff, logActivity, workLink } from "./team";
+import { gate, handoff, logActivity, workLink, readAutonomy } from "./team";
 import { NPI_HOST, npiPractices, parseArea, type NpiPractice } from "./npi";
 import { kindFor, npiKindsFor, repeatPeriod, searchLabel, shortLabel } from "./prospecting";
 export { repeatText } from "./prospecting";
@@ -709,8 +709,11 @@ Booking link: ${open.ready ? links.booking : "(none yet)"}`,
       maxTokens: 800,
     });
   }, { job: "email" });
-  // A practice's client inquiries always wait: they can carry health information.
-  const auto = !therapy && gate(malik, "reply") === "auto";
+  /* The workspace's own rule decides (2026-12-25), for a practice's client inquiries too: they used to wait whatever the
+   * practice chose. A practice that has never chosen keeps waiting, so nobody's inquiries start being answered on
+   * their own because of a deploy; once it picks "on its own", they are. The reply never carries what the person wrote. */
+  const chose = readAutonomy(malik).rules.reply;
+  const auto = (therapy && !chose ? "ask" : gate(malik, "reply")) === "auto";
   const item = await db.createOutboundItem({
     organizationId: orgId,
     employeeId: malik.id,

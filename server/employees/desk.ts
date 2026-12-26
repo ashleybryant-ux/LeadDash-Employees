@@ -58,7 +58,8 @@ export const DUTIES = [
  * "Emails to someone new" and "Anything that costs money" used to be forced to ask first whatever a workspace
  * saved. The owner: "do not put rules on them. Each practice will set their own rules." They start at ask first,
  * and what a workspace saves is what stands. */
-export const NEVER = "Contracts, prices and fees, reporters, legal questions, clinical calls. These are fixed.";
+/** Nothing is fixed here (2026-12-25): what is off limits is what the workspace writes in its Brain. Shown on the Rules tab. */
+export const NEVER = "Whatever your Brain says is off limits.";
 
 export type TimeRules = {
   meetFrom: string;
@@ -970,7 +971,7 @@ export async function deskFacts(orgId: number) {
 Your desk (the Today, Decisions, Waiting and Rules tabs on your Work page):
 - Open decisions (${q.length}): ${q.slice(0, 12).map((d) => `"${d.title}" from ${d.from.join(", ") || "the team"}, ${d.who === "you" ? `only ${owner} decides` : "anyone on the team decides"}${d.options.length ? `, options: ${d.options.map((o) => `${o.label} (${o.text})`).join("; ")}` : ""}${d.suggested !== null && d.options[d.suggested] ? `, you suggest ${d.options[d.suggested].label}` : ""}`).join(" | ") || "none"}.
 - Waiting on others: ${w.owed.slice(0, 8).map((x) => `${x.who} owes ${x.what}`).join("; ") || "nothing"}. ${owner}'s promises: ${w.promises.slice(0, 8).map((x) => `${x.what} to ${x.who}`).join("; ") || "none"}.
-- Only ${owner} decides: ${rules.onlyYou.map(label).join(", ") || "nothing extra"}${rules.spendLimitCents !== null ? `, and spending over $${(rules.spendLimitCents / 100).toFixed(0)}` : ""}. Anyone on the team decides everything else, and every decision shows who made it. Never: ${NEVER}
+- Only ${owner} decides: ${rules.onlyYou.map(label).join(", ") || "nothing extra"}${rules.spendLimitCents !== null ? `, and spending over $${(rules.spendLimitCents / 100).toFixed(0)}` : ""}. Anyone on the team decides everything else, and every decision shows who made it.
 - You do on your own: ${own.join(", ") || "nothing"}. You ask first: ${ask.join(", ")}.
 - ${owner}'s time: meetings ${t.meetFrom || "?"} to ${t.meetTo || "?"} on ${dayList(t.meetDays)}; focus time ${t.focusFrom && t.focusTo ? `${t.focusFrom} to ${t.focusTo} on ${dayList(t.focusDays)}` : "not set"}; at most ${t.maxHours ?? "no limit on"} hours of meetings a day; ${t.buffer ?? 0} minutes between meetings; demos on ${dayList(t.demoDays)}; ${t.afterTalk ? `nothing for ${t.afterTalk} hours after a talk` : "no rule after talks"}.
 - Who comes first: ${rules.first}. Normal: ${rules.normal}. Can wait: ${rules.wait}.
