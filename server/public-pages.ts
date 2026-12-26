@@ -68,9 +68,17 @@ ul{padding-left:22px}
 `;
 
 type Key = "about" | "privacy" | "terms";
+/** Avery's mail and calendar for LeadDash EHR practices has its own two pages (2026-12-25): its own name, its own links. */
+const EHR_APP = "https://ehr.leaddash.io";
+const EHR_HOME = "/ehr-mail";
+const EHR_PRIVACY = "/ehr-mail/privacy";
+const EHR_EFFECTIVE = "December 25, 2026";
 
-function shell(key: Key, title: string, description: string, body: string) {
+function shell(key: Key, title: string, description: string, body: string, ehr = false) {
   const cur = (k: Key) => (k === key ? ' aria-current="page"' : "");
+  const brand = ehr ? `<a class="brand" href="${EHR_HOME}"><img class="lg" src="/brand/icon.png" alt="" width="34" height="34">LeadDash EHR</a>` : `<a class="brand" href="/"><img class="lg" src="/brand/icon.png" alt="" width="34" height="34">LeadDash Employees</a>`;
+  const nav = ehr ? `<a href="${EHR_PRIVACY}"${cur("privacy")}>Privacy</a><a class="btn" href="${EHR_APP}">Open LeadDash EHR</a>` : `<a href="/privacy"${cur("privacy")}>Privacy</a><a href="/terms"${cur("terms")}>Terms</a><a class="btn" href="/signin">Sign in</a>`;
+  const foot = ehr ? `<a href="${EHR_PRIVACY}">Privacy policy</a><a href="mailto:${SUPPORT}">${SUPPORT}</a>` : `<a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a><a href="mailto:${SUPPORT}">${SUPPORT}</a>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -85,13 +93,13 @@ function shell(key: Key, title: string, description: string, body: string) {
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/"><img class="lg" src="/brand/icon.png" alt="" width="34" height="34">LeadDash Employees</a>
-  <nav class="nav" aria-label="Site"><a href="/privacy"${cur("privacy")}>Privacy</a><a href="/terms"${cur("terms")}>Terms</a><a class="btn" href="/signin">Sign in</a></nav>
+  ${brand}
+  <nav class="nav" aria-label="Site">${nav}</nav>
 </header>
 ${body}
 <footer class="foot">
   <span>© 2026 ${COMPANY} · ${ADDRESS}</span>
-  <span><a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a><a href="mailto:${SUPPORT}">${SUPPORT}</a></span>
+  <span>${foot}</span>
 </footer>
 </body>
 </html>`;
@@ -261,6 +269,89 @@ export function termsPage() {
   return shell("terms", "Terms of service · LeadDash Employees", "The terms for using LeadDash Employees.", body);
 }
 
+/* ============================================================
+ * LEADDASH EHR: AVERY'S MAIL AND CALENDAR (2026-12-25)
+ * The home page and privacy policy for the Google sign-in a Group Partner
+ * practice sees when it connects Google from LeadDash EHR. That sign-in
+ * asks to read mail, so it has its own pages: the ones above say, truly
+ * for that app, that mail is never read. Every line here is what
+ * employees/inbox.ts and employees/partnerCalendar.ts do.
+ * ============================================================ */
+const EHR_ASKS = [
+  ["Gmail", "Read, label and send email (gmail.modify)", "Avery reads the last week of your inbox, files what needs nobody under an Avery label, writes replies for you, and sends an email when you press Send."],
+  ["Google Calendar", "See and change events (calendar.events) and see your list of calendars (calendar.calendarlist.readonly)", "Avery shows your day, finds open times, answers the invitations you tell him to, and sends the invitations you approve."],
+] as const;
+
+export function ehrMailPage() {
+  const body = `<main class="wrap">
+<h1>LeadDash EHR</h1>
+<p class="tag">Avery, the AI executive assistant in LeadDash EHR, works in your Google mailbox and calendar.</p>
+<p class="lead">LeadDash EHR is practice software for behavioral health practices. On the Group Partner plan, a practice administrator can connect a Google Workspace mailbox and calendar so Avery can sort the inbox, write replies and keep the calendar. You connect and disconnect from Avery's page inside LeadDash EHR.</p>
+<p class="muted">A product of ${COMPANY}, Oklahoma City.</p>
+<h2>How it works</h2>
+<div class="steps">
+<div class="st"><div class="num">1</div><b>Connect Google</b><p>An administrator presses Connect Google on Avery's Inbox tab and signs in with the practice's Google Workspace mailbox. Free gmail.com addresses are not accepted.</p></div>
+<div class="st"><div class="num">2</div><b>Avery sorts and drafts</b><p>Avery files newsletters, receipts and notices, writes replies to the rest, and lists only what needs you.</p></div>
+<div class="st"><div class="num">3</div><b>You send</b><p>A reply goes out when you press Send. You can let Avery send meeting confirmations himself, and that setting is off until you turn it on.</p></div>
+</div>
+<h2>What we ask Google for</h2>
+${table(["Account", "What we ask for", "Why"], EHR_ASKS)}
+<p style="margin-top:16px">Only the administrator who connected the mailbox can see it. Read how we handle your data in our <a href="${EHR_PRIVACY}">privacy policy</a>.</p>
+</main>`;
+  return shell("about", "LeadDash EHR · Avery's mail and calendar", "Avery, the AI executive assistant in LeadDash EHR, works in your Google mailbox and calendar.", body, true);
+}
+
+export function ehrMailPrivacyPage() {
+  const body = `<main class="doc">
+<h1>Privacy policy</h1>
+<p class="muted">LeadDash EHR, Avery's mail and calendar · Effective ${EHR_EFFECTIVE}</p>
+<p>This policy covers the Google mailbox and calendar a practice connects for Avery in LeadDash EHR. It is operated by ${COMPANY}, ${ADDRESS} ("we").</p>
+
+<h2>What we receive from Google</h2>
+${table(["Account", "What we receive", "How we use it"], [
+    ["Gmail", "The mailbox's email address, its messages and an access key for gmail.modify", "To read the last week of the inbox, file email under an Avery label, write replies, and send the emails you send from Avery's page."],
+    ["Google Calendar", "Your list of calendars, their events and an access key for calendar.events", "To show your day, find open times, answer invitations and send the invitations you approve."],
+  ])}
+
+<h2>What we keep</h2>
+<ul>
+<li><b>Email:</b> who it is from, the subject, when it came, one line on what the sender wants, the reply Avery wrote, and the body. The body is stored encrypted.</li>
+<li><b>Calendar:</b> your calendar choices and rules. Events are read from Google when they are needed and are not stored.</li>
+<li><b>Access keys:</b> stored encrypted with AES-256-GCM and never sent to your browser.</li>
+</ul>
+
+<h2>Google user data</h2>
+<p>LeadDash EHR's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<ul>
+<li>We use Google data only to sort your mail, write and send your replies, and keep your calendar, as described above.</li>
+<li>We do not sell it or use it for advertising.</li>
+<li>We do not use it to develop, improve or train generalized AI models.</li>
+<li>No person at LeadDash reads it unless you ask us to for support, it is needed for security, or the law requires it.</li>
+</ul>
+
+<h2>How Avery uses AI</h2>
+<p>To sort an email, write a reply or answer your question, the email or calendar details are sent to an AI model run by a service provider that has signed a business associate agreement with us. The provider processes them only to return the answer. AI drafts can be wrong, which is why a reply waits for you to press Send.</p>
+
+<h2>Who can see it</h2>
+<ul>
+<li>Only the administrator who connected the mailbox sees the email and calendar in LeadDash EHR. Other administrators see only that Google is connected and by whom.</li>
+<li>Service providers that run the service: Amazon Web Services for hosting, and the AI provider described above.</li>
+<li>Authorities, when the law requires it.</li>
+</ul>
+<p>We do not sell personal information.</p>
+
+<h2>How long we keep it</h2>
+<ul>
+<li>When you press Disconnect on Avery's page, every email kept from that mailbox is deleted, the access key is deleted, and we ask Google to revoke it.</li>
+<li>You can also remove access from your <a href="https://myaccount.google.com/permissions">Google Account permissions</a> page.</li>
+</ul>
+
+<h2>Changes and contact</h2>
+<p>We will post changes here and update the effective date. To see, correct or delete your data, or with any question, write to <a href="mailto:${SUPPORT}">${SUPPORT}</a> or the address above.</p>
+</main>`;
+  return shell("privacy", "Privacy policy · LeadDash EHR, Avery's mail and calendar", "How LeadDash EHR handles the Google mailbox and calendar a practice connects for Avery.", body, true);
+}
+
 /**
  * Registers the pages before the app's catch-all, so they never need a sign-in.
  * The site root shows About to anyone without a session (Google's home page
@@ -272,7 +363,7 @@ export function registerPublicPages(app: Express) {
     if (parseCookies(req.headers.cookie ?? "")[SESSION_COOKIE]) return next();
     res.set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).send(aboutPage());
   });
-  const pages: Record<string, () => string> = { "/about": aboutPage, "/privacy": privacyPage, "/terms": termsPage };
+  const pages: Record<string, () => string> = { "/about": aboutPage, "/privacy": privacyPage, "/terms": termsPage, [EHR_HOME]: ehrMailPage, [EHR_PRIVACY]: ehrMailPrivacyPage };
   const cache = new Map<string, string>();
   for (const [route, render] of Object.entries(pages)) {
     app.get([route, `${route}/`], (_req, res) => {
