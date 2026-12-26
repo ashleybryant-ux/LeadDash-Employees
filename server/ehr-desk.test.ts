@@ -442,6 +442,29 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(out).toHaveLength(4);
     expect(Buffer.from(out[3].body.raw, "base64url").toString("utf8")).toContain("To: dana@referrals.example");
 
+    /* The send is one step of a plan, and the summary written after it denies it (what the owner saw: "not sent yet,
+     * say send it once more"). The person is told what happened in the server's words, and it is sent once. */
+    let n = 0;
+    (llm.generateJson as any).mockImplementation(async (opts: any) => {
+      if (opts.schemaName === "chat_decision") {
+        n += 1;
+        return n === 1
+          ? { ...blank, reply: "Here it is.\n\n**To:** Dana Whitfield <dana@referrals.example>\n**Subject:** Happy holidays\n\nHi Dana,\n\nHappy holidays.\n\nIt now ends without a signature." }
+          : n === 2 ? { ...blank, action: "email_send", plan: "confirm it left, then tell her" }
+          : { ...blank, reply: "The email is not sent yet. Please say \"send it\" once more." };
+      }
+      if (opts.schemaName === "new_email") return { subject: "ignored", body: "Hi Dana,\n\nHappy holidays." };
+      return {};
+    });
+    await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "take the signature off", authorName: admin.name, userId: mine.id });
+    const planned = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "send it", authorName: admin.name, userId: mine.id });
+    expect(planned.reply.content).toContain("Sent to dana@referrals.example from sarah@maplecrest.example.");
+    expect(planned.reply.content).toContain("Subject: Happy holidays");
+    expect(planned.reply.content).not.toContain("not sent yet");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(5);
+    // Nothing more is decided after a send, so nothing is sent twice.
+    expect(n).toBe(2);
+
     // Disconnected: a practice is told to connect a mailbox, never sent to an Approvals page it cannot see.
     await inboxWork.disconnect(org.id);
     next = { ...blank, action: "write_email", to: "dana@referrals.example", message: "Thank her." };

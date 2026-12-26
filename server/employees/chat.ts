@@ -330,11 +330,20 @@ function stepFields(d: Decision) {
     .join(", ");
 }
 
+/** A step that sent, or tried to send, from the person's own mailbox or calendar: its result is the answer, word for word. */
+function sendResult(d: Decision, r: ActionResult) {
+  if (["email_send", "inbox_send", "invite_send", "invite_answer"].includes(d.action ?? "")) return true;
+  return d.action === "write_email" && /^(Sent to |It did not go out|Here is the email, from )/.test(r.text || "");
+}
+
 /** The last email an employee showed in this chat: its To address, its subject, and the text under them. */
 function draftedEmail(history: ChatMessage[]) {
   for (const m of history.slice(-16).reverse()) {
     if (m.role === "user" || m.role === "handoff") continue;
-    const to = m.content.match(/^\**To:\**\s*([^\s<>"',;*]+@[^\s<>"',;*]+\.[a-z]{2,})/im);
+    // An email that already went out is never sent again by a later "send it": only one shown after the last send counts.
+    if (/^Sent to \S+@\S+ from /.test(m.content)) return null;
+    // "To: a@b.com", "**To:** Name <a@b.com>", or the laid-out form "Here is the email, from x to a@b.com."
+    const to = m.content.match(/^\**To:\**[^\n@]*?([^\s<>"',;*()]+@[^\s<>"',;*()]+\.[a-z]{2,})/im) ?? m.content.match(/^Here is the email, from \S+ to ([^\s<>"',;*()]+@[^\s<>"',;*()]+\.[a-z]{2,})\./im);
     if (!to) continue;
     const subject = m.content.match(/^\**Subject:\**\s*(.+)$/im);
     const draft = subject ? m.content.slice(m.content.indexOf(subject[0]) + subject[0].length).trim() : m.content.slice(m.content.indexOf(to[0]) + to[0].length).trim();
@@ -2776,26 +2785,31 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     const myMail = Boolean(mailbox && (await mailbox.chatMail(opts.organizationId, opts.userId)));
     // The person's own word to send: "send it", "okay send", "approved", "go ahead", "write it".
     const sendWord = /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send|approved?|go ahead|write it)\b/i.test(opts.text) || /\band send( it)?\s*[.!]*$/i.test(opts.text);
-    if (!goAhead && idle() && /\b(in|on) this (message|reply|turn)\b|\b(has not|hasn't) been sent\b|\bnothing (has been|was) sent\b|\bI(')?ll queue\b|"write it"/i.test(decision.reply || "")) {
+    if (!goAhead && idle() && /\b(in|on) this (message|reply|turn)\b|\b(not|n't) (been |yet )?sent\b|\bnot sent yet\b|\bnothing (has been|was) sent\b|\bsend step\b|\bI(')?ll queue\b|"write it"|"send it" (once more|one more time|again)/i.test(decision.reply || "")) {
       console.warn(`[chat] ${emp.name}: said it could not act; asked again`);
       decision = await decide(`${base}\n\n(You can start any of your actions in this message. Any earlier line in this conversation that said you could not, or that told the person to ask again, was a fault, and it is fixed. Do what was asked now${myMail && sendWord ? ": choose write_email, with the address and everything the email should say taken from this conversation" : ""}.)`).catch(() => decision);
     }
     let sendNow = false;
-    if (myMail && !goAhead && sendWord) {
-      // With an email laid out for them, their word sends it, whatever the model chose. With none, the email they have been asking for is written and sent now.
-      if (idle() && mailbox!.mailWaiting(opts.organizationId, opts.userId)) decision.action = "email_send";
-      else if (idle()) {
+    // One line for the log when the person says to send, so a send that does not happen can be traced. No content.
+    if (mailbox && sendWord) console.log(`[chat] ${emp.name}: told to send; own mailbox ${myMail}, laid out ${mailbox.mailWaiting(opts.organizationId, opts.userId)}, chose ${decision.action || "none"}`);
+    if (myMail && !goAhead && (sendWord || decision.action === "email_send")) {
+      const waiting = mailbox!.mailWaiting(opts.organizationId, opts.userId);
+      const open = idle() || decision.action === "email_send";
+      // With an email laid out for them, their word sends it, whatever the model chose.
+      if (open && waiting) decision.action = "email_send";
+      else if (open) {
         /* THE EMAIL IS IN THE CONVERSATION, SO IT IS SENT FROM THERE (2026-12-25)
          * An owner said "send it" for an hour and each time was shown the same email and told the send step did
          * not run. Whether it sends cannot rest on the model choosing to: the last email shown in this chat (its To
          * and Subject lines and what follows) is taken as it stands and sent. */
         const shown = draftedEmail(history);
         if (shown) {
-          decision = { ...decision, action: "write_email", to: shown.to, from: "", subject: shown.subject, message: `Send the email already written in this chat. Keep its greeting and its sentences exactly as they are. Leave out every line about sending, approving, queueing, a send step, or what to say next.\n\n${shown.draft}` };
-          console.warn(`[chat] ${emp.name}: "send it" with no action chosen; sending the email shown in this chat`);
+          decision = { ...decision, action: "write_email", plan: "", to: shown.to, from: "", subject: shown.subject, message: `Send the email already written in this chat. Keep its greeting and its sentences exactly as they are. Leave out every line about sending, approving, queueing, a send step, a signature being missing, or what to say next.\n\n${shown.draft}` };
+          sendNow = true;
+          console.warn(`[chat] ${emp.name}: "send it" with nothing laid out; sending the email shown in this chat`);
         }
       }
-      if (decision.action === "write_email") sendNow = true;
+      if (decision.action === "write_email" && sendWord) sendNow = true;
     }
     const quick = (list?: string[]) => (!scheduled && list?.length ? [choicesCard(list)] : []);
     // Something new and lasting: saved to the Brain so nobody has to be told twice.
@@ -2832,6 +2846,12 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     }
     const ctx = { who: opts.authorName, files: sent.length ? sent : files, history, said: pasted ? pasted.words : opts.text, userId: opts.userId ?? null, visible, canAsk: !scheduled && !opts.forwarded, sendNow };
     const result = await runAction(emp, decision, ctx);
+    /* WHAT WAS SENT IS SAID AS IT HAPPENED (2026-12-25)
+     * An email went out and the person was then told "it is not sent yet, say send it once more": the send was one
+     * step of a plan, and the summary written after it denied it. A send from the person's own mailbox or calendar
+     * is reported in the server's own words, and nothing is written over it. Later steps never send on their own. */
+    if (sendResult(decision, result)) return { user: userMsg, reply: await reply(`${result.text}${learned}`, result.cards, result.queries) };
+    ctx.sendNow = false;
     if (!decision.plan?.trim() && !result.answer) {
       const cards = [...result.cards, ...quick(result.choices ?? decision.choices)];
       return { user: userMsg, reply: await reply(`${result.text || decision.reply}${learned}`, cards, result.queries) };
@@ -2865,6 +2885,8 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
         break;
       }
       steps.push({ d: next, r: await runAction(emp, next, ctx) });
+      // A send in a later step ends the request too, in the server's own words.
+      if (sendResult(next, steps[steps.length - 1].r)) { final = null; break; }
     }
     // Lookup steps stay out of the reply once a later step used what they found; the summary (or the last step) speaks.
     const shown = steps.filter((s, n) => !(s.r.quiet && (n < steps.length - 1 || final?.reply?.trim())));
