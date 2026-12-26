@@ -142,7 +142,7 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
           away: e.away ? { kind: e.away.kind, canReturn: e.away.canReturn } : null,
           unread: Number(s?.unread) || 0,
           // The newest line this person may read in that chat, for the list on the Chat screen.
-          last: s && s.createdAt ? { text: String(s.content || "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 120), at: s.createdAt, mine: s.role === "user" } : null,
+          last: s && s.createdAt && !((db.chatClearedAt(o, e.id, user.id)?.getTime() ?? -1) >= new Date(s.createdAt).getTime()) ? { text: String(s.content || "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, 120), at: s.createdAt, mine: s.role === "user" } : null,
         };
       }).filter(Boolean),
     };
@@ -150,7 +150,7 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
 
   if (name === "messages") {
     const emp = await employee(int(i.employeeId));
-    const rows = await db.listChatMessages(o, emp.id, 120, visible);
+    const rows = await db.listChatMessages(o, emp.id, 120, visible, db.chatClearedAt(o, emp.id, user.id));
     await db.markChatRead(o, emp.id, user.id);
     const { workingOn } = await import("./employees/chat");
     const w = await workingOn(o, emp).catch(() => ({ busy: false, what: "" }));
@@ -166,6 +166,16 @@ export async function teamCall(t: ChatToken, name: string, raw: unknown) {
         standing: m.role === "employee" ? nudges.standing(o, emp.id, m.createdAt, m.content) : [],
       })),
     };
+  }
+
+  /* Clear chat: this person starts over with this employee. Hidden for them and left out of what the employee is given; nothing is deleted. */
+  if (name === "clearChat") {
+    const emp = await employee(int(i.employeeId));
+    await db.clearChatFor(o, emp.id, user.id);
+    // An email or invitation laid out before the clear is not sent by a later "send it".
+    (await import("./employees/inbox")).forgetLaid(o, user.id);
+    (await import("./employees/partnerCalendar")).forgetLaid(o, user.id);
+    return { cleared: true };
   }
 
   /* Reminders the employees have sent the team: who each went to and where it stands. No client is ever named in one. */

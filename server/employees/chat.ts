@@ -2692,7 +2692,8 @@ export async function sendChatMessage(opts: {
   const taggedFacts = await taggedText(opts.organizationId, emp, tagged);
 
   try {
-    const history = await db.listChatMessages(opts.organizationId, emp.id, 30, visible);
+    // What this person cleared from the chat is not given to the employee again.
+    const history = await db.listChatMessages(opts.organizationId, emp.id, 30, visible, db.chatClearedAt(opts.organizationId, emp.id, opts.userId));
     // Work handed over by a teammate is done here, never handed on again (no loops between employees).
     const actions = (ACTIONS[emp.kind] ?? ["none"]).filter((a) => a !== "none" && !(opts.forwarded && a === "hand_off"));
     // Sending a laid-out email from chat is only for a practice's own mailbox and the person whose it is; everywhere else new email keeps Approvals.

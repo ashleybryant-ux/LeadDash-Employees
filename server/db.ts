@@ -1049,9 +1049,11 @@ export async function logAction(item: InsertAuditLog) {
  * The messages in an employee's chat that a viewer may read: every one ("all"), or those filed
  * under these people (null: scheduled task reports). Each message says who said it.
  */
-export async function listChatMessages(orgId: number, employeeId: number, limit = 200, visible: "all" | (number | null)[] = "all") {
+export async function listChatMessages(orgId: number, employeeId: number, limit = 200, visible: "all" | (number | null)[] = "all", since: Date | null = null) {
   const where = [eq(chatMessages.organizationId, orgId), eq(chatMessages.employeeId, employeeId)];
   if (visible !== "all") where.push(visibleClause(visible));
+  // A person who cleared this chat sees, and is answered from, only what came after.
+  if (since) where.push(gt(chatMessages.createdAt, since));
   const rows = getDb()
     .select()
     .from(chatMessages)
@@ -1208,6 +1210,31 @@ export async function markChatRead(orgId: number, employeeId: number, userId: nu
       set: { lastReadAt: new Date() },
     })
     .run();
+}
+
+/**
+ * CLEAR A CHAT (2026-12-25)
+ * A person starts a chat with an employee over: everything up to now is hidden from them, and the employee is no
+ * longer given it when answering them. Nothing is deleted, so other people's view, reminders and the record of
+ * work stay as they were. Kept beside the read marks, as the thread "cleared".
+ */
+export async function clearChatFor(orgId: number, employeeId: number, userId: number) {
+  const now = new Date();
+  getDb()
+    .insert(chatReads)
+    .values({ organizationId: orgId, employeeId, userId, thread: "cleared", lastReadAt: now })
+    .onConflictDoUpdate({ target: [chatReads.organizationId, chatReads.employeeId, chatReads.userId, chatReads.thread], set: { lastReadAt: now } })
+    .run();
+}
+/** When this person last cleared their chat with this employee, or null. */
+export function chatClearedAt(orgId: number, employeeId: number, userId: number | null | undefined): Date | null {
+  if (!userId) return null;
+  const row = getDb()
+    .select({ at: chatReads.lastReadAt })
+    .from(chatReads)
+    .where(and(eq(chatReads.organizationId, orgId), eq(chatReads.employeeId, employeeId), eq(chatReads.userId, userId), eq(chatReads.thread, "cleared")))
+    .get();
+  return row?.at ?? null;
 }
 
 /** Which conversations a member may open besides their own (Team page). */

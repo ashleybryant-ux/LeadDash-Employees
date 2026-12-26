@@ -456,6 +456,55 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(desk.cleanRules({ duties: { new_people: "own", money: "own" } } as any).duties).toMatchObject({ new_people: "own", money: "own" });
   });
 
+  it("clears a chat for the person who asks: hidden for them, left out of what the employee is given, nothing deleted", async () => {
+    await open(A, admin);
+    await open(A, second);
+    const t = await throughGoogle(A, admin);
+    await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") });
+    const org = (await db.getOrganizationByEhrLocation(A.loc))!;
+    const mine = (await db.getUserByEmail(admin.email))!;
+    const avery = await (await import("./employees/tasks")).employeeFor(org.id, "inbox");
+    const inbox = await import("./employees/inbox");
+    const blank = { thinking: "", action: "none", plan: "", focus: "", topic: "", platforms: [], count: 0, title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", teammate: "", choices: [], remember_topic: "", remember_fact: "", remember_category: "", reply: "" };
+    const prompts: string[] = [];
+    const llm = await import("./_core/llm");
+    (llm.generateJson as any).mockImplementation(async (opts: any) => {
+      if (opts.schemaName === "chat_decision") {
+        prompts.push(opts.prompt);
+        return { ...blank, reply: "OLD-ANSWER about the budget." };
+      }
+      return {};
+    });
+    await ask(A, admin, "send", { employeeId: avery.id, text: "OLD-QUESTION about the budget" });
+    await inbox.chatLayOutMail(org.id, mine.id, { to: "priya@schools.example", subject: "Old", body: "Old draft." });
+    const before = (await ask(A, admin, "messages", { employeeId: avery.id })).json.result.messages as { text: string }[];
+    expect(before.map((m) => m.text).join(" ")).toContain("OLD-QUESTION");
+
+    await new Promise((r) => setTimeout(r, 1100));
+    expect((await ask(A, admin, "clearChat", { employeeId: avery.id })).json.result).toEqual({ cleared: true });
+    expect((await ask(A, admin, "messages", { employeeId: avery.id })).json.result.messages).toEqual([]);
+    const team = (await ask(A, admin, "team")).json.result.team as { id: number; last: unknown }[];
+    expect(team.find((e) => e.id === avery.id)!.last).toBeNull();
+    // An email laid out before the clear is gone with it.
+    expect(inbox.mailWaiting(org.id, mine.id)).toBe(false);
+    // Nothing was deleted: another administrator, who cleared nothing, still reads it.
+    const theirs = (await ask(A, second, "messages", { employeeId: avery.id })).json.result.messages as { text: string }[];
+    expect(theirs.map((m) => m.text).join(" ")).toContain("OLD-QUESTION");
+
+    await new Promise((r) => setTimeout(r, 1100));
+    prompts.length = 0;
+    await ask(A, admin, "send", { employeeId: avery.id, text: "NEW-QUESTION" });
+    // The employee is no longer given what was cleared.
+    expect(prompts[0]).toContain("NEW-QUESTION");
+    expect(prompts[0]).not.toContain("OLD-QUESTION");
+    expect(prompts[0]).not.toContain("OLD-ANSWER");
+    const after = (await ask(A, admin, "messages", { employeeId: avery.id })).json.result.messages as { text: string }[];
+    expect(after.map((m) => m.text)).toEqual(["NEW-QUESTION", "OLD-ANSWER about the budget."]);
+    // Another practice cannot clear this one's chat.
+    await open(B, other);
+    expect((await ask(B, other, "clearChat", { employeeId: avery.id })).status).not.toBe(200);
+  });
+
   it("reads plain dates and times in the practice's zone", async () => {
     const cal = await import("./employees/partnerCalendar");
     expect(cal.localTime("01/05/2027", "10:00 AM", "America/Chicago")!.toISOString()).toBe("2027-01-05T16:00:00.000Z");

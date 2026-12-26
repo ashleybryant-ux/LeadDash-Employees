@@ -786,6 +786,7 @@ export const mailWaiting = (orgId: number, userId: number | null | undefined) =>
   const h = userId ? laidMail.get(`${orgId}:${userId}`) : undefined;
   return Boolean(h && h.exp > Date.now());
 };
+export const forgetLaid = (orgId: number, userId: number) => void laidMail.delete(`${orgId}:${userId}`);
 /** The address a new email leaves from: the mailbox set in Rules, else the one that is connected. */
 async function sendsFrom(orgId: number) {
   const link = linkOf(orgId);

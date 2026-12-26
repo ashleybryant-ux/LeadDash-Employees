@@ -457,6 +457,8 @@ export async function chatSchedule(orgId: number, ymd: string, days: number) {
   return { events, text: rows.length ? `Here is ${label}.` : `Nothing is on your calendars for ${label}.`, facts: rows.map((e) => `${dateText(e.start, tz)} ${e.allDay ? "all day" : `${timeText(e.start, tz)} to ${timeText(e.end, tz)}`}: ${e.title}`).join("\n") };
 }
 
+export const forgetLaid = (orgId: number, userId: number) => void laidOut.delete(`${orgId}:${userId}`);
+
 /** Lays an invitation out in chat. It is checked like any other, and nothing is sent. */
 export async function chatLayOut(orgId: number, userId: number, input: { title: string; date: string; time: string; attendees: string; notes: string; zoom: boolean; minutes?: number }) {
   const org = await db.getOrganizationById(orgId);
