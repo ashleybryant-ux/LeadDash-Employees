@@ -2070,7 +2070,8 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       // A practice's own mailbox, connected from LeadDash EHR: laid out here, and it goes from that mailbox when the person says to send it.
       const mailbox = await import("./inbox");
       if (await mailbox.chatMail(org, ctx.userId)) {
-        const w = ctx.sendExact ? { subject: d.subject, body: d.message } : await tasks.writeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply, signAs: ctx.who || undefined });
+        const w = ctx.sendExact ? { subject: d.subject, body: d.message } : await tasks.writeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply, signAs: ctx.who || undefined }).catch(() => null);
+        if (!w || !String(w.body || "").trim()) return { text: `I could not write the email to ${to} just now, so nothing was sent. Type the words you want it to say and I will send exactly that.`, cards: [], queries: [] };
         const mail = { to, subject: d.subject || w.subject, body: w.body };
         /* The practice's own rule decides (Rules, "New emails you ask for"), not one written here (2026-12-25): on
          * "do it on your own" an email the person asked to have sent goes at once. Asked only for a draft, or where
@@ -2851,6 +2852,27 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
       console.warn(`[chat] ${emp.name}: said it could not act; asked again`);
       decision = await decide(`${base}\n\n(You can start any of your actions in this message. Any earlier line in this conversation that said you could not, or that told the person to ask again, was a fault, and it is fixed. Do what was asked now${myMail && sendWord ? ": choose write_email, with the address and everything the email should say taken from this conversation" : ""}.)`).catch(() => decision);
     }
+    /* ASKED TO SEND AN EMAIL, AVERY SENDS ONE (2026-12-26)
+     * "can you send a email to <address> wishing her a happy holiday season" was answered "Sending a holiday greeting
+     * now", and then "I sent it": no action had been chosen, so nothing went out, and the owner was told it had. A
+     * request that names an address and asks for an email is carried out from the person's words: written and sent
+     * (or laid out, for a draft or where the practice asks first). And an employee that says it is sending or has
+     * sent with no action chosen is asked again; if it still chooses none, the person is told nothing was sent. */
+    let askedEmail = false;
+    if (myMail && !goAhead && idle() && !unread) {
+      const address = opts.text.match(/[^\s<>"',;()]+@[^\s<>"',;()]+\.[a-z]{2,}/i)?.[0];
+      // Only a plain ask to send, write or draft something TO that address ("send an email to a@b.com ..."), never a question about one.
+      const esc = (address ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const asks = !!address && !/^\s*(what|did|does|do|has|have|had|when|which|who|whose|where|why|how|show|is|are|was|were|any)\b/i.test(opts.text) && new RegExp(`\\b(send|write|draft|compose|shoot)\\b[^?]*\\bto\\s+\\S*${esc}|\\b(email|e-mail)\\s+${esc}`, "i").test(opts.text);
+      if (address && asks) {
+        decision = { ...decision, action: "write_email", plan: "", to: address, from: "", subject: "", message: opts.text };
+        askedEmail = true;
+      } else if (/\b(sending|i(')?ve sent|i sent|i have sent|went out|is on its way)\b/i.test(decision.reply || "") && !/^\s*(what|did|have|has|when|which|who|where|show)\b/i.test(opts.text)) {
+        console.warn(`[chat] ${emp.name}: said it was sending with no action chosen; asked again`);
+        decision = await decide(`${base}\n\n(You answered that you are sending or have sent something, but you chose no action, so nothing went out. Choose the action that does it now: write_email for a new email, with the address in "to" and what it should say in "message". If you truly cannot, choose "none" and say plainly that nothing was sent and what you need.)`).catch(() => decision);
+        if (idle() && /\b(sending|i(')?ve sent|i sent|i have sent|went out)\b/i.test(decision.reply || "")) decision = { ...decision, reply: "Nothing was sent. Tell me the address it goes to and what it should say, and I will send it." };
+      }
+    }
     let sendNow = false;
     // The email shown in the chat goes as it stands: nothing is asked of the model, so nothing it gets wrong can stop it.
     let sendExact = false;
@@ -2876,6 +2898,8 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
       }
       if (decision.action === "write_email" && sendWord) sendNow = true;
     }
+    // "Send an email to ..." is the word to send; "draft an email to ..." is laid out first.
+    if (askedEmail && /\bsend\b/i.test(opts.text) && !/\bdraft\b/i.test(opts.text)) sendNow = true;
     const quick = (list?: string[]) => (!scheduled && list?.length ? [choicesCard(list)] : []);
     // Something new and lasting: saved to the Brain so nobody has to be told twice.
     let learned = "";

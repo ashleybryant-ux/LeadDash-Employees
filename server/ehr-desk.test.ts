@@ -513,6 +513,26 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(patched[0].body.attendees.find((a: any) => a.self).responseStatus).toBe("accepted");
     plain2.mockRestore();
 
+    /* "can you send a email to <address> ..." answered "Sending it now" with no action chosen: nothing went out and the
+     * owner was told it had. The ask is carried out from her words, and a question about an address sends nothing. */
+    (llm.generateJson as any).mockImplementation(async (opts: any) => {
+      if (opts.schemaName === "chat_decision") return { ...blank, reply: "Sending a holiday greeting from your mailbox now." };
+      if (opts.schemaName === "new_email") return { subject: "Happy holidays", body: "Hi Priya,\n\nHappy holidays.\n\nSarah Chen" };
+      return {};
+    });
+    const sentBefore = google.calls.filter((c) => c.url.includes("/messages/send")).length;
+    const asked = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "can you send a email to priya@schools.example wishing her a happy holiday season", authorName: admin.name, userId: mine.id });
+    expect(asked.reply.content).toContain("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(sentBefore + 1);
+    // A question that names an address is a question.
+    const q = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "did dana@referrals.example send me an email to confirm?", authorName: admin.name, userId: mine.id });
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(sentBefore + 1);
+    expect(q.reply.content).not.toContain("Sent to dana");
+    // Claiming a send with nothing chosen and no address to send to: the person is told the truth.
+    const claim = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "wish the team well for me", authorName: admin.name, userId: mine.id });
+    expect(claim.reply.content).toBe("Nothing was sent. Tell me the address it goes to and what it should say, and I will send it.");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(sentBefore + 1);
+
     // Disconnected: a practice is told to connect a mailbox, never sent to an Approvals page it cannot see.
     await inboxWork.disconnect(org.id);
     next = { ...blank, action: "write_email", to: "dana@referrals.example", message: "Thank her." };
