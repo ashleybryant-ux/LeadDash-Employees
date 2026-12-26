@@ -711,7 +711,7 @@ type ActionResult = {
   /** The employee answers from what this step found, even when it planned no more steps (an EHR read is data, not an answer). */
   answer?: boolean;
 };
-type RunCtx = { /** The person said to send it, in their own words: a new email goes now. */ sendNow?: boolean; /** With sendNow: `subject` and `message` are the email itself, word for word. */ sendExact?: boolean; who?: string; files?: ChatFile[]; history?: ChatMessage[]; said?: string; userId?: number | null; visible?: "all" | (number | null)[]; /** A person is in the chat to answer a question (not a schedule or a teammate's handoff). */ canAsk?: boolean };
+type RunCtx = { /** The person said to send it, in their own words: a new email goes now. */ sendNow?: boolean; /** With sendNow: `subject` and `message` are the email itself, word for word. */ sendExact?: boolean; /** A change the person asked for to the email laid out, made before it goes. */ change?: string; who?: string; files?: ChatFile[]; history?: ChatMessage[]; said?: string; userId?: number | null; visible?: "all" | (number | null)[]; /** A person is in the chat to answer a question (not a schedule or a teammate's handoff). */ canAsk?: boolean };
 
 async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promise<ActionResult> {
   const org = emp.organizationId;
@@ -888,6 +888,8 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
     case "email_send": {
       const inbox = await import("./inbox");
       if (!(await inbox.chatMail(org, ctx.userId))) return { text: "The mailbox belongs to the person who connected it, so I can't send email from it for you.", cards: [], queries: [] };
+      // A change asked for along with the word to send is made first; if it cannot be made, nothing goes.
+      if (ctx.change && !(await inbox.chatReviseMail(org, ctx.userId as number, ctx.change))) return { text: "It did not go out: I could not make that change just now. The email is still laid out as it was, so tell me the change again.", cards: [], queries: [] };
       try {
         return { text: await inbox.chatSendMail(org, ctx.userId as number), cards: [], queries: [] };
       } catch (err) {
@@ -2070,7 +2072,7 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       // A practice's own mailbox, connected from LeadDash EHR: laid out here, and it goes from that mailbox when the person says to send it.
       const mailbox = await import("./inbox");
       if (await mailbox.chatMail(org, ctx.userId)) {
-        const w = ctx.sendExact ? { subject: d.subject, body: d.message } : await tasks.writeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply, signAs: ctx.who || undefined }).catch(() => null);
+        const w = ctx.sendExact ? { subject: d.subject, body: d.message } : await tasks.writeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply, signAs: (await mailbox.signerName(org, ctx.who)) || undefined, ready: true }).catch(() => null);
         if (!w || !String(w.body || "").trim()) return { text: `I could not write the email to ${to} just now, so nothing was sent. Type the words you want it to say and I will send exactly that.`, cards: [], queries: [] };
         const mail = { to, subject: d.subject || w.subject, body: w.body };
         /* The practice's own rule decides (Rules, "New emails you ask for"), not one written here (2026-12-25): on
@@ -2780,7 +2782,18 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     // A healthcare workspace's chats can hold client information, so they stay on the BAA-covered route.
     const clientInfo = brain.org?.orgType === "healthcare";
     // A decision mended from an answer that was cut off can lack fields: every field has its empty value.
-    const decide = (prompt: string) => generateJson<Decision>({ system, prompt, schemaName: "chat_decision", schema: decisionSchema(emp.kind, actions), maxTokens: 3000, reason: true, clientInfo }).then((d) => ({ ...NO_DECISION, ...(d && typeof d === "object" ? d : {}) }) as Decision);
+    /* HOW LONG A TURN TOOK, IN THE LOG (2026-12-26). The owner: "it took forever to draft." Where the time went
+     * could only be guessed at. Each turn now logs its seconds: thinking (the decisions) and doing (the action). No content. */
+    const turnAt = Date.now();
+    let thinkMs = 0;
+    let thinks = 0;
+    const decide = (prompt: string) => {
+      const at = Date.now();
+      thinks++;
+      return generateJson<Decision>({ system, prompt, schemaName: "chat_decision", schema: decisionSchema(emp.kind, actions), maxTokens: 3000, reason: true, clientInfo })
+        .then((d) => ({ ...NO_DECISION, ...(d && typeof d === "object" ? d : {}) }) as Decision)
+        .finally(() => { thinkMs += Date.now() - at; });
+    };
     /* ============================================================
      * AN ANSWER, EVEN WHEN THE DECISION COMES BACK MALFORMED (2026-11-14)
      * ------------------------------------------------------------
@@ -2838,7 +2851,15 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     const yes = /^\s*(yes|yep|yeah|yup|ok(ay)?|sure|please do|do it|go ahead|go for it|confirmed?|approved?)\b[\s,.!]*(please|thanks|thank you)?[\s.!]*$/i.test(opts.text);
     const askedToSend = /Should I send it\?\s*$/.test(lastSaid.trim());
     const inviteAsked = askedToSend && /^Here is the invitation/.test(lastSaid.trim());
-    const sendWord = (yes && askedToSend && !inviteAsked) || /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send(\s+(it|that|this|them|the email|the draft|the message))?|approved?|go ahead|write it)(\s+(now|please|out|off|thanks|thank you))*[\s.!]*$/i.test(opts.text) || /\band send( it)?\s*[.!]*$/i.test(opts.text);
+    const bareSend = (yes && askedToSend && !inviteAsked) || /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send(\s+(it|that|this|them|the email|the draft|the message))?|approved?|go ahead|write it)(\s+(now|please|out|off|thanks|thank you))*[\s.!]*$/i.test(opts.text);
+    // "…the placeholderand send it" (typed with no space, as the owner did) is read the same as "…placeholder and send it".
+    const tailSend = /(?:[\s,;.]+|(?<=[a-z]))(and|then)\s+send(\s+(it|that|this|the email))?(\s+(now|please|out|off))*\s*[.!]*$/i;
+    const sendWord = bareSend || tailSend.test(opts.text);
+    // "add Ashley where you have the placeholder and send it": the part before "and send it" is a change to make first.
+    const changeAsk = !bareSend && tailSend.test(opts.text) ? opts.text.replace(tailSend, "").trim() : "";
+    // Words that are more than the word to send, said with an email laid out: whatever else they are, they are not "send it as it is".
+    const onlySend = /^[\s,.!]*((yes|yep|yeah|ok|okay|sure|please|now|thanks|thank you|go ahead|do it|just|and|then|you can|can you|looks good|perfect|great)[\s,.!]*)*((send|approved?|go ahead|write it)[\s,.!]*)?((it|that|this|them|the email|the draft|the message|now|please|out|off|thanks|thank you)[\s,.!?]*)*$/i;
+    const moreThanSend = !bareSend && !yes && !onlySend.test(opts.text);
     /* THE PERSON'S OWN WORD ON AN INVITATION IS CARRIED OUT (2026-12-25)
      * "accept #1", three times, each answered "my accept step did not run, say it once more". Accepting or declining
      * invitations by number, and a yes to "Should I send it?" under a laid-out invitation, are read here from the
@@ -2879,13 +2900,28 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     let sendNow = false;
     // The email shown in the chat goes as it stands: nothing is asked of the model, so nothing it gets wrong can stop it.
     let sendExact = false;
+    let change = "";
     // One line for the log when the person says to send, so a send that does not happen can be traced. No content.
     if (mailbox && sendWord) console.log(`[chat] ${emp.name}: told to send; own mailbox ${myMail}, laid out ${mailbox.mailWaiting(opts.organizationId, opts.userId)}, chose ${decision.action || "none"}`);
     if (myMail && !goAhead && (sendWord || decision.action === "email_send")) {
-      const waiting = mailbox!.mailWaiting(opts.organizationId, opts.userId);
+      let waiting = mailbox!.mailWaiting(opts.organizationId, opts.userId);
+      // A change to an email that is only in the conversation now (the server restarted since): it is laid out again first, so the change has something to change.
+      if (!waiting && changeAsk && opts.userId) {
+        const shown = draftedEmail(history);
+        if (shown) {
+          await mailbox!.chatLayOutMail(opts.organizationId, opts.userId, { to: shown.to, subject: shown.subject || "Hello", body: shown.body });
+          waiting = true;
+        }
+      }
       const open = idle() || decision.action === "email_send";
+      // A change asked for with the word to send: the email laid out is changed, then goes, whatever the model chose.
+      // The same when the model chose to send on words that say more than "send it": those words are the change.
+      if (waiting && (changeAsk || (moreThanSend && decision.action === "email_send"))) {
+        decision.action = "email_send";
+        change = changeAsk || opts.text.trim();
+      }
       // With an email laid out for them, their word sends it, whatever the model chose.
-      if (open && waiting) decision.action = "email_send";
+      else if (open && waiting) decision.action = "email_send";
       else if (open) {
         /* THE EMAIL IS IN THE CONVERSATION, SO IT IS SENT FROM THERE (2026-12-25)
          * An owner said "send it" for an hour and each time was shown the same email and told the send step did
@@ -2934,8 +2970,10 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
       hrs.setPending(opts.organizationId, emp.id, decision, firstAsk);
       return { user: userMsg, reply: await reply(`${await hrs.askText(opts.organizationId, firstAsk)}${learned}`, quick(["Go ahead", "Not now"])) };
     }
-    const ctx = { who: opts.authorName, files: sent.length ? sent : files, history, said: pasted ? pasted.words : opts.text, userId: opts.userId ?? null, visible, canAsk: !scheduled && !opts.forwarded, sendNow, sendExact };
+    const ctx = { who: opts.authorName, files: sent.length ? sent : files, history, said: pasted ? pasted.words : opts.text, userId: opts.userId ?? null, visible, canAsk: !scheduled && !opts.forwarded, sendNow, sendExact, change };
+    const doAt = Date.now();
     const result = await runAction(emp, decision, ctx);
+    console.log(`[chat] ${emp.name}: turn ${Math.round((Date.now() - turnAt) / 100) / 10}s so far; thinking ${Math.round(thinkMs / 100) / 10}s in ${thinks} ${thinks === 1 ? "decision" : "decisions"}, ${decision.action || "no action"} ${Math.round((Date.now() - doAt) / 100) / 10}s`);
     /* WHAT WAS SENT IS SAID AS IT HAPPENED (2026-12-25)
      * An email went out and the person was then told "it is not sent yet, say send it once more": the send was one
      * step of a plan, and the summary written after it denied it. A send from the person's own mailbox or calendar
@@ -2943,6 +2981,7 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     if (sendResult(decision, result)) return { user: userMsg, reply: await reply(`${result.text}${learned}`, result.cards, result.queries) };
     ctx.sendNow = false;
     ctx.sendExact = false;
+    ctx.change = "";
     if (!decision.plan?.trim() && !result.answer) {
       const cards = [...result.cards, ...quick(result.choices ?? decision.choices)];
       return { user: userMsg, reply: await reply(`${result.text || decision.reply}${learned}`, cards, result.queries) };

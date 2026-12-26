@@ -347,7 +347,7 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(await inbox.chatSendMail(org.id, theirs.id)).toContain("don't have an email waiting");
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(0);
 
-    expect(await inbox.chatSendMail(org.id, mine.id)).toBe("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.");
+    expect(await inbox.chatSendMail(org.id, mine.id)).toBe("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.\n\nSubject: Merry Christmas\n\nHi Priya,\n\nMerry Christmas.\n\nSarah");
     const sent = google.calls.filter((c) => c.url.includes("/messages/send"));
     expect(sent).toHaveLength(1);
     const raw = Buffer.from(sent[0].body.raw, "base64url").toString("utf8");
@@ -394,7 +394,7 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     const second = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "okay send", authorName: admin.name, userId: mine.id });
     expect(decided).toHaveLength(2);
     expect(decided[1]).toContain("You can start any of your actions in this message.");
-    expect(second.reply.content).toBe("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.");
+    expect(second.reply.content).toBe("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.\n\nSubject: Merry Christmas\n\nHi Priya,\n\nMerry Christmas.\n\nSarah Chen");
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(1);
     // With nothing laid out and no email named, "okay send" sends nothing.
     next = { ...blank, reply: "Nothing has been sent. I can't queue the email in this message." };
@@ -568,6 +568,70 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     const desk = await import("./employees/desk");
     expect(desk.cleanRules({}).duties.new_people).toBe("ask");
     expect(desk.cleanRules({ duties: { new_people: "own", money: "own" } } as any).duties).toMatchObject({ new_people: "own", money: "own" });
+  });
+
+  it("never sends a blank, makes a change asked for before it sends, and signs with a real name or none", async () => {
+    await open(A, admin);
+    const t = await throughGoogle(A, admin);
+    await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") });
+    const org = (await db.getOrganizationByEhrLocation(A.loc))!;
+    const mine = (await db.getUserByEmail(admin.email))!;
+    const avery = await (await import("./employees/tasks")).employeeFor(org.id, "inbox");
+    const { sendChatMessage } = await import("./employees/chat");
+    const inboxWork = await import("./employees/inbox");
+    const blank = { thinking: "", action: "none", plan: "", focus: "", topic: "", platforms: [], count: 0, title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", teammate: "", choices: [], remember_topic: "", remember_fact: "", remember_category: "", reply: "" };
+    let next: any = { ...blank, action: "write_email", to: "dr@example.test", message: "Wish her a happy holiday season." };
+    const asked: any[] = [];
+    const llm = await import("./_core/llm");
+    (llm.generateJson as any).mockImplementation(async (opts: any) => {
+      if (opts.schemaName === "chat_decision") return next;
+      if (opts.schemaName === "new_email") { asked.push(opts); return { subject: "Happy Holiday Season", body: "Hello,\n\nWishing you a wonderful holiday season.\n\nWarm regards,\n[OWNER NAME]\nMaple Crest" }; }
+      return {};
+    });
+    const edits: any[] = [];
+    const plain = vi.spyOn(llm, "generateText").mockImplementation(async (o: any) => {
+      if (!String(o.system).includes("editing an email")) return "I am on it.";
+      edits.push(o);
+      return "Subject: Happy Holiday Season\n\nHello,\n\nWishing you a wonderful holiday season.\n\nWarm regards,\nAshley\nMaple Crest";
+    });
+    google.calls.length = 0;
+    // The live case: the model left a blank. It is shown, the person is asked what goes there, and "yes" is not offered.
+    const first = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "can you send a email to dr@example.test wishing her a happy holiday season", authorName: admin.name, userId: mine.id });
+    expect(first.reply.content).toContain("[OWNER NAME]");
+    expect(first.reply.content).toContain("One part is blank: [OWNER NAME]. Tell me what goes there and I will fill it in.");
+    expect(first.reply.content).not.toContain("Should I send it?");
+    // It was written to be ready to send, signed with the person's own name, on the small model, with no name guessed for the reader.
+    expect(asked[0].system).toContain(`the sender's name, ${admin.name}`);
+    expect(asked[0].system).toContain("never guess a name or a title from the email address");
+    expect(asked[0].quick).toBe(true);
+    // "send it" with the blank still there sends nothing.
+    next = { ...blank };
+    const held = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "send it", authorName: admin.name, userId: mine.id });
+    expect(held.reply.content).toContain("It did not go out: the email still has a blank ([OWNER NAME]).");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(0);
+    // Her words: the change is made first, then it goes, and what went is shown.
+    const done = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "add Ashley where you have the placeholderand send it", authorName: admin.name, userId: mine.id });
+    expect(edits).toHaveLength(1);
+    expect(edits[0].prompt).toContain("The change the sender asked for: add Ashley where you have the placeholder");
+    expect(edits[0].prompt).toContain("[OWNER NAME]");
+    const sends = google.calls.filter((c) => c.url.includes("/messages/send"));
+    expect(sends).toHaveLength(1);
+    const raw = Buffer.from(sends[0].body.raw, "base64url").toString("utf8");
+    expect(raw).toContain("Warm regards,\nAshley");
+    expect(raw).not.toContain("[OWNER NAME]");
+    expect(done.reply.content).toContain("Sent to dr@example.test from sarah@maplecrest.example. It is in your Sent folder.");
+    expect(done.reply.content).toContain("Warm regards,\nAshley");
+    // A change that cannot be made sends nothing and leaves the email as it was.
+    await inboxWork.chatLayOutMail(org.id, mine.id, { to: "dr@example.test", subject: "Hello", body: "Hi,\n\nSee you Friday.\n\nSarah" });
+    plain.mockImplementation(async () => { throw new Error("down"); });
+    const failed = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "make it Thursday and send it", authorName: admin.name, userId: mine.id });
+    expect(failed.reply.content).toContain("It did not go out: I could not make that change just now.");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(1);
+    expect(inboxWork.laidOut(org.id, mine.id)!.body).toContain("See you Friday.");
+    // With no name on file for anyone, the email is signed with the workspace's name and still has no blank asked for.
+    expect(await inboxWork.signerName(org.id, "")).not.toBe("the owner");
+    expect(inboxWork.blanksIn("Dear [Name], see [date].\n\nA list [1] and a note (not a blank).")).toEqual(["[Name]", "[date]"]);
+    plain.mockRestore();
   });
 
   it("clears a chat for the person who asks: hidden for them, left out of what the employee is given, nothing deleted", async () => {

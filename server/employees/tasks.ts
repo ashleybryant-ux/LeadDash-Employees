@@ -366,19 +366,30 @@ ${input.desiredOutcome ? `\nWhat the owner wants to happen: ${input.desiredOutco
  * (a practice's own mailbox); then it is signed with that name and carries no placeholder, because it is laid
  * out for that person to send as it stands.
  */
-export async function writeEmail(organizationId: number, input: { to: string; toName?: string; purpose: string; signAs?: string }) {
+/**
+ * READY TO SEND, WITH NO BLANKS (2026-12-26)
+ * An email Avery laid out in a practice's chat was signed "[OWNER NAME]" and greeted "Dr. Bryant", a name guessed
+ * from the address: the signed-in person had no name on file, so the old wording asked for placeholders. An email
+ * written to be sent from chat (`ready`) never has a bracket in it: it is signed with the sender's name when one is
+ * known and with the workspace's name alone when not, and it greets by a name only when one was given. It is a short
+ * routine piece of writing, so it runs on the small model, which answers in a fraction of the time.
+ */
+export async function writeEmail(organizationId: number, input: { to: string; toName?: string; purpose: string; signAs?: string; ready?: boolean }) {
   const emp = await employeeFor(organizationId, "inbox");
+  const ready = Boolean(input.ready || input.signAs);
+  const sign = input.signAs ? `the sender's name, ${input.signAs}` : input.ready ? "the workspace's name alone, with no person's name above it" : "the owner's name from the Brain";
   const { system } = await systemPromptFor(
     emp,
     `Your job: write a new email from the owner to the person named, for the purpose given.
-- A short, specific subject line, then the email: greeting, 2 to 5 sentences, sign-off with ${input.signAs ? `the sender's name, ${input.signAs}` : "the owner's name from the Brain"}.
-- Use the exact dates and times given. ${input.signAs ? "Write it ready to send as it stands: no brackets and no placeholders anywhere." : "Where a decision belongs to the owner, put a bracketed placeholder."}`
+- A short, specific subject line, then the email: greeting, 2 to 5 sentences, sign-off with ${sign}.
+- Use the exact dates and times given. ${ready ? `Write it ready to send as it stands: no brackets and no placeholders anywhere.${input.toName ? "" : ' No name was given for the person it goes to, so greet with a plain "Hello," and never guess a name or a title from the email address.'}` : "Where a decision belongs to the owner, put a bracketed placeholder."}`
   );
   return generateJson<{ subject: string; body: string }>({
     system,
     prompt: `To: ${input.toName ? `${input.toName} <${input.to}>` : input.to}\nWhat the owner wants: ${input.purpose}`,
     schemaName: "new_email",
     schema: obj({ subject: str, body: str }),
+    ...(input.ready ? { quick: true } : {}),
   });
 }
 
