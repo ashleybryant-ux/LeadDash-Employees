@@ -657,7 +657,7 @@ type ActionResult = {
   /** The employee answers from what this step found, even when it planned no more steps (an EHR read is data, not an answer). */
   answer?: boolean;
 };
-type RunCtx = { who?: string; files?: ChatFile[]; history?: ChatMessage[]; said?: string; userId?: number | null; visible?: "all" | (number | null)[]; /** A person is in the chat to answer a question (not a schedule or a teammate's handoff). */ canAsk?: boolean };
+type RunCtx = { /** The person said to send it, in their own words: a new email goes now. */ sendNow?: boolean; who?: string; files?: ChatFile[]; history?: ChatMessage[]; said?: string; userId?: number | null; visible?: "all" | (number | null)[]; /** A person is in the chat to answer a question (not a schedule or a teammate's handoff). */ canAsk?: boolean };
 
 async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promise<ActionResult> {
   const org = emp.organizationId;
@@ -2017,7 +2017,24 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       const mailbox = await import("./inbox");
       if (mailbox.chatMail(org, ctx.userId)) {
         const w = await tasks.writeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply, signAs: ctx.who || undefined });
-        return { text: await mailbox.chatLayOutMail(org, ctx.userId as number, { to, subject: d.subject || w.subject, body: w.body }), cards: [], queries: [], choices: ["Send it", "Change it"] };
+        const mail = { to, subject: d.subject || w.subject, body: w.body };
+        /* The practice's own rule decides (Rules, "New emails you ask for"), not one written here (2026-12-25): on
+         * "do it on your own" an email the person asked to have sent goes at once. Asked only for a draft, or where
+         * the practice chose to be asked first, it is laid out and goes on their word. */
+        const draftOnly = !ctx.sendNow && /\bdraft\b/i.test(ctx.said || "") && !/\bsend\b/i.test(ctx.said || "");
+        if (ctx.sendNow || (gate(emp, "new_email") === "auto" && !draftOnly)) {
+          try {
+            return { text: await mailbox.chatSendNow(org, mail), cards: [], queries: [] };
+          } catch (err) {
+            await mailbox.chatLayOutMail(org, ctx.userId as number, mail);
+            return { text: `It did not go out: ${err instanceof Error && !/^\d+$/.test(err.message) ? err.message : "the mailbox did not take it"}. The email is written, so say "send it" to try again.`, cards: [], queries: [] };
+          }
+        }
+        return { text: await mailbox.chatLayOutMail(org, ctx.userId as number, mail), cards: [], queries: [], choices: ["Send it", "Change it"] };
+      }
+      // A practice with no mailbox this person can send from, and none of this app's own Google: say so. Approvals is a page a practice never sees.
+      if ((await inPractice(emp)) && (await db.getConnectionByProvider(org, "google_workspace"))?.status !== "connected") {
+        return { text: mailbox.ownerOf(org) !== null ? "The connected mailbox belongs to the person who connected it, so I can't send from it for you. Connect your own on my Rules tab and I'll send this." : "No mailbox is connected yet, so I have nowhere to send it from. Connect Google or Outlook on my Rules tab and I'll send this.", cards: [], queries: [] };
       }
       let o = await tasks.composeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply });
       const live = (await db.getConnectionByProvider(org, "google_workspace"))?.status === "connected";
@@ -2740,12 +2757,21 @@ ${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}`
      * and it said so to the person: "I can't queue it in this message". That line then sat in the conversation,
      * and every later turn copied it: an owner asked Avery five times to send one email and was told five times
      * to ask again. Nothing stops an action here. A reply that says so is asked once more, told plainly. */
-    if (!goAhead && (!decision.action || decision.action === "none") && /\bin this (message|reply|turn)\b/i.test(decision.reply || "")) {
-      console.warn(`[chat] ${emp.name}: said it could not act in this message; asked again`);
-      decision = await decide(`${base}\n\n(You can start any of your actions in this message. Any earlier line in this conversation that said you could not was a fault, and it is fixed. Do what was asked now.)`).catch(() => decision);
+    const idle = () => !decision.action || decision.action === "none";
+    const mailbox = emp.kind === "inbox" ? await import("./inbox") : null;
+    const myMail = Boolean(mailbox && mailbox.chatMail(opts.organizationId, opts.userId));
+    // The person's own word to send: "send it", "okay send", "approved", "go ahead", "write it".
+    const sendWord = /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send|approved?|go ahead|write it)\b/i.test(opts.text) || /\band send( it)?\s*[.!]*$/i.test(opts.text);
+    if (!goAhead && idle() && /\b(in|on) this (message|reply|turn)\b|\b(has not|hasn't) been sent\b|\bnothing (has been|was) sent\b|\bI(')?ll queue\b|"write it"/i.test(decision.reply || "")) {
+      console.warn(`[chat] ${emp.name}: said it could not act; asked again`);
+      decision = await decide(`${base}\n\n(You can start any of your actions in this message. Any earlier line in this conversation that said you could not, or that told the person to ask again, was a fault, and it is fixed. Do what was asked now${myMail && sendWord ? ": choose write_email, with the address and everything the email should say taken from this conversation" : ""}.)`).catch(() => decision);
     }
-    // The person's own "send it" or "approved" to Avery, with an email laid out for them, always sends it, whatever the model chose.
-    if (emp.kind === "inbox" && !goAhead && (!decision.action || decision.action === "none") && actions.includes("email_send") && /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send|approved?|go ahead|write it)\b/i.test(opts.text) && (await import("./inbox")).mailWaiting(opts.organizationId, opts.userId)) decision.action = "email_send";
+    let sendNow = false;
+    if (myMail && !goAhead && sendWord) {
+      // With an email laid out for them, their word sends it, whatever the model chose. With none, the email they have been asking for is written and sent now.
+      if (idle() && mailbox!.mailWaiting(opts.organizationId, opts.userId)) decision.action = "email_send";
+      else if (decision.action === "write_email") sendNow = true;
+    }
     const quick = (list?: string[]) => (!scheduled && list?.length ? [choicesCard(list)] : []);
     // Something new and lasting: saved to the Brain so nobody has to be told twice.
     let learned = "";
@@ -2779,7 +2805,7 @@ ${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}`
       hrs.setPending(opts.organizationId, emp.id, decision, firstAsk);
       return { user: userMsg, reply: await reply(`${await hrs.askText(opts.organizationId, firstAsk)}${learned}`, quick(["Go ahead", "Not now"])) };
     }
-    const ctx = { who: opts.authorName, files: sent.length ? sent : files, history, said: pasted ? pasted.words : opts.text, userId: opts.userId ?? null, visible, canAsk: !scheduled && !opts.forwarded };
+    const ctx = { who: opts.authorName, files: sent.length ? sent : files, history, said: pasted ? pasted.words : opts.text, userId: opts.userId ?? null, visible, canAsk: !scheduled && !opts.forwarded, sendNow };
     const result = await runAction(emp, decision, ctx);
     if (!decision.plan?.trim() && !result.answer) {
       const cards = [...result.cards, ...quick(result.choices ?? decision.choices)];

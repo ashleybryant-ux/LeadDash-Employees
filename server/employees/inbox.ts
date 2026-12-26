@@ -793,6 +793,12 @@ export async function chatLayOutMail(orgId: number, userId: number, m: { to: str
   laidMail.set(`${orgId}:${userId}`, { to: m.to, subject, body: m.body.trim(), exp: Date.now() + 30 * 60_000 });
   return `Here is the email, from ${await sendsFrom(orgId)} to ${m.to}.\n\nSubject: ${subject}\n\n${m.body.trim()}\n\nShould I send it?`;
 }
+/** Writes nothing and holds nothing: sends a new email from the practice's mailbox now, because the person asked for it to be sent. */
+export async function chatSendNow(orgId: number, m: { to: string; subject: string; body: string }) {
+  const subject = m.subject.replace(/[\r\n]/g, " ").trim() || "Hello";
+  const r = await compose(orgId, { to: m.to, subject, body: m.body });
+  return `Sent to ${m.to} from ${r.from}. It is in your Sent folder.\n\nSubject: ${subject}\n\n${m.body.trim()}`;
+}
 /** Sends the email Avery last laid out for this person. It stays laid out when the mailbox refuses it, so "send it" can be said again. */
 export async function chatSendMail(orgId: number, userId: number) {
   const key = `${orgId}:${userId}`;
@@ -818,5 +824,5 @@ function inboxFacts(orgId: number) {
   const needs = db.inbox.list(orgId, "needs", 15);
   const filed = db.inbox.list(orgId, "filed", 100).filter((m) => Date.now() - m.receivedAt.getTime() < 86_400_000).length;
   const rows = needs.map((m) => `- #${m.id} from ${m.fromName}: "${m.subject}". ${m.why || "No summary."} ${m.replyState === "draft" ? "A reply is written and waiting." : "No reply written; it needs their decision."}`);
-  return `\nInbox: you read ${link.email}, file what needs nobody, and write replies to the rest. Nothing is sent until the person says so. Emails that need the person now (${needs.length}), with ${filed} filed in the last day:\n${rows.join("\n") || "- None."}\nAsked what they missed or what is in the inbox, answer from this list in a few plain lines, most pressing first. To send a waiting reply use inbox_send with the email's number in \`target\`; to set one aside use inbox_skip. Send only the ones the person names. Each email is also on your Desk under Inbox.${fromEhr(orgId) ? " A new email (not a reply): write_email, which lays it out here first; it goes from this mailbox when they say to send it (email_send)." : ""}`;
+  return `\nInbox: you read ${link.email}, file what needs nobody, and write replies to the rest. Nothing is sent until the person says so. Emails that need the person now (${needs.length}), with ${filed} filed in the last day:\n${rows.join("\n") || "- None."}\nAsked what they missed or what is in the inbox, answer from this list in a few plain lines, most pressing first. To send a waiting reply use inbox_send with the email's number in \`target\`; to set one aside use inbox_skip. Send only the ones the person names. Each email is also on your Desk under Inbox.${fromEhr(orgId) ? " A new email (not a reply): write_email. An email this person asks you for is theirs to send, to any address, new or not: asked to send one, it goes from this mailbox at once; asked only to draft one, it is laid out here and goes when they say to send it (email_send). \"Ask first\" on your desk is for email you start on your own, never for one they asked for." : ""}`;
 }

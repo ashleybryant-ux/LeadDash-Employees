@@ -54,8 +54,10 @@ export const DUTIES = [
   { key: "new_people", label: "Emails to someone new" },
   { key: "money", label: "Anything that costs money" },
 ] as const;
-/** Duties that always ask first, whatever the rules say. */
-const ALWAYS_ASK = new Set(["new_people", "money"]);
+/* NO DUTY IS FIXED AT "ASK FIRST" (2026-12-25)
+ * "Emails to someone new" and "Anything that costs money" used to be forced to ask first whatever a workspace
+ * saved. The owner: "do not put rules on them. Each practice will set their own rules." They start at ask first,
+ * and what a workspace saves is what stands. */
 export const NEVER = "Contracts, prices and fees, reporters, legal questions, clinical calls. These are fixed.";
 
 export type TimeRules = {
@@ -121,7 +123,6 @@ export function cleanRules(r: Partial<DeskRules>): DeskRules {
   for (const k of DUTIES.map((x) => x.key)) {
     const v = r.duties?.[k];
     if (v === "own" || v === "ask") duties[k] = v;
-    if (ALWAYS_ASK.has(k)) duties[k] = "ask";
   }
   const text = (v: unknown, fallback: string) => (typeof v === "string" ? v.trim().slice(0, 400) : fallback);
   return {

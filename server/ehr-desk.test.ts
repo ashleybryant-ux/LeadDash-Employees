@@ -364,6 +364,7 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     const mine = (await db.getUserByEmail(admin.email))!;
     const avery = await (await import("./employees/tasks")).employeeFor(org.id, "inbox");
     const { sendChatMessage } = await import("./employees/chat");
+    const inboxWork = await import("./employees/inbox");
     const blank = { thinking: "", action: "none", plan: "", focus: "", topic: "", platforms: [], count: 0, title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", teammate: "", choices: [], remember_topic: "", remember_fact: "", remember_category: "", reply: "" };
     let next: any = { ...blank, action: "write_email", to: "priya@schools.example", from: "Priya Raman", message: "Wish her a merry Christmas." };
     const decided: string[] = [];
@@ -392,11 +393,50 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(decided[1]).toContain("You can start any of your actions in this message.");
     expect(second.reply.content).toBe("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.");
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(1);
-    // With nothing laid out, "okay send" sends nothing.
+    // With nothing laid out and no email named, "okay send" sends nothing.
     next = { ...blank, reply: "Nothing has been sent. I can't queue the email in this message." };
     const third = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "okay send", authorName: admin.name, userId: mine.id });
     expect(third.reply.content).toContain("I can't queue the email in this message");
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(1);
+
+    // Asked to send one (not only to draft it), it goes at once: the practice's rule for new emails is "on your own" unless they change it.
+    next = { ...blank, action: "write_email", to: "dana@referrals.example", message: "Thank her for the referral." };
+    const fourth = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "Send an email to dana@referrals.example thanking her for the referral.", authorName: admin.name, userId: mine.id });
+    expect(fourth.reply.content).toContain("Sent to dana@referrals.example from sarah@maplecrest.example. It is in your Sent folder.");
+    expect(fourth.reply.content).not.toContain("Should I send it?");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(2);
+    expect((await db.listOutboundItemsByOrg(org.id)).length).toBe(before);
+
+    // "send it" with nothing laid out, after turns that only made excuses: asked again, the email is written from the conversation and sent.
+    let turn = 0;
+    (llm.generateJson as any).mockImplementation(async (opts: any) => {
+      if (opts.schemaName === "chat_decision") {
+        decided.push(opts.prompt);
+        turn += 1;
+        return turn === 1 ? { ...blank, reply: 'The email has not been sent. Tell me "write it" and I\'ll queue it.' } : { ...blank, action: "write_email", to: "priya@schools.example", message: "Wish her a merry Christmas." };
+      }
+      if (opts.schemaName === "new_email") return { subject: "Merry Christmas", body: "Hi Priya,\n\nMerry Christmas.\n\nSarah Chen" };
+      return {};
+    });
+    decided.length = 0;
+    const fifth = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "remove the placeholder and send", authorName: admin.name, userId: mine.id });
+    expect(decided).toHaveLength(2);
+    expect(decided[1]).toContain("choose write_email");
+    expect(fifth.reply.content).toContain("Sent to priya@schools.example from sarah@maplecrest.example.");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(3);
+
+    // Disconnected: a practice is told to connect a mailbox, never sent to an Approvals page it cannot see.
+    await inboxWork.disconnect(org.id);
+    next = { ...blank, action: "write_email", to: "dana@referrals.example", message: "Thank her." };
+    (llm.generateJson as any).mockImplementation(async (opts: any) => (opts.schemaName === "chat_decision" ? next : {}));
+    const sixth = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "Send an email to dana@referrals.example thanking her.", authorName: admin.name, userId: mine.id });
+    expect(sixth.reply.content).toBe("No mailbox is connected yet, so I have nowhere to send it from. Connect Google or Outlook on my Rules tab and I'll send this.");
+    expect((await db.listOutboundItemsByOrg(org.id)).length).toBe(before);
+
+    // No duty is forced to "ask first": what a practice saves is what stands.
+    const desk = await import("./employees/desk");
+    expect(desk.cleanRules({}).duties.new_people).toBe("ask");
+    expect(desk.cleanRules({ duties: { new_people: "own", money: "own" } } as any).duties).toMatchObject({ new_people: "own", money: "own" });
   });
 
   it("reads plain dates and times in the practice's zone", async () => {
