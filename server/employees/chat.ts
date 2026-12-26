@@ -12,7 +12,7 @@ import { KNOWLEDGE_CATEGORIES, type Opportunity, type OppKind } from "../../driz
 import { learnFact } from "./learn";
 import { channelName, planSchedule, postNow, type Plan } from "../social";
 import * as sales from "./sales";
-import { askTeammate, findTeammate, gate, handoff } from "./team";
+import { askTeammate, findTeammate, gate, handoff, readAutonomy } from "./team";
 import * as projects from "./projects";
 import * as coo from "./coo";
 import * as notetaker from "./notetaker";
@@ -2077,7 +2077,12 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
          * "do it on your own" an email the person asked to have sent goes at once. Asked only for a draft, or where
          * the practice chose to be asked first, it is laid out and goes on their word. */
         const draftOnly = !ctx.sendNow && /\bdraft\b/i.test(ctx.said || "") && !/\bsend\b/i.test(ctx.said || "");
-        if (ctx.sendNow || (gate(emp, "new_email") === "auto" && !draftOnly)) {
+        /* SHOWN FIRST, THEN ONE YES (2026-12-26). The owner: "why would it be sending something without telling me what
+         * it's actually sending?" An email Avery wrote is words the person has not read yet, so it is shown, and one
+         * yes sends it. It goes without being shown only when the person has already seen it (ctx.sendNow) or the
+         * practice itself chose "on its own" for new emails; a setting nobody chose never sends unseen words. */
+        const onItsOwn = readAutonomy(emp).rules.new_email === "auto";
+        if (ctx.sendNow || (onItsOwn && !draftOnly)) {
           try {
             return { text: await mailbox.chatSendNow(org, mail), cards: [], queries: [] };
           } catch (err) {
@@ -2833,7 +2838,7 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     const yes = /^\s*(yes|yep|yeah|yup|ok(ay)?|sure|please do|do it|go ahead|go for it|confirmed?|approved?)\b[\s,.!]*(please|thanks|thank you)?[\s.!]*$/i.test(opts.text);
     const askedToSend = /Should I send it\?\s*$/.test(lastSaid.trim());
     const inviteAsked = askedToSend && /^Here is the invitation/.test(lastSaid.trim());
-    const sendWord = (yes && askedToSend && !inviteAsked) || /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send|approved?|go ahead|write it)\b/i.test(opts.text) || /\band send( it)?\s*[.!]*$/i.test(opts.text);
+    const sendWord = (yes && askedToSend && !inviteAsked) || /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send(\s+(it|that|this|them|the email|the draft|the message))?|approved?|go ahead|write it)(\s+(now|please|out|off|thanks|thank you))*[\s.!]*$/i.test(opts.text) || /\band send( it)?\s*[.!]*$/i.test(opts.text);
     /* THE PERSON'S OWN WORD ON AN INVITATION IS CARRIED OUT (2026-12-25)
      * "accept #1", three times, each answered "my accept step did not run, say it once more". Accepting or declining
      * invitations by number, and a yes to "Should I send it?" under a laid-out invitation, are read here from the
@@ -2855,10 +2860,9 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     /* ASKED TO SEND AN EMAIL, AVERY SENDS ONE (2026-12-26)
      * "can you send a email to <address> wishing her a happy holiday season" was answered "Sending a holiday greeting
      * now", and then "I sent it": no action had been chosen, so nothing went out, and the owner was told it had. A
-     * request that names an address and asks for an email is carried out from the person's words: written and sent
-     * (or laid out, for a draft or where the practice asks first). And an employee that says it is sending or has
+     * request that names an address and asks for an email is carried out from the person's words: written and shown,
+     * and sent on their yes (or at once where the practice chose that). And an employee that says it is sending or has
      * sent with no action chosen is asked again; if it still chooses none, the person is told nothing was sent. */
-    let askedEmail = false;
     if (myMail && !goAhead && idle() && !unread) {
       const address = opts.text.match(/[^\s<>"',;()]+@[^\s<>"',;()]+\.[a-z]{2,}/i)?.[0];
       // Only a plain ask to send, write or draft something TO that address ("send an email to a@b.com ..."), never a question about one.
@@ -2866,7 +2870,6 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
       const asks = !!address && !/^\s*(what|did|does|do|has|have|had|when|which|who|whose|where|why|how|show|is|are|was|were|any)\b/i.test(opts.text) && new RegExp(`\\b(send|write|draft|compose|shoot)\\b[^?]*\\bto\\s+\\S*${esc}|\\b(email|e-mail)\\s+${esc}`, "i").test(opts.text);
       if (address && asks) {
         decision = { ...decision, action: "write_email", plan: "", to: address, from: "", subject: "", message: opts.text };
-        askedEmail = true;
       } else if (/\b(sending|i(')?ve sent|i sent|i have sent|went out|is on its way)\b/i.test(decision.reply || "") && !/^\s*(what|did|have|has|when|which|who|where|show)\b/i.test(opts.text)) {
         console.warn(`[chat] ${emp.name}: said it was sending with no action chosen; asked again`);
         decision = await decide(`${base}\n\n(You answered that you are sending or have sent something, but you chose no action, so nothing went out. Choose the action that does it now: write_email for a new email, with the address in "to" and what it should say in "message". If you truly cannot, choose "none" and say plainly that nothing was sent and what you need.)`).catch(() => decision);
@@ -2898,8 +2901,6 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
       }
       if (decision.action === "write_email" && sendWord) sendNow = true;
     }
-    // "Send an email to ..." is the word to send; "draft an email to ..." is laid out first.
-    if (askedEmail && /\bsend\b/i.test(opts.text) && !/\bdraft\b/i.test(opts.text)) sendNow = true;
     const quick = (list?: string[]) => (!scheduled && list?.length ? [choicesCard(list)] : []);
     // Something new and lasting: saved to the Brain so nobody has to be told twice.
     let learned = "";

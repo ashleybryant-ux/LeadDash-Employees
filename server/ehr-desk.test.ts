@@ -399,9 +399,14 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(third.reply.content).toContain("I can't queue the email in this message");
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(1);
 
-    // Asked to send one (not only to draft it), it goes at once: the practice's rule for new emails is "on your own" unless they change it.
+    // Asked to send one, it is shown first and goes on one yes: words the person has not read are never sent unseen.
     next = { ...blank, action: "write_email", to: "dana@referrals.example", message: "Thank her for the referral." };
-    const fourth = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "Send an email to dana@referrals.example thanking her for the referral.", authorName: admin.name, userId: mine.id });
+    const shownFirst = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "Send an email to dana@referrals.example thanking her for the referral.", authorName: admin.name, userId: mine.id });
+    expect(shownFirst.reply.content).toContain("Here is the email, from sarah@maplecrest.example to dana@referrals.example.");
+    expect(shownFirst.reply.content).toContain("Should I send it?");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(1);
+    next = { ...blank, reply: "" };
+    const fourth = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "yes", authorName: admin.name, userId: mine.id });
     expect(fourth.reply.content).toContain("Sent to dana@referrals.example from sarah@maplecrest.example. It is in your Sent folder.");
     expect(fourth.reply.content).not.toContain("Should I send it?");
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(2);
@@ -522,7 +527,13 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     });
     const sentBefore = google.calls.filter((c) => c.url.includes("/messages/send")).length;
     const asked = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "can you send a email to priya@schools.example wishing her a happy holiday season", authorName: admin.name, userId: mine.id });
-    expect(asked.reply.content).toContain("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.");
+    // She sees the words first, and they are the email itself, never "sending it now".
+    expect(asked.reply.content).toContain("Here is the email, from sarah@maplecrest.example to priya@schools.example.");
+    expect(asked.reply.content).toContain("Happy holidays.");
+    expect(asked.reply.content).toContain("Should I send it?");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(sentBefore);
+    const askedYes = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "yes", authorName: admin.name, userId: mine.id });
+    expect(askedYes.reply.content).toContain("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.");
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(sentBefore + 1);
     // A question that names an address is a question.
     const q = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "did dana@referrals.example send me an email to confirm?", authorName: admin.name, userId: mine.id });
@@ -532,6 +543,15 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     const claim = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "wish the team well for me", authorName: admin.name, userId: mine.id });
     expect(claim.reply.content).toBe("Nothing was sent. Tell me the address it goes to and what it should say, and I will send it.");
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(sentBefore + 1);
+
+    // A practice that itself chose "on its own" for new emails gets that: sent at once, and shown.
+    await (await import("./employees/team")).saveAutonomy((await db.getEmployeeForOrg(avery.id, org.id))!, { new_email: "auto" });
+    (llm.generateJson as any).mockImplementation(async (opts: any) => (opts.schemaName === "chat_decision" ? { ...blank, action: "write_email", to: "priya@schools.example", message: "Say thanks." } : opts.schemaName === "new_email" ? { subject: "Thanks", body: "Hi Priya,\n\nThanks.\n\nSarah Chen" } : {}));
+    const ownBefore = google.calls.filter((c) => c.url.includes("/messages/send")).length;
+    const own = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "Send an email to priya@schools.example saying thanks.", authorName: admin.name, userId: mine.id });
+    expect(own.reply.content).toContain("Sent to priya@schools.example from sarah@maplecrest.example.");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(ownBefore + 1);
+    await (await import("./employees/team")).saveAutonomy((await db.getEmployeeForOrg(avery.id, org.id))!, { new_email: "ask" });
 
     // Disconnected: a practice is told to connect a mailbox, never sent to an Approvals page it cannot see.
     await inboxWork.disconnect(org.id);
