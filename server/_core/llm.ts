@@ -45,6 +45,10 @@ const plainSystem = (system: string) => system.split(CACHE_MARK).join("\n\n");
  */
 let gatewayCacheOffUntil = 0;
 let lastGateway: Record<string, unknown> = {};
+/** The provider's safety system declined the last request: nothing was written, or what was written was cut off. */
+const refused = () => lastGateway.finish === "refusal";
+/** Models that declined a structured request lately, and until when they are passed over. */
+const declinedUntil = new Map<string, number>();
 const notJson = (schema: string, n: number) => console.warn(`[ai] answer ${n} for ${schema} was not JSON: ${JSON.stringify(lastGateway)}`);
 export function gatewayMessages(system: string, prompt: string): GatewayMessage[] {
   const parts = system.split(CACHE_MARK);
@@ -58,7 +62,7 @@ export function gatewayMessages(system: string, prompt: string): GatewayMessage[
 /** The same messages with nothing marked, for a gateway that refused the mark. */
 const unmarked = (messages: GatewayMessage[]) => messages.map(({ cache_control: _c, ...m }) => m);
 /** For tests: forget a remembered refusal. */
-export function resetGatewayCache() { gatewayCacheOffUntil = 0; smallModelOffUntil = 0; }
+export function resetGatewayCache() { gatewayCacheOffUntil = 0; smallModelOffUntil = 0; declinedUntil.clear(); lastGateway = {}; }
 let smallModelOffUntil = 0;
 
 /** The system prompt as Anthropic blocks, with the cached part marked. */
@@ -127,7 +131,8 @@ async function callGateway(body: Record<string, unknown>, timeoutMs = 120_000) {
   const elsewhere = msg.parsed ? JSON.stringify(msg.parsed) : typeof msg.tool_calls?.[0]?.function?.arguments === "string" ? msg.tool_calls[0].function.arguments : "";
   const out = typeof content === "string" && content.trim() ? content : fromParts.trim() ? fromParts : elsewhere ? elsewhere : typeof content === "string" || Array.isArray(content) ? (typeof content === "string" ? content : fromParts) : null;
   // The shape of the last answer, never its words: why it stopped, how long it was, how it began and ended. Read when an answer cannot be parsed.
-  lastGateway = { model, finish: String(data?.choices?.[0]?.finish_reason ?? "?"), chars: out?.length ?? -1, begins: out ? out.trim().slice(0, 1) : "", ends: out ? out.trim().slice(-1) : "", parts: Array.isArray(content) ? content.map((p: any) => String(p?.type ?? "?")).join(",") : typeof content, tokens: Number(u.completion_tokens) || 0 };
+  const why = data?.choices?.[0]?.stop_details ?? data?.choices?.[0]?.message?.refusal ?? data?.stop_details ?? null;
+  lastGateway = { model, why: why ? JSON.stringify(why).slice(0, 240) : "", finish: String(data?.choices?.[0]?.finish_reason ?? "?"), chars: out?.length ?? -1, begins: out ? out.trim().slice(0, 1) : "", ends: out ? out.trim().slice(-1) : "", parts: Array.isArray(content) ? content.map((p: any) => String(p?.type ?? "?")).join(",") : typeof content, tokens: Number(u.completion_tokens) || 0 };
   if (out !== null) return out;
   throw new Error("AI gateway returned no text");
 }
@@ -209,13 +214,23 @@ export async function generateJson<T>(opts: {
     };
     if (small && Date.now() >= smallModelOffUntil) {
       try {
-        return await callGateway({ ...body, model: small }, opts.timeoutMs);
+        const got = await callGateway({ ...body, model: small }, opts.timeoutMs);
+        if (!refused()) return got;
       } catch (err) {
         smallModelOffUntil = Date.now() + 10 * 60_000;
         console.warn(`[ai] the small model (${small}) failed, using ${ENV.llmModel}: ${(err as Error).message.slice(0, 160)}`);
       }
     }
-    return callGateway(body, opts.timeoutMs);
+    // A model that declines is not asked again: the next one in line answers.
+    const line = Array.from(new Set([ENV.llmModel, "claude-sonnet-4-6", ENV.llmRefusalModel].filter(Boolean))).filter((m) => (declinedUntil.get(m) ?? 0) <= Date.now() || m === ENV.llmRefusalModel);
+    let got = "";
+    for (const model of line.length ? line : [ENV.llmModel]) {
+      got = await callGateway({ ...body, model }, opts.timeoutMs);
+      if (!refused()) return got;
+      declinedUntil.set(model, Date.now() + 10 * 60_000);
+      console.warn(`[ai] ${model} declined ${opts.schemaName} (${lastGateway.why || "no reason given"})`);
+    }
+    return got;
   };
   const first = opts.maxTokens ?? 4000;
   /* ============================================================
@@ -241,6 +256,11 @@ export async function generateJson<T>(opts: {
         reasoning_effort: ENV.chatEffort,
         response_format: { type: "json_schema", json_schema: { name: opts.schemaName, schema: opts.schema, strict: true } },
       }, Math.max(180_000, opts.timeoutMs ?? 0)));
+      // Declined by the provider's safety system: the same model declines again, so it is left alone for ten minutes.
+      if (parsed === undefined && refused()) {
+        gatewayReasoningOffUntil = Date.now() + 10 * 60_000;
+        console.warn(`[ai] ${ENV.llmReasonModel} declined ${opts.schemaName} (${lastGateway.why || "no reason given"}); answering on the next model`);
+      }
     } catch (err) {
       gatewayReasoningOffUntil = Date.now() + 10 * 60_000;
       console.warn(`[ai] reasoning on the gateway failed, answering without it: ${(err as Error).message.slice(0, 200)}`);
@@ -248,6 +268,8 @@ export async function generateJson<T>(opts: {
   }
   if (parsed === undefined) parsed = extractJson(await ask(first));
   if (parsed === undefined) notJson(opts.schemaName, 1);
+  // Every model declined: asking the same ones twice more only costs three times as much. The caller answers another way.
+  if (parsed === undefined && refused()) throw new Error("AI returned something that was not valid JSON (every model declined the request)");
   // Cut off before the JSON closed (the answer ran past the token limit): ask once more with room to finish.
   if (parsed === undefined) parsed = extractJson(await ask(Math.min(32_000, Math.max(first * 3, 4000))));
   if (parsed === undefined) notJson(opts.schemaName, 2);

@@ -45,6 +45,14 @@ export const ENV = {
    *   the gateway, under the same BAA. "off" keeps them on LLM_MODEL. A model the gateway refuses falls back to
    *   LLM_MODEL, so a wrong name here never stops the work.
    */
+  /**
+   * When a model declines to answer (2026-12-25). The server's log, read at last: every one of Avery's decisions
+   * that evening came back from claude-sonnet-5-5 with finish "refusal" and no text. That is the AI provider's own
+   * safety system declining the request, not a fault in the answer, and asking the same model again gets the same
+   * refusal. A refused request goes to the next model instead: LLM_MODEL, then claude-sonnet-4-6, then
+   * LLM_REFUSAL_MODEL if one is named (any model on the gateway, another provider's included).
+   */
+  llmRefusalModel: (process.env.LLM_REFUSAL_MODEL || "").trim(),
   llmCache: (process.env.LLM_CACHE || "on").toLowerCase() !== "off",
   llmSmallModel: (process.env.LLM_SMALL_MODEL ?? "claude-haiku-5-5").trim().toLowerCase() === "off" ? "" : (process.env.LLM_SMALL_MODEL || "claude-haiku-5-5").trim(),
   /**

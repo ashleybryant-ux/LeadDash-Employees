@@ -105,6 +105,49 @@ describe("AI request plumbing", () => {
     resetGatewayCache();
   });
 
+  it("moves to the next model when one declines, and does not ask a model that declined three times over", async () => {
+    const { resetGatewayCache } = await import("./_core/llm");
+    resetGatewayCache();
+    const was = { model: ENV.llmModel, next: ENV.llmRefusalModel };
+    try {
+      ENV.llmModel = "claude-sonnet-5-5";
+      const models: string[] = [];
+      // What the live server saw: 200, finish "refusal", no text.
+      vi.stubGlobal("fetch", vi.fn(async (_url: string, init: any) => {
+        const b = JSON.parse(init.body); models.push(b.model);
+        if (b.model === "claude-sonnet-5-5") return new Response(JSON.stringify({ choices: [{ finish_reason: "refusal", stop_details: { type: "refusal", category: "example" }, message: { content: "" } }], usage: { prompt_tokens: 9000, completion_tokens: 0 } }), { status: 200 });
+        return new Response(JSON.stringify({ choices: [{ finish_reason: "end_turn", message: { content: '{"action":"invite_answer"}' } }] }), { status: 200 });
+      }));
+      expect((await generateJson<{ action: string }>({ system: "s", prompt: "accept #1", schemaName: "chat_decision", schema: { type: "object" } })).action).toBe("invite_answer");
+      expect(models).toEqual(["claude-sonnet-5-5", "claude-sonnet-4-6"]);
+      // The model that declined is passed over for a while, so the next message costs one call, not two.
+      models.length = 0;
+      await generateJson<{ action: string }>({ system: "s", prompt: "accept #2", schemaName: "chat_decision", schema: { type: "object" } });
+      expect(models).toEqual(["claude-sonnet-4-6"]);
+
+      // Every model declines: one pass and then the caller is told, instead of three passes at full price.
+      resetGatewayCache();
+      models.length = 0;
+      vi.stubGlobal("fetch", vi.fn(async (_url: string, init: any) => { models.push(JSON.parse(init.body).model); return new Response(JSON.stringify({ choices: [{ finish_reason: "refusal", message: { content: "" } }] }), { status: 200 }); }));
+      await expect(generateJson({ system: "s", prompt: "accept #1", schemaName: "chat_decision", schema: { type: "object" } })).rejects.toThrow(/not valid JSON/);
+      expect(models).toEqual(["claude-sonnet-5-5", "claude-sonnet-4-6"]);
+
+      // A model named for refusals is the last in line.
+      resetGatewayCache();
+      ENV.llmRefusalModel = "gpt-6.1-sol";
+      models.length = 0;
+      vi.stubGlobal("fetch", vi.fn(async (_url: string, init: any) => {
+        const b = JSON.parse(init.body); models.push(b.model);
+        return b.model.startsWith("claude") ? new Response(JSON.stringify({ choices: [{ finish_reason: "refusal", message: { content: "" } }] }), { status: 200 }) : new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: '{"action":"none"}' } }] }), { status: 200 });
+      }));
+      expect((await generateJson<{ action: string }>({ system: "s", prompt: "p", schemaName: "chat_decision", schema: { type: "object" } })).action).toBe("none");
+      expect(models).toEqual(["claude-sonnet-5-5", "claude-sonnet-4-6", "gpt-6.1-sol"]);
+    } finally {
+      ENV.llmModel = was.model; ENV.llmRefusalModel = was.next;
+      resetGatewayCache();
+    }
+  });
+
   it("thinks a conversation decision through on the gateway when it carries client information, and still answers if the gateway refuses", async () => {
     const { resetGatewayReasoning } = await import("./_core/llm");
     process.env.LLM_REASONING_IN_TESTS = "1";
