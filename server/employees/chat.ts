@@ -330,6 +330,27 @@ function stepFields(d: Decision) {
     .join(", ");
 }
 
+/**
+ * Which invitations the person means: the numbers they gave ("#1", "2 and 4", "2 through 9"), every one for "all",
+ * or, for "it" or "that one", the first one the employee's last message named.
+ */
+export function invitesNamed(words: string, lastSaid: string, count: number): number[] {
+  const out = new Set<number>();
+  const w = words.toLowerCase();
+  for (const m of Array.from(w.matchAll(/#?(\d+)\s*(?:through|thru|to|-|\u2013)\s*#?(\d+)/g))) for (let n = Number(m[1]); n <= Math.min(Number(m[2]), 50); n++) out.add(n);
+  for (const m of Array.from(w.replace(/#?\d+\s*(?:through|thru|to|-|\u2013)\s*#?\d+/g, " ").matchAll(/#?(\d+)/g))) out.add(Number(m[1]));
+  if (!out.size && /\b(all|every|each|them)\b/.test(w)) for (let n = 1; n <= count; n++) out.add(n);
+  if (!out.size && (/\b(it|that|this|that one|this one)\b/.test(w) || !w.trim())) {
+    const first = lastSaid.match(/#(\d+)/);
+    if (first) out.add(Number(first[1]));
+    else if (count === 1) out.add(1);
+  }
+  return Array.from(out).filter((n) => n >= 1 && n <= Math.max(count, 0)).sort((a, b) => a - b);
+}
+
+/** A decision with nothing chosen and every field empty. */
+const NO_DECISION = { thinking: "", reply: "", action: "none", plan: "", focus: "", topic: "", platforms: [], count: 0, title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", teammate: "", choices: [], remember_topic: "", remember_fact: "", remember_category: "" };
+
 /** A step that sent, or tried to send, from the person's own mailbox or calendar: its result is the answer, word for word. */
 function sendResult(d: Decision, r: ActionResult) {
   if (["email_send", "inbox_send", "invite_send", "invite_answer"].includes(d.action ?? "")) return true;
@@ -2752,7 +2773,8 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     const base = `Conversation so far:\n${transcript(history.slice(0, -1))}\n\n${opts.authorName}: ${said}`;
     // A healthcare workspace's chats can hold client information, so they stay on the BAA-covered route.
     const clientInfo = brain.org?.orgType === "healthcare";
-    const decide = (prompt: string) => generateJson<Decision>({ system, prompt, schemaName: "chat_decision", schema: decisionSchema(emp.kind, actions), maxTokens: 3000, reason: true, clientInfo });
+    // A decision mended from an answer that was cut off can lack fields: every field has its empty value.
+    const decide = (prompt: string) => generateJson<Decision>({ system, prompt, schemaName: "chat_decision", schema: decisionSchema(emp.kind, actions), maxTokens: 3000, reason: true, clientInfo }).then((d) => ({ ...NO_DECISION, ...(d && typeof d === "object" ? d : {}) }) as Decision);
     /* ============================================================
      * AN ANSWER, EVEN WHEN THE DECISION COMES BACK MALFORMED (2026-11-14)
      * ------------------------------------------------------------
@@ -2767,7 +2789,7 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
      * ============================================================ */
     const sayPlainly = async (prompt: string) => {
       const { generateText } = await import("../_core/llm");
-      return generateText({ system: `${system}\n\nFor this message only: answer the person directly in plain sentences, no JSON and no code. Answer from what you already know and what your steps found, with the figures. Never say you cannot act "in this message". When they ask for an email, write it out: a line "To: " with the address, a line "Subject: ", then the email, then the one line "Should I send it?" and nothing after it. For anything else they asked to have done that is not done, say plainly that it is not done yet.`, prompt, maxTokens: 2500 });
+      return generateText({ system: `${system}\n\nFor this message only: answer the person directly in plain sentences, no JSON and no code. Answer from what you already know and what your steps found, with the figures. Never say you cannot act "in this message". When they ask for an email, write it out: a line "To: " with the address, a line "Subject: ", then the email, then the one line "Should I send it?" and nothing after it. Never ask the person to say something again, and never say a step "did not run". If they asked for something to be done and you cannot tell that it was, say in one line that it was not done and name the tab where they can do it themselves right now (Inbox, Calendar or Rules).`, prompt, maxTokens: 2500 });
     };
     const unreadable = (err: unknown) => err instanceof Error && /not valid JSON/i.test(err.message);
     // Jobs of 3 work hours or more ask first on a plan; "Go ahead" runs the job asked about, "Not now" drops it.
@@ -2793,7 +2815,7 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
        * out below; with nothing to send, the answer is written in plain sentences as before. */
       console.warn(`[chat] ${emp.name}: the decision could not be read; going on without one`);
       unread = true;
-      decision = { reply: "", action: "none", plan: "", focus: "", topic: "", platforms: [], title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", choices: [] } as Decision;
+      decision = { ...NO_DECISION } as Decision;
     }
     /* "I CAN'T DO THAT IN THIS MESSAGE" IS NEVER THE ANSWER (2026-12-25)
      * When a decision could not be read, the plain-sentence answer below was told it could not start an action,
@@ -2804,7 +2826,27 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     const mailbox = emp.kind === "inbox" ? await import("./inbox") : null;
     const myMail = Boolean(mailbox && (await mailbox.chatMail(opts.organizationId, opts.userId)));
     // The person's own word to send: "send it", "okay send", "approved", "go ahead", "write it".
-    const sendWord = /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send|approved?|go ahead|write it)\b/i.test(opts.text) || /\band send( it)?\s*[.!]*$/i.test(opts.text);
+    /* A plain "yes" answers the question that was asked (2026-12-25). Avery asked "Should I send it?", the owner said
+     * "yes", and was told to say "send it": only the word "send" counted. A yes to that question is the word to send. */
+    const lastSaid = [...history].reverse().find((m) => m.role === "employee")?.content ?? "";
+    const yes = /^\s*(yes|yep|yeah|yup|ok(ay)?|sure|please do|do it|go ahead|go for it|confirmed?|approved?)\b[\s,.!]*(please|thanks|thank you)?[\s.!]*$/i.test(opts.text);
+    const askedToSend = /Should I send it\?\s*$/.test(lastSaid.trim());
+    const inviteAsked = askedToSend && /^Here is the invitation/.test(lastSaid.trim());
+    const sendWord = (yes && askedToSend && !inviteAsked) || /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send|approved?|go ahead|write it)\b/i.test(opts.text) || /\band send( it)?\s*[.!]*$/i.test(opts.text);
+    /* THE PERSON'S OWN WORD ON AN INVITATION IS CARRIED OUT (2026-12-25)
+     * "accept #1", three times, each answered "my accept step did not run, say it once more". Accepting or declining
+     * invitations by number, and a yes to "Should I send it?" under a laid-out invitation, are read here from the
+     * person's words and done, whether or not the model's decision could be read. */
+    if (emp.kind === "inbox" && !goAhead && idle()) {
+      const pc = await import("./partnerCalendar");
+      if (pc.usable(opts.organizationId, opts.userId)) {
+        const said = opts.text.match(/^\s*(?:please\s+|ok(?:ay)?,?\s+|yes,?\s+)?(accept|decline|reject)\b(.*)$/i);
+        if (said) {
+          const which = invitesNamed(said[2], lastSaid, pc.listedCount(opts.organizationId));
+          if (which.length) decision = { ...decision, action: "invite_answer", plan: "", target: which.join(", "), notes: /accept/i.test(said[1]) ? "accepted" : "declined" };
+        } else if (yes && inviteAsked) decision = { ...decision, action: "invite_send", plan: "" };
+      }
+    }
     if (!unread && !goAhead && idle() && /\b(in|on) this (message|reply|turn)\b|\b(not|n't) (been |yet )?sent\b|\bnot sent yet\b|\bnothing (has been|was) sent\b|\bsend step\b|\bI(')?ll queue\b|"write it"|"send it" (once more|one more time|again)/i.test(decision.reply || "")) {
       console.warn(`[chat] ${emp.name}: said it could not act; asked again`);
       decision = await decide(`${base}\n\n(You can start any of your actions in this message. Any earlier line in this conversation that said you could not, or that told the person to ask again, was a fault, and it is fixed. Do what was asked now${myMail && sendWord ? ": choose write_email, with the address and everything the email should say taken from this conversation" : ""}.)`).catch(() => decision);

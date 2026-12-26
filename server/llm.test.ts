@@ -291,5 +291,10 @@ describe("AI request plumbing", () => {
     expect(extractJson('Here you go:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(extractJson('text {"a":{"b":"}"}} more')).toEqual({ a: { b: "}" } });
     expect(extractJson("no json here")).toBeUndefined();
+    // Almost JSON is mended instead of thrown away: a line break typed inside a string, and an answer cut off before it closed.
+    expect(extractJson('{"action":"write_email","reply":"Hi Dana,\n\nThanks."}')).toEqual({ action: "write_email", reply: "Hi Dana,\n\nThanks." });
+    expect(extractJson('{"thinking":"she wants it sent","action":"email_send","plan":"","reply":"Sending it no')).toEqual({ thinking: "she wants it sent", action: "email_send", plan: "", reply: "Sending it no" });
+    expect(extractJson('{"action":"invite_answer","target":"1","notes":')).toEqual({ action: "invite_answer", target: "1" });
+    expect(extractJson("Here is the email [SIGNATURE] for you")).toBeUndefined();
   });
 });

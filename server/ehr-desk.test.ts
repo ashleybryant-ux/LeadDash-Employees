@@ -490,6 +490,29 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(6);
     plain.mockRestore();
 
+    // "yes" to "Should I send it?" is the word to send, with the decision still unreadable.
+    const plain2 = vi.spyOn(llm, "generateText").mockImplementation(async () => "To: dana@referrals.example\nSubject: Thank you\n\nHi Dana,\n\nThank you for the referral.\n\nShould I send it?");
+    await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "draft a thank you to dana@referrals.example", authorName: admin.name, userId: mine.id });
+    const yesSend = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "yes", authorName: admin.name, userId: mine.id });
+    expect(yesSend.reply.content).toContain("Sent to dana@referrals.example from sarah@maplecrest.example.");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(7);
+
+    // Invitations by the person's own word, decision unreadable: "accept #1", "decline it", ranges and "all".
+    const chat = await import("./employees/chat");
+    expect(chat.invitesNamed(" #1", "", 9)).toEqual([1]);
+    expect(chat.invitesNamed(" #2 through #9", "", 9)).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(chat.invitesNamed(" 1, 3 and 5-6", "", 9)).toEqual([1, 3, 5, 6]);
+    expect(chat.invitesNamed(" all of them", "", 3)).toEqual([1, 2, 3]);
+    expect(chat.invitesNamed(" it", "Invitation #1 is not accepted yet. I suggest #2 through #9.", 9)).toEqual([1]);
+    expect(chat.invitesNamed(" #12", "", 9)).toEqual([]);
+    google.calls.length = 0;
+    const accepted = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "accept #1", authorName: admin.name, userId: mine.id });
+    expect(accepted.reply.content).toBe('Accepted: "Spring groups planning". The organizer has been told.');
+    const patched = google.calls.filter((c) => c.method === "PATCH");
+    expect(patched).toHaveLength(1);
+    expect(patched[0].body.attendees.find((a: any) => a.self).responseStatus).toBe("accepted");
+    plain2.mockRestore();
+
     // Disconnected: a practice is told to connect a mailbox, never sent to an Approvals page it cannot see.
     await inboxWork.disconnect(org.id);
     next = { ...blank, action: "write_email", to: "dana@referrals.example", message: "Thank her." };

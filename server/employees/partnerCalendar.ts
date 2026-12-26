@@ -458,6 +458,8 @@ export async function chatSchedule(orgId: number, ymd: string, days: number) {
 }
 
 export const forgetLaid = (orgId: number, userId: number) => void laidOut.delete(`${orgId}:${userId}`);
+/** How many invitations were last listed for this workspace's chat, so "accept all" names real ones. */
+export const listedCount = (orgId: number) => (listed.get(orgId) ?? []).length;
 
 /** Lays an invitation out in chat. It is checked like any other, and nothing is sent. */
 export async function chatLayOut(orgId: number, userId: number, input: { title: string; date: string; time: string; attendees: string; notes: string; zoom: boolean; minutes?: number }) {

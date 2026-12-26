@@ -121,7 +121,11 @@ async function callGateway(body: Record<string, unknown>, timeoutMs = 120_000) {
   if (data.request_id) console.log(`[ai] gateway request ${data.request_id} (${model})${read || wrote ? `, cache read ${read}, written ${wrote}` : ""}`);
   await recordTokens(String(data?.model || model), Math.max(0, (Number(u.prompt_tokens) || 0) - read - wrote), Number(u.completion_tokens) || 0, read, wrote);
   const content = data?.choices?.[0]?.message?.content;
-  const out = typeof content === "string" ? content : Array.isArray(content) ? content.map((p: any) => p?.text ?? "").join("") : null;
+  // The answer, wherever the gateway put it: plain text, parts, an already-parsed object, or a tool call's arguments.
+  const msg = data?.choices?.[0]?.message ?? {};
+  const fromParts = Array.isArray(content) ? content.map((p: any) => (typeof p?.text === "string" ? p.text : p?.json ? JSON.stringify(p.json) : p?.input ? JSON.stringify(p.input) : "")).join("") : "";
+  const elsewhere = msg.parsed ? JSON.stringify(msg.parsed) : typeof msg.tool_calls?.[0]?.function?.arguments === "string" ? msg.tool_calls[0].function.arguments : "";
+  const out = typeof content === "string" && content.trim() ? content : fromParts.trim() ? fromParts : elsewhere ? elsewhere : typeof content === "string" || Array.isArray(content) ? (typeof content === "string" ? content : fromParts) : null;
   // The shape of the last answer, never its words: why it stopped, how long it was, how it began and ended. Read when an answer cannot be parsed.
   lastGateway = { model, finish: String(data?.choices?.[0]?.finish_reason ?? "?"), chars: out?.length ?? -1, begins: out ? out.trim().slice(0, 1) : "", ends: out ? out.trim().slice(-1) : "", parts: Array.isArray(content) ? content.map((p: any) => String(p?.type ?? "?")).join(",") : typeof content, tokens: Number(u.completion_tokens) || 0 };
   if (out !== null) return out;
@@ -344,6 +348,54 @@ async function reasonJson<T>(opts: { system: string; prompt: string; schema: Jso
 }
 
 /** Finds the first complete JSON object or array in a string. */
+/**
+ * An object that is almost JSON, mended (2026-12-25). An employee's decision came back unreadable on every turn
+ * for a whole evening, and each one was thrown away and asked for again three times. Two faults a model makes
+ * can be mended without asking again: a line break typed inside a string, and an answer cut off before it closed
+ * (the fields that were finished are kept). Anything else still comes back as not readable.
+ */
+export function mendJson(text: string): unknown {
+  const start = text.indexOf("{");
+  if (start === -1) return undefined;
+  let out = "";
+  const stack: string[] = [];
+  let inString = false;
+  let escaped = false;
+  let lastComma = -1;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) { escaped = false; out += ch; continue; }
+      if (ch === "\\") { escaped = true; out += ch; continue; }
+      if (ch === '"') { inString = false; out += ch; continue; }
+      out += ch === "\n" ? "\\n" : ch === "\r" ? "" : ch === "\t" ? "\\t" : ch;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") stack.push(ch === "{" ? "}" : "]");
+    else if (ch === "}" || ch === "]") {
+      stack.pop();
+      out += ch;
+      if (!stack.length) break;
+      continue;
+    } else if (ch === "," && stack.length === 1) lastComma = out.length;
+    out += ch;
+  }
+  const close = (s: string, st: string[]) => s + st.slice().reverse().join("");
+  const tries = [close(inString ? out + '"' : out, stack)];
+  // Cut off part way through a field: keep what came before it.
+  if (lastComma > 0) tries.push(out.slice(0, lastComma) + "}");
+  for (const t of tries) {
+    try {
+      const v = JSON.parse(t);
+      if (v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length) return v;
+    } catch {
+      /* try the next */
+    }
+  }
+  return undefined;
+}
+
 export function extractJson(text: string): unknown {
   const tagged = text.match(/<json>([\s\S]*?)<\/json>/i);
   const candidates = [tagged?.[1], text];
@@ -384,7 +436,7 @@ export function extractJson(text: string): unknown {
       }
     }
   }
-  return undefined;
+  return mendJson(text);
 }
 
 export type SearchResult<T> = {
