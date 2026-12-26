@@ -21,7 +21,7 @@ import * as db from "./db";
  * when they press Send invitation. Nothing else leaves.
  */
 
-const NAMES = ["mail", "mailConnect", "mailFinish", "mailDisconnect", "mailOpen", "mailSend", "mailSaveReply", "mailSkip", "mailMoveBack", "mailRead", "mailCompose", "mailRules", "outlookConnect", "outlookFinish", "outlookDisconnect", "cal", "calRespond", "calDraft", "calInvite", "calRules"] as const;
+const NAMES = ["mail", "mailConnect", "mailFinish", "mailDisconnect", "mailOpen", "mailSend", "mailSaveReply", "mailDraft", "mailSkip", "mailMoveBack", "mailRead", "mailCompose", "mailRules", "outlookConnect", "outlookFinish", "outlookDisconnect", "cal", "calRespond", "calDraft", "calInvite", "calRules"] as const;
 export const DESK_CALLS = new Set<string>(NAMES);
 
 type Who = { orgId: number; user: { id: number; email: string | null; name?: string | null }; name: string; tz: string };
@@ -146,6 +146,7 @@ export async function deskCall(w: Who, name: string, i: Record<string, unknown>)
       inbox.saveReply(w.orgId, int(i.id), String(i.text ?? ""));
       return inbox.open(w.orgId, int(i.id));
     }
+    if (name === "mailDraft") return await inbox.draftReply(w.orgId, int(i.id));
     if (name === "mailSkip") {
       inbox.skip(w.orgId, int(i.id));
       return await mailView(w);
