@@ -49,6 +49,13 @@ let lastGateway: Record<string, unknown> = {};
 const refused = () => lastGateway.finish === "refusal";
 /** Models that declined a structured request lately, and until when they are passed over. */
 const declinedUntil = new Map<string, number>();
+/**
+ * The live log, 2026-12-26: the reasoning model declined every chat_decision, with no reason given, while the next
+ * model answered the same request. Turning reasoning off for ten minutes meant one paid, declined try every ten
+ * minutes, and switched it off for kinds of request it had never declined. A decline is now remembered for that kind
+ * of request alone, for a day, so chat goes straight to the model that answers and other work keeps its thinking.
+ */
+const reasonDeclinedUntil = new Map<string, number>();
 const notJson = (schema: string, n: number) => console.warn(`[ai] answer ${n} for ${schema} was not JSON: ${JSON.stringify(lastGateway)}`);
 export function gatewayMessages(system: string, prompt: string): GatewayMessage[] {
   const parts = system.split(CACHE_MARK);
@@ -62,7 +69,7 @@ export function gatewayMessages(system: string, prompt: string): GatewayMessage[
 /** The same messages with nothing marked, for a gateway that refused the mark. */
 const unmarked = (messages: GatewayMessage[]) => messages.map(({ cache_control: _c, ...m }) => m);
 /** For tests: forget a remembered refusal. */
-export function resetGatewayCache() { gatewayCacheOffUntil = 0; smallModelOffUntil = 0; declinedUntil.clear(); lastGateway = {}; }
+export function resetGatewayCache() { gatewayCacheOffUntil = 0; smallModelOffUntil = 0; declinedUntil.clear(); reasonDeclinedUntil.clear(); lastGateway = {}; }
 let smallModelOffUntil = 0;
 
 /** The system prompt as Anthropic blocks, with the cached part marked. */
@@ -247,7 +254,7 @@ export async function generateJson<T>(opts: {
    * minutes so every message does not pay for a failed try.
    * ============================================================ */
   let parsed: unknown;
-  if (opts.reason && gatewayReasoningReady()) {
+  if (opts.reason && gatewayReasoningReady() && (reasonDeclinedUntil.get(opts.schemaName) ?? 0) <= Date.now()) {
     try {
       parsed = extractJson(await callGateway({
         model: ENV.llmReasonModel,
@@ -256,9 +263,9 @@ export async function generateJson<T>(opts: {
         reasoning_effort: ENV.chatEffort,
         response_format: { type: "json_schema", json_schema: { name: opts.schemaName, schema: opts.schema, strict: true } },
       }, Math.max(180_000, opts.timeoutMs ?? 0)));
-      // Declined by the provider's safety system: the same model declines again, so it is left alone for ten minutes.
+      // Declined by the provider's safety system: the same model declines this kind of request again, so it is left alone for a day.
       if (parsed === undefined && refused()) {
-        gatewayReasoningOffUntil = Date.now() + 10 * 60_000;
+        reasonDeclinedUntil.set(opts.schemaName, Date.now() + 24 * 60 * 60_000);
         console.warn(`[ai] ${ENV.llmReasonModel} declined ${opts.schemaName} (${lastGateway.why || "no reason given"}); answering on the next model`);
       }
     } catch (err) {

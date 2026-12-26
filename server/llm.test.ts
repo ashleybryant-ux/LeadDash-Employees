@@ -180,6 +180,26 @@ describe("AI request plumbing", () => {
       await generateJson<{ reply: string }>({ system: "s", prompt: "p", schemaName: "chat_decision", schema: { type: "object" }, reason: true, clientInfo: true });
       expect(bodies.map((b) => b.model)).toEqual(["claude-sonnet-4-6"]);
 
+      // Declined (the live log, 2026-12-26): that kind of request skips the reasoning model from then on, and other kinds keep it.
+      resetGatewayReasoning();
+      (await import("./_core/llm")).resetGatewayCache();
+      bodies.length = 0;
+      const declines = vi.fn(async (_url: string, init: any) => {
+        const b = JSON.parse(init.body); bodies.push(b);
+        if (b.reasoning_effort && b.response_format?.json_schema?.name === "chat_decision") return new Response(JSON.stringify({ choices: [{ finish_reason: "refusal", message: { content: "" } }] }), { status: 200 });
+        return new Response(JSON.stringify({ choices: [{ message: { content: '{"reply":"Answered."}' } }] }), { status: 200 });
+      });
+      vi.stubGlobal("fetch", declines);
+      await generateJson<{ reply: string }>({ system: "s", prompt: "p", schemaName: "chat_decision", schema: { type: "object" }, reason: true, clientInfo: true });
+      expect(bodies.map((b) => b.model)).toEqual(["claude-sonnet-5-5", "claude-sonnet-4-6"]);
+      bodies.length = 0;
+      await generateJson<{ reply: string }>({ system: "s", prompt: "p", schemaName: "chat_decision", schema: { type: "object" }, reason: true, clientInfo: true });
+      expect(bodies.map((b) => b.model)).toEqual(["claude-sonnet-4-6"]);
+      bodies.length = 0;
+      await generateJson<{ reply: string }>({ system: "s", prompt: "p", schemaName: "forecast_read", schema: { type: "object" }, reason: true, clientInfo: true });
+      expect(bodies.map((b) => b.model)).toEqual(["claude-sonnet-5-5"]);
+      (await import("./_core/llm")).resetGatewayCache();
+
       // A draft (no reasoning asked for) is unchanged.
       resetGatewayReasoning();
       bodies.length = 0;
