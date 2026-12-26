@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import * as db from "../db";
 import type { AIEmployee, ChatFile, ChatMessage, OutboundItem } from "../../drizzle/schema";
-import { generateJson, generateText, type JsonSchema } from "../_core/llm";
+import { CACHE_MARK, generateJson, generateText, type JsonSchema } from "../_core/llm";
 import * as tasks from "./tasks";
 import * as apply from "./apply";
 import * as pages from "./pages";
@@ -2716,14 +2716,16 @@ export async function sendChatMessage(opts: {
     const { system, brain } = await tasks.systemPromptAbout(
       emp,
       `${pasted ? pasted.words : opts.text} ${sent.map((f) => f.name).join(" ")}`,
-      `You are chatting with ${opts.authorName}.${joined ? ` They are answering ${joined.name || joined.email}, who can read this reply too.` : ""} Answer questions about your work directly and briefly.
-Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "tomorrow" or "Friday" into exact dates.
-Work it out before you act: in "thinking", say what they want and what you know, then choose. When the message asks you to do your job now, choose the matching action and fill its fields. Otherwise choose "none" and answer in "reply".
+      /* The part that is the same from one message to the next (how to decide, how to talk, the actions) comes first,
+       * before the cache mark, so it is billed at a fraction after the first call. Who is asking, the time, the facts and
+       * the files change with every message and come after it (2026-12-25). */
+      `Work it out before you act: in "thinking", say what they want and what you know, then choose. When the message asks you to do your job now, choose the matching action and fill its fields. Otherwise choose "none" and answer in "reply".
 Fill every field; use "" or [] for fields the action does not use.
-Never ask the person for a password or login in chat; sign-ins are saved on Integrations.${taggedFacts}${await connectedFacts(emp)}${emp.kind === "inbox" ? await (await import("./inbox")).inboxFactsFor(emp.organizationId, opts.userId) : ""}${emp.kind === "inbox" ? await (await import("./partnerCalendar")).chatFacts(emp.organizationId, opts.userId) : ""}${historyFacts(emp.organizationId)}${await webFacts(emp)}${await bidprimeFacts(emp)}${await applyFacts(emp)}${await leadershipFacts(emp)}${await teamFacts(emp)}
-${scheduled ? "This message comes from a scheduled task: never ask a question and leave choices empty; do the job." : `${TALK}${talkFor(emp)}\n${REMEMBER}`}${opts.spoken ? `\n${ONE_ON_ONE}` : ""}${filesText(files)}
+Never ask the person for a password or login in chat; sign-ins are saved on Integrations.
+${scheduled ? "This message comes from a scheduled task: never ask a question and leave choices empty; do the job." : `${TALK}${talkFor(emp)}\n${REMEMBER}`}${opts.spoken ? `\n${ONE_ON_ONE}` : ""}
 Actions you can take:
-${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}`
+${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}${CACHE_MARK}You are chatting with ${opts.authorName}.${joined ? ` They are answering ${joined.name || joined.email}, who can read this reply too.` : ""} Answer questions about your work directly and briefly.
+Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "tomorrow" or "Friday" into exact dates.${taggedFacts}${await connectedFacts(emp)}${emp.kind === "inbox" ? await (await import("./inbox")).inboxFactsFor(emp.organizationId, opts.userId) : ""}${emp.kind === "inbox" ? await (await import("./partnerCalendar")).chatFacts(emp.organizationId, opts.userId) : ""}${historyFacts(emp.organizationId)}${await webFacts(emp)}${await bidprimeFacts(emp)}${await applyFacts(emp)}${await leadershipFacts(emp)}${await teamFacts(emp)}${filesText(files)}`
     );
     const base = `Conversation so far:\n${transcript(history.slice(0, -1))}\n\n${opts.authorName}: ${said}`;
     // A healthcare workspace's chats can hold client information, so they stay on the BAA-covered route.

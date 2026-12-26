@@ -25,7 +25,7 @@ export class AiNotConfiguredError extends TRPCError {
 
 export type JsonSchema = Record<string, unknown>;
 
-type GatewayMessage = { role: "system" | "user" | "assistant"; content: string };
+type GatewayMessage = { role: "system" | "user" | "assistant"; content: string; cache_control?: { type: "ephemeral" } };
 
 /**
  * Prompt caching: everything before this mark in a system prompt (the handbook,
@@ -36,6 +36,29 @@ type GatewayMessage = { role: "system" | "user" | "assistant"; content: string }
  */
 export const CACHE_MARK = "\n\n<<cache>>\n\n";
 const plainSystem = (system: string) => system.split(CACHE_MARK).join("\n\n");
+/**
+ * The same split for the gateway (2026-12-25). Claude there caches only what is marked: cache_control on the
+ * system message (AssemblyAI's documented shape, one system message). So everything before the last mark is the
+ * system message, marked; what changes with each message (who is asking, the time, the facts, the passages) leads
+ * the user message instead, where it costs the same and breaks no cache. Other providers ignore the mark.
+ * A prompt with no mark, or caching turned off or refused, goes as it always did.
+ */
+let gatewayCacheOffUntil = 0;
+export function gatewayMessages(system: string, prompt: string): GatewayMessage[] {
+  const parts = system.split(CACHE_MARK);
+  if (!ENV.llmCache || parts.length < 2 || Date.now() < gatewayCacheOffUntil) return [{ role: "system", content: plainSystem(system) }, { role: "user", content: prompt }];
+  const changing = parts[parts.length - 1].trim();
+  return [
+    { role: "system", content: parts.slice(0, -1).join("\n\n"), cache_control: { type: "ephemeral" } },
+    { role: "user", content: changing ? `${changing}\n\n${prompt}` : prompt },
+  ];
+}
+/** The same messages with nothing marked, for a gateway that refused the mark. */
+const unmarked = (messages: GatewayMessage[]) => messages.map(({ cache_control: _c, ...m }) => m);
+/** For tests: forget a remembered refusal. */
+export function resetGatewayCache() { gatewayCacheOffUntil = 0; smallModelOffUntil = 0; }
+let smallModelOffUntil = 0;
+
 /** The system prompt as Anthropic blocks, with the cached part marked. */
 export function cachedSystem(system: string): string | { type: "text"; text: string; cache_control?: { type: "ephemeral" } }[] {
   const i = system.indexOf(CACHE_MARK);
@@ -66,21 +89,35 @@ async function callGateway(body: Record<string, unknown>, timeoutMs = 120_000) {
     const { temperature: _t, ...rest } = b;
     return rest;
   };
-  let res = await send(noTemperature.has(ENV.llmModel) ? withoutTemp(body) : body);
+  const model = String(body.model || ENV.llmModel);
+  const marked = Array.isArray(body.messages) && (body.messages as GatewayMessage[]).some((m) => m.cache_control);
+  let res = await send(noTemperature.has(model) ? withoutTemp(body) : body);
   let text = await res.text();
-  if (!res.ok && res.status === 400 && /temperature/i.test(text) && "temperature" in body && !noTemperature.has(ENV.llmModel)) {
-    noTemperature.add(ENV.llmModel);
-    console.warn(`[ai] ${ENV.llmModel} does not take a temperature; sending without it from now on`);
+  if (!res.ok && res.status === 400 && /temperature/i.test(text) && "temperature" in body && !noTemperature.has(model)) {
+    noTemperature.add(model);
+    console.warn(`[ai] ${model} does not take a temperature; sending without it from now on`);
     res = await send(withoutTemp(body));
+    text = await res.text();
+  }
+  // A gateway or model that will not take the cache mark: sent again without it, and left off for ten minutes.
+  if (!res.ok && res.status === 400 && marked && /cache/i.test(text)) {
+    gatewayCacheOffUntil = Date.now() + 10 * 60_000;
+    console.warn(`[ai] the gateway refused the cache mark, sending without it: ${text.slice(0, 160)}`);
+    const plain = { ...body, messages: unmarked(body.messages as GatewayMessage[]) };
+    res = await send(noTemperature.has(model) ? withoutTemp(plain) : plain);
     text = await res.text();
   }
   if (!res.ok) {
     throw new Error(`AI gateway error ${res.status}: ${text.slice(0, 300)}`);
   }
   const data = JSON.parse(text);
-  if (data.request_id) console.log(`[ai] gateway request ${data.request_id} (${ENV.llmModel})`);
   const u = data?.usage ?? {};
-  await recordTokens(String(data?.model || ENV.llmModel), Number(u.prompt_tokens) || 0, Number(u.completion_tokens) || 0);
+  // What was read from the cache and what was written to it, so the saving shows in the log and in Usage.
+  const d = u.prompt_tokens_details ?? {};
+  const read = Number(d.cached_tokens) || 0;
+  const wrote = (Number(d.cache_creation?.ephemeral_5m_input_tokens) || 0) + (Number(d.cache_creation?.ephemeral_1h_input_tokens) || 0);
+  if (data.request_id) console.log(`[ai] gateway request ${data.request_id} (${model})${read || wrote ? `, cache read ${read}, written ${wrote}` : ""}`);
+  await recordTokens(String(data?.model || model), Math.max(0, (Number(u.prompt_tokens) || 0) - read - wrote), Number(u.completion_tokens) || 0, read, wrote);
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content === "string") return content;
   if (Array.isArray(content)) return content.map((p: any) => p?.text ?? "").join("");
@@ -95,10 +132,7 @@ export async function generateText(opts: {
   temperature?: number;
   timeoutMs?: number;
 }): Promise<string> {
-  const messages: GatewayMessage[] = [
-    { role: "system", content: plainSystem(opts.system) },
-    { role: "user", content: opts.prompt },
-  ];
+  const messages: GatewayMessage[] = gatewayMessages(opts.system, opts.prompt);
   const out = await callGateway(
     {
       messages,
@@ -150,23 +184,31 @@ export async function generateJson<T>(opts: {
     }
   }
   if (opts.quickOnly) throw new AiNotConfiguredError("The small AI model is not set up on the server, so this cannot run.");
-  const messages: GatewayMessage[] = [
-    { role: "system", content: plainSystem(opts.system) },
-    { role: "user", content: opts.prompt },
-  ];
-  const ask = (maxTokens: number) =>
-    callGateway(
-      {
-        messages,
-        max_tokens: maxTokens,
-        temperature: opts.temperature ?? 0.4,
-        response_format: {
-          type: "json_schema",
-          json_schema: { name: opts.schemaName, schema: opts.schema, strict: true },
-        },
+  const messages: GatewayMessage[] = gatewayMessages(opts.system, opts.prompt);
+  /* A small routine job (opts.quick) that could not use the direct small-model route, because it carries client
+   * information or that route is off, runs on the gateway's small model instead of the writing model. When the
+   * gateway refuses that model, the writing model does the job, and the small one is left alone for ten minutes. */
+  const small = opts.quick && ENV.llmSmallModel && ENV.llmSmallModel !== ENV.llmModel ? ENV.llmSmallModel : "";
+  const ask = async (maxTokens: number) => {
+    const body = {
+      messages,
+      max_tokens: maxTokens,
+      temperature: opts.temperature ?? 0.4,
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: opts.schemaName, schema: opts.schema, strict: true },
       },
-      opts.timeoutMs
-    );
+    };
+    if (small && Date.now() >= smallModelOffUntil) {
+      try {
+        return await callGateway({ ...body, model: small }, opts.timeoutMs);
+      } catch (err) {
+        smallModelOffUntil = Date.now() + 10 * 60_000;
+        console.warn(`[ai] the small model (${small}) failed, using ${ENV.llmModel}: ${(err as Error).message.slice(0, 160)}`);
+      }
+    }
+    return callGateway(body, opts.timeoutMs);
+  };
   const first = opts.maxTokens ?? 4000;
   /* ============================================================
    * THINKING ON THE BAA ROUTE (2026-11-14)

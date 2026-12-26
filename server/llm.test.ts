@@ -36,6 +36,75 @@ describe("AI request plumbing", () => {
     expect(body.response_format.type).toBe("json_schema");
   });
 
+  it("marks the unchanging part of the instructions to be cached on the gateway, and sends without the mark if it is refused", async () => {
+    const { CACHE_MARK, gatewayMessages, resetGatewayCache } = await import("./_core/llm");
+    resetGatewayCache();
+    const system = `HANDBOOK and rules${CACHE_MARK}# The task in front of you\nHow to decide, the actions${CACHE_MARK}You are chatting with Sarah. Right now it is 9:00.`;
+    // One system message, marked, holding everything that stays the same; what changes leads the user message.
+    expect(gatewayMessages(system, "Sarah: hello")).toEqual([
+      { role: "system", content: "HANDBOOK and rules\n\n# The task in front of you\nHow to decide, the actions", cache_control: { type: "ephemeral" } },
+      { role: "user", content: "You are chatting with Sarah. Right now it is 9:00.\n\nSarah: hello" },
+    ]);
+    // No mark: sent as it always was.
+    expect(gatewayMessages("plain", "p")).toEqual([{ role: "system", content: "plain" }, { role: "user", content: "p" }]);
+
+    const bodies: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: any) => {
+      bodies.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ request_id: "r2", choices: [{ message: { content: '{"reply":"ok"}' } }], usage: { prompt_tokens: 10000, completion_tokens: 50, prompt_tokens_details: { cached_tokens: 9000, cache_creation: { ephemeral_5m_input_tokens: 0 } } } }), { status: 200 });
+    }));
+    await generateJson<{ reply: string }>({ system, prompt: "Sarah: hello", schemaName: "x", schema: { type: "object" } });
+    expect(bodies[0].messages[0].cache_control).toEqual({ type: "ephemeral" });
+    expect(bodies[0].messages[1].content).toContain("Right now it is 9:00.");
+
+    // A gateway that refuses the mark: the same request goes again with nothing marked, and nothing is lost from it.
+    bodies.length = 0;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: any) => {
+      const b = JSON.parse(init.body); bodies.push(b);
+      if (b.messages.some((m: any) => m.cache_control)) return new Response("cache_control is not supported", { status: 400 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"reply":"ok"}' } }] }), { status: 200 });
+    }));
+    expect((await generateJson<{ reply: string }>({ system, prompt: "Sarah: hello", schemaName: "x", schema: { type: "object" } })).reply).toBe("ok");
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1].messages.some((m: any) => m.cache_control)).toBe(false);
+    expect(bodies[1].messages[0].content).toContain("HANDBOOK and rules");
+    expect(bodies[1].messages[1].content).toContain("Right now it is 9:00.");
+    // It is left off for a while, so the next message does not pay for a refused try.
+    bodies.length = 0;
+    await generateJson<{ reply: string }>({ system, prompt: "Sarah: again", schemaName: "x", schema: { type: "object" } });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0].messages[0].cache_control).toBeUndefined();
+    expect(bodies[0].messages[0].content).toContain("You are chatting with Sarah.");
+    resetGatewayCache();
+  });
+
+  it("runs a small routine job on the gateway's small model, and on the writing model when that one is refused", async () => {
+    const { resetGatewayCache } = await import("./_core/llm");
+    resetGatewayCache();
+    const bodies: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: any) => { bodies.push(JSON.parse(init.body)); return new Response(JSON.stringify({ choices: [{ message: { content: '{"kind":"newsletter"}' } }] }), { status: 200 }); }));
+    await generateJson<{ kind: string }>({ system: "sort", prompt: "an email", schemaName: "inbox_sort", schema: { type: "object" }, quick: true, clientInfo: true });
+    expect(bodies.map((b) => b.model)).toEqual(["claude-haiku-5-5"]);
+    // Writing that is not marked small stays on the writing model.
+    bodies.length = 0;
+    await generateJson<{ kind: string }>({ system: "write", prompt: "an email", schemaName: "new_email", schema: { type: "object" }, clientInfo: true });
+    expect(bodies.map((b) => b.model)).toEqual(["claude-sonnet-4-6"]);
+
+    bodies.length = 0;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: any) => {
+      const b = JSON.parse(init.body); bodies.push(b);
+      if (b.model === "claude-haiku-5-5") return new Response("model not found", { status: 404 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"kind":"person"}' } }] }), { status: 200 });
+    }));
+    expect((await generateJson<{ kind: string }>({ system: "sort", prompt: "an email", schemaName: "inbox_sort", schema: { type: "object" }, quick: true, clientInfo: true })).kind).toBe("person");
+    expect(bodies.map((b) => b.model)).toEqual(["claude-haiku-5-5", "claude-sonnet-4-6"]);
+    // The refused model is not tried again right away.
+    bodies.length = 0;
+    await generateJson<{ kind: string }>({ system: "sort", prompt: "an email", schemaName: "inbox_sort", schema: { type: "object" }, quick: true, clientInfo: true });
+    expect(bodies.map((b) => b.model)).toEqual(["claude-sonnet-4-6"]);
+    resetGatewayCache();
+  });
+
   it("thinks a conversation decision through on the gateway when it carries client information, and still answers if the gateway refuses", async () => {
     const { resetGatewayReasoning } = await import("./_core/llm");
     process.env.LLM_REASONING_IN_TESTS = "1";

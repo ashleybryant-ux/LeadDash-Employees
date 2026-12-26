@@ -36,6 +36,18 @@ export const ENV = {
   llmGatewayUrl: process.env.LLM_GATEWAY_URL || "https://llm-gateway.assemblyai.com/v1/chat/completions",
   llmModel: process.env.LLM_MODEL || "claude-sonnet-4-6",
   /**
+   * What it costs to run the employees (2026-12-25). The owner, reading the bill: "the most expensive models are
+   * being used to do simple stuff." Input was 88% of the cost, and every message sent the same instructions again
+   * at full price. Two settings:
+   * - LLM_CACHE (on unless "off"): the part of an employee's instructions that is the same from one message to the
+   *   next is marked to be cached on the gateway, so it is billed at a fraction after the first call.
+   * - LLM_SMALL_MODEL: small routine jobs (sorting one email, reading an invitation) run on this smaller model on
+   *   the gateway, under the same BAA. "off" keeps them on LLM_MODEL. A model the gateway refuses falls back to
+   *   LLM_MODEL, so a wrong name here never stops the work.
+   */
+  llmCache: (process.env.LLM_CACHE || "on").toLowerCase() !== "off",
+  llmSmallModel: (process.env.LLM_SMALL_MODEL ?? "claude-haiku-5-5").trim().toLowerCase() === "off" ? "" : (process.env.LLM_SMALL_MODEL || "claude-haiku-5-5").trim(),
+  /**
    * Thinking for chats that carry client information (2026-11-14). Those chats
    * may not use the direct reasoning route until that provider's BAA is signed,
    * so a practice's employees answered without thinking the request through.
