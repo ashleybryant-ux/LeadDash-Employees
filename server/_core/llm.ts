@@ -44,6 +44,8 @@ const plainSystem = (system: string) => system.split(CACHE_MARK).join("\n\n");
  * A prompt with no mark, or caching turned off or refused, goes as it always did.
  */
 let gatewayCacheOffUntil = 0;
+let lastGateway: Record<string, unknown> = {};
+const notJson = (schema: string, n: number) => console.warn(`[ai] answer ${n} for ${schema} was not JSON: ${JSON.stringify(lastGateway)}`);
 export function gatewayMessages(system: string, prompt: string): GatewayMessage[] {
   const parts = system.split(CACHE_MARK);
   if (!ENV.llmCache || parts.length < 2 || Date.now() < gatewayCacheOffUntil) return [{ role: "system", content: plainSystem(system) }, { role: "user", content: prompt }];
@@ -119,8 +121,10 @@ async function callGateway(body: Record<string, unknown>, timeoutMs = 120_000) {
   if (data.request_id) console.log(`[ai] gateway request ${data.request_id} (${model})${read || wrote ? `, cache read ${read}, written ${wrote}` : ""}`);
   await recordTokens(String(data?.model || model), Math.max(0, (Number(u.prompt_tokens) || 0) - read - wrote), Number(u.completion_tokens) || 0, read, wrote);
   const content = data?.choices?.[0]?.message?.content;
-  if (typeof content === "string") return content;
-  if (Array.isArray(content)) return content.map((p: any) => p?.text ?? "").join("");
+  const out = typeof content === "string" ? content : Array.isArray(content) ? content.map((p: any) => p?.text ?? "").join("") : null;
+  // The shape of the last answer, never its words: why it stopped, how long it was, how it began and ended. Read when an answer cannot be parsed.
+  lastGateway = { model, finish: String(data?.choices?.[0]?.finish_reason ?? "?"), chars: out?.length ?? -1, begins: out ? out.trim().slice(0, 1) : "", ends: out ? out.trim().slice(-1) : "", parts: Array.isArray(content) ? content.map((p: any) => String(p?.type ?? "?")).join(",") : typeof content, tokens: Number(u.completion_tokens) || 0 };
+  if (out !== null) return out;
   throw new Error("AI gateway returned no text");
 }
 
@@ -239,8 +243,10 @@ export async function generateJson<T>(opts: {
     }
   }
   if (parsed === undefined) parsed = extractJson(await ask(first));
+  if (parsed === undefined) notJson(opts.schemaName, 1);
   // Cut off before the JSON closed (the answer ran past the token limit): ask once more with room to finish.
   if (parsed === undefined) parsed = extractJson(await ask(Math.min(32_000, Math.max(first * 3, 4000))));
+  if (parsed === undefined) notJson(opts.schemaName, 2);
   // Still not JSON (2026-11-14: Harper, after reading a long forecast, answered in prose and the person
   // was shown "not valid JSON"). Asked once more, told plainly what shape the answer has to be.
   if (parsed === undefined) {

@@ -465,6 +465,31 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     // Nothing more is decided after a send, so nothing is sent twice.
     expect(n).toBe(2);
 
+    /* What the server's log showed that night: every decision "could not be read", so each turn was answered in plain
+     * sentences and nothing after the decision ever ran. Asked for an email, the plain answer writes it out; "send it"
+     * then sends exactly that, with nothing asked of the model. */
+    (llm.generateJson as any).mockImplementation(async (opts: any) => {
+      if (opts.schemaName === "chat_decision") throw new Error("AI returned something that was not valid JSON");
+      throw new Error("no model call is needed to send what is already written");
+    });
+    const plain = vi.spyOn(llm, "generateText").mockImplementation(async () => "To: priya@schools.example\nSubject: Happy holidays, Priya\n\nHi Priya,\n\nHappy holidays. Wishing you a restful end to 2026.\n\nThank you for all the work this year.\n\nShould I send it?");
+    const drafted = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "draft a holiday email to priya@schools.example", authorName: admin.name, userId: mine.id });
+    expect(drafted.reply.content).toContain("Should I send it?");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(5);
+    plain.mockClear();
+    const unread = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "send it", authorName: admin.name, userId: mine.id });
+    expect(unread.reply.content).toBe("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.\n\nSubject: Happy holidays, Priya\n\nHi Priya,\n\nHappy holidays. Wishing you a restful end to 2026.\n\nThank you for all the work this year.");
+    expect(plain).not.toHaveBeenCalled();
+    const gone = google.calls.filter((c) => c.url.includes("/messages/send"));
+    expect(gone).toHaveLength(6);
+    const rawOut = Buffer.from(gone[5].body.raw, "base64url").toString("utf8");
+    expect(rawOut).toContain("Thank you for all the work this year.");
+    expect(rawOut).not.toContain("Should I send it?");
+    // Said again, it is not sent again: the plain answer speaks, and nothing leaves.
+    await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "send it", authorName: admin.name, userId: mine.id });
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(6);
+    plain.mockRestore();
+
     // Disconnected: a practice is told to connect a mailbox, never sent to an Approvals page it cannot see.
     await inboxWork.disconnect(org.id);
     next = { ...blank, action: "write_email", to: "dana@referrals.example", message: "Thank her." };

@@ -336,6 +336,17 @@ function sendResult(d: Decision, r: ActionResult) {
   return d.action === "write_email" && /^(Sent to |It did not go out|Here is the email, from )/.test(r.text || "");
 }
 
+/**
+ * The email itself out of what was shown: the lines under Subject, without a From line and without the talk an
+ * employee adds after it (about sending, approval, a queue, a signature, saying "send it" again).
+ */
+const AFTER_TALK = /"send it"|"write it"|\b(not|n't) (been |yet )?sent\b|\bnot sent yet\b|\bsend step\b|\bqueue\b|\bfor your approval\b|\bneeds your (yes|approval)\b|\bApprovals page\b|\bplaceholder\b|\bwithout a signature\b|\bsign-off\b|\bhow do you want to sign\b|\[SIGNATURE\]|\bonce more\b|\bone more time\b|\bShould I send it\b|\bgoes out\b|\bhas left\b|\bit leaves\b/i;
+function emailBody(draft: string) {
+  const paras = draft.replace(/\r/g, "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).filter((p) => !/^\**(From|To|Subject):\**/i.test(p));
+  while (paras.length && AFTER_TALK.test(paras[paras.length - 1])) paras.pop();
+  return paras.join("\n\n").replace(/\*\*/g, "").trim();
+}
+
 /** The last email an employee showed in this chat: its To address, its subject, and the text under them. */
 function draftedEmail(history: ChatMessage[]) {
   for (const m of history.slice(-16).reverse()) {
@@ -348,7 +359,9 @@ function draftedEmail(history: ChatMessage[]) {
     const subject = m.content.match(/^\**Subject:\**\s*(.+)$/im);
     const draft = subject ? m.content.slice(m.content.indexOf(subject[0]) + subject[0].length).trim() : m.content.slice(m.content.indexOf(to[0]) + to[0].length).trim();
     if (!draft) continue;
-    return { to: to[1], subject: subject ? subject[1].replace(/\*+/g, "").trim() : "", draft };
+    const body = emailBody(draft);
+    if (!body) continue;
+    return { to: to[1], subject: subject ? subject[1].replace(/\*+/g, "").trim() : "", draft, body };
   }
   return null;
 }
@@ -677,7 +690,7 @@ type ActionResult = {
   /** The employee answers from what this step found, even when it planned no more steps (an EHR read is data, not an answer). */
   answer?: boolean;
 };
-type RunCtx = { /** The person said to send it, in their own words: a new email goes now. */ sendNow?: boolean; who?: string; files?: ChatFile[]; history?: ChatMessage[]; said?: string; userId?: number | null; visible?: "all" | (number | null)[]; /** A person is in the chat to answer a question (not a schedule or a teammate's handoff). */ canAsk?: boolean };
+type RunCtx = { /** The person said to send it, in their own words: a new email goes now. */ sendNow?: boolean; /** With sendNow: `subject` and `message` are the email itself, word for word. */ sendExact?: boolean; who?: string; files?: ChatFile[]; history?: ChatMessage[]; said?: string; userId?: number | null; visible?: "all" | (number | null)[]; /** A person is in the chat to answer a question (not a schedule or a teammate's handoff). */ canAsk?: boolean };
 
 async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promise<ActionResult> {
   const org = emp.organizationId;
@@ -2036,7 +2049,7 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       // A practice's own mailbox, connected from LeadDash EHR: laid out here, and it goes from that mailbox when the person says to send it.
       const mailbox = await import("./inbox");
       if (await mailbox.chatMail(org, ctx.userId)) {
-        const w = await tasks.writeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply, signAs: ctx.who || undefined });
+        const w = ctx.sendExact ? { subject: d.subject, body: d.message } : await tasks.writeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply, signAs: ctx.who || undefined });
         const mail = { to, subject: d.subject || w.subject, body: w.body };
         /* The practice's own rule decides (Rules, "New emails you ask for"), not one written here (2026-12-25): on
          * "do it on your own" an email the person asked to have sent goes at once. Asked only for a draft, or where
@@ -2754,7 +2767,7 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
      * ============================================================ */
     const sayPlainly = async (prompt: string) => {
       const { generateText } = await import("../_core/llm");
-      return generateText({ system: `${system}\n\nFor this message only: answer the person directly in plain sentences, no JSON and no code. Answer from what you already know and what your steps found, with the figures. Never say you cannot act "in this message". When they asked for something to be done and it is not done, say plainly that it is not done yet and ask them to say it once more.`, prompt, maxTokens: 2500 });
+      return generateText({ system: `${system}\n\nFor this message only: answer the person directly in plain sentences, no JSON and no code. Answer from what you already know and what your steps found, with the figures. Never say you cannot act "in this message". When they ask for an email, write it out: a line "To: " with the address, a line "Subject: ", then the email, then the one line "Should I send it?" and nothing after it. For anything else they asked to have done that is not done, say plainly that it is not done yet.`, prompt, maxTokens: 2500 });
     };
     const unreadable = (err: unknown) => err instanceof Error && /not valid JSON/i.test(err.message);
     // Jobs of 3 work hours or more ask first on a plan; "Go ahead" runs the job asked about, "Not now" drops it.
@@ -2765,6 +2778,7 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     const goAhead = !!answered && "go" in answered;
     const bigAsk = (d: Decision) => (metered && !goAhead ? bigJobText(emp.kind, d.action) : null);
     let decision: Decision;
+    let unread = false;
     try {
       const readNow = !goAhead && opts.readFirst && actions.includes("ehr_read") && ((await import("../ehr")).READS as readonly string[]).includes(opts.readFirst) ? opts.readFirst : "";
       decision = goAhead ? (answered as { go: Decision }).go : readNow
@@ -2772,8 +2786,14 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
         : await decide(base);
     } catch (err) {
       if (!unreadable(err)) throw err;
-      console.warn(`[chat] ${emp.name}: the decision could not be read; answering in plain sentences`);
-      return { user: userMsg, reply: await reply(await sayPlainly(base)) };
+      /* A DECISION THAT CANNOT BE READ DOES NOT STOP A SEND (2026-12-25)
+       * The server's log, at last read: every one of Avery's turns that night ended here, "the decision could not
+       * be read", and answered in plain sentences. Everything built to make "send it" send sat after this line and
+       * never ran. The turn now goes on with no action chosen, so the person's own word to send is still carried
+       * out below; with nothing to send, the answer is written in plain sentences as before. */
+      console.warn(`[chat] ${emp.name}: the decision could not be read; going on without one`);
+      unread = true;
+      decision = { reply: "", action: "none", plan: "", focus: "", topic: "", platforms: [], title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", choices: [] } as Decision;
     }
     /* "I CAN'T DO THAT IN THIS MESSAGE" IS NEVER THE ANSWER (2026-12-25)
      * When a decision could not be read, the plain-sentence answer below was told it could not start an action,
@@ -2785,11 +2805,13 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
     const myMail = Boolean(mailbox && (await mailbox.chatMail(opts.organizationId, opts.userId)));
     // The person's own word to send: "send it", "okay send", "approved", "go ahead", "write it".
     const sendWord = /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send|approved?|go ahead|write it)\b/i.test(opts.text) || /\band send( it)?\s*[.!]*$/i.test(opts.text);
-    if (!goAhead && idle() && /\b(in|on) this (message|reply|turn)\b|\b(not|n't) (been |yet )?sent\b|\bnot sent yet\b|\bnothing (has been|was) sent\b|\bsend step\b|\bI(')?ll queue\b|"write it"|"send it" (once more|one more time|again)/i.test(decision.reply || "")) {
+    if (!unread && !goAhead && idle() && /\b(in|on) this (message|reply|turn)\b|\b(not|n't) (been |yet )?sent\b|\bnot sent yet\b|\bnothing (has been|was) sent\b|\bsend step\b|\bI(')?ll queue\b|"write it"|"send it" (once more|one more time|again)/i.test(decision.reply || "")) {
       console.warn(`[chat] ${emp.name}: said it could not act; asked again`);
       decision = await decide(`${base}\n\n(You can start any of your actions in this message. Any earlier line in this conversation that said you could not, or that told the person to ask again, was a fault, and it is fixed. Do what was asked now${myMail && sendWord ? ": choose write_email, with the address and everything the email should say taken from this conversation" : ""}.)`).catch(() => decision);
     }
     let sendNow = false;
+    // The email shown in the chat goes as it stands: nothing is asked of the model, so nothing it gets wrong can stop it.
+    let sendExact = false;
     // One line for the log when the person says to send, so a send that does not happen can be traced. No content.
     if (mailbox && sendWord) console.log(`[chat] ${emp.name}: told to send; own mailbox ${myMail}, laid out ${mailbox.mailWaiting(opts.organizationId, opts.userId)}, chose ${decision.action || "none"}`);
     if (myMail && !goAhead && (sendWord || decision.action === "email_send")) {
@@ -2804,8 +2826,9 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
          * and Subject lines and what follows) is taken as it stands and sent. */
         const shown = draftedEmail(history);
         if (shown) {
-          decision = { ...decision, action: "write_email", plan: "", to: shown.to, from: "", subject: shown.subject, message: `Send the email already written in this chat. Keep its greeting and its sentences exactly as they are. Leave out every line about sending, approving, queueing, a send step, a signature being missing, or what to say next.\n\n${shown.draft}` };
+          decision = { ...decision, action: "write_email", plan: "", to: shown.to, from: "", subject: shown.subject || "Hello", message: shown.body };
           sendNow = true;
+          sendExact = true;
           console.warn(`[chat] ${emp.name}: "send it" with nothing laid out; sending the email shown in this chat`);
         }
       }
@@ -2844,7 +2867,7 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
       hrs.setPending(opts.organizationId, emp.id, decision, firstAsk);
       return { user: userMsg, reply: await reply(`${await hrs.askText(opts.organizationId, firstAsk)}${learned}`, quick(["Go ahead", "Not now"])) };
     }
-    const ctx = { who: opts.authorName, files: sent.length ? sent : files, history, said: pasted ? pasted.words : opts.text, userId: opts.userId ?? null, visible, canAsk: !scheduled && !opts.forwarded, sendNow };
+    const ctx = { who: opts.authorName, files: sent.length ? sent : files, history, said: pasted ? pasted.words : opts.text, userId: opts.userId ?? null, visible, canAsk: !scheduled && !opts.forwarded, sendNow, sendExact };
     const result = await runAction(emp, decision, ctx);
     /* WHAT WAS SENT IS SAID AS IT HAPPENED (2026-12-25)
      * An email went out and the person was then told "it is not sent yet, say send it once more": the send was one
@@ -2852,6 +2875,7 @@ Right now it is ${await nowIn(opts.organizationId)}. Turn words like "today", "t
      * is reported in the server's own words, and nothing is written over it. Later steps never send on their own. */
     if (sendResult(decision, result)) return { user: userMsg, reply: await reply(`${result.text}${learned}`, result.cards, result.queries) };
     ctx.sendNow = false;
+    ctx.sendExact = false;
     if (!decision.plan?.trim() && !result.answer) {
       const cards = [...result.cards, ...quick(result.choices ?? decision.choices)];
       return { user: userMsg, reply: await reply(`${result.text || decision.reply}${learned}`, cards, result.queries) };
