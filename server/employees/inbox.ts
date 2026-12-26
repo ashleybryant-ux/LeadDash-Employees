@@ -498,7 +498,7 @@ export function read(orgId: number): Promise<{ added: number; needs: number }> {
   return p;
 }
 
-/** Look in the mailbox now. Only mail still in the inbox from the last week is looked at, and mail under the "never" label is left out of the search. */
+/** Look in the mailbox now. Everything still in the Inbox is looked at, however old, newest first and a batch at a time; mail under the "never" label is left out of the search. */
 async function readOnce(orgId: number): Promise<{ added: number; needs: number }> {
   const link = linkOf(orgId);
   if (!link || !ready() || reading.has(orgId)) return { added: 0, needs: 0 };
@@ -510,11 +510,18 @@ async function readOnce(orgId: number): Promise<{ added: number; needs: number }
     // Rules set to Outlook only: this mailbox is left alone.
     if (rules.scope === "outlook") return { added, needs };
     const token = await tokenOf(link);
-    const q = `in:inbox newer_than:7d${rules.never ? ` -label:"${rules.never}"` : ""}`;
-    const list = await g(token, `/messages?${new URLSearchParams({ q, maxResults: String(PER_READ) })}`);
-    const ids: string[] = (list.messages ?? []).map((m: any) => String(m.id));
-    const have = db.inbox.has(orgId, link.id, ids);
-    const fresh = ids.filter((id) => !have.has(id)).reverse();
+    // No date limit (2026-12-25): the owner never asked for one. Pages are walked past mail already read until this look has its batch, so older mail is reached on the looks that follow.
+    const q = `in:inbox${rules.never ? ` -label:"${rules.never}"` : ""}`;
+    const fresh: string[] = [];
+    let page = "";
+    do {
+      const list = await g(token, `/messages?${new URLSearchParams({ q, maxResults: "500", ...(page ? { pageToken: page } : {}) })}`);
+      const ids: string[] = (list.messages ?? []).map((m: any) => String(m.id));
+      const have = ids.length ? db.inbox.has(orgId, link.id, ids) : new Set<string>();
+      for (const id of ids) if (!have.has(id) && fresh.length < PER_READ) fresh.push(id);
+      page = ids.length && fresh.length < PER_READ ? String(list.nextPageToken || "") : "";
+    } while (page);
+    fresh.reverse();
     const busy = fresh.length ? await busyText(orgId) : "";
     for (const id of fresh) {
       // Disconnected while reading: stop, and keep nothing more.

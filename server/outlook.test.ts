@@ -13,7 +13,7 @@ const OUT: Record<string, { name: string; address: string; subject: string; body
   o2: { name: "Small Business Weekly", address: "news@weekly.example", subject: "Five tax moves", body: "Read our newsletter." },
   o3: { name: "A Friend", address: "friend@home.example", subject: "Dinner", body: "Saturday?", categories: ["Personal"] },
 };
-let net: { calls: { url: string; method: string; body: any }[]; tid: string; email: string; scope: string; refresh: string; gmail: string[] };
+let net: { calls: { url: string; method: string; body: any }[]; tid: string; email: string; scope: string; refresh: string; gmail: string[]; older?: { gmail: string[]; outlook: string[] } };
 
 function stub() {
   net = { calls: [], tid: "11111111-2222-3333-4444-555555555555", email: "Ashley@YourClinic.org", scope: "openid email User.Read Mail.ReadWrite Mail.Send Calendars.ReadWrite", refresh: "MS-REFRESH-ONE", gmail: ["m1"] };
@@ -32,7 +32,9 @@ function stub() {
     if (u.includes("login.microsoftonline.com") && u.endsWith("/token")) return json({ access_token: "ms-at", refresh_token: net.refresh, expires_in: 3600, scope: net.scope, id_token: idToken(net.tid) });
     if (u.includes("graph.microsoft.com")) {
       if (u.includes("/me?")) return json({ mail: net.email, userPrincipalName: net.email });
-      if (u.includes("/mailFolders/inbox/messages")) return json({ value: Object.entries(OUT).map(([id, m]) => ({ id, conversationId: `c-${id}`, internetMessageId: `<${id}@out.example>`, subject: m.subject, from: { emailAddress: { name: m.name, address: m.address } }, receivedDateTime: new Date(Date.now() - 3600_000).toISOString(), body: { contentType: "text", content: m.body }, categories: m.categories ?? [] })) });
+      // A second page of older mail, handed out only when the test sets one.
+      if (u.includes("skiptoken=OLDER")) return json({ value: (net.older?.outlook ?? []).map((id) => ({ id, conversationId: `c-${id}`, internetMessageId: `<${id}@out.example>`, subject: "An old thread", from: { emailAddress: { name: "Old Sender", address: "old@years.example" } }, receivedDateTime: "2024-03-01T15:00:00Z", body: { contentType: "text", content: "From long ago." }, categories: [] })) });
+      if (u.includes("/mailFolders/inbox/messages")) return json({ ...(net.older ? { "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$skiptoken=OLDER" } : {}), value: Object.entries(OUT).map(([id, m]) => ({ id, conversationId: `c-${id}`, internetMessageId: `<${id}@out.example>`, subject: m.subject, from: { emailAddress: { name: m.name, address: m.address } }, receivedDateTime: new Date(Date.now() - 3600_000).toISOString(), body: { contentType: "text", content: m.body }, categories: m.categories ?? [] })) });
       if (/\/childFolders/.test(u)) return method === "POST" ? json({ id: `F_${body.displayName}` }) : json({ value: [] });
       if (/\/me\/mailFolders(\?|$)/.test(u)) return method === "POST" ? json({ id: "F_Avery" }) : json({ value: [] });
       if (/\/messages\/o\d\/(move|reply)$/.test(u) || u.endsWith("/me/sendMail")) return new Response(null, { status: 202 });
@@ -45,7 +47,9 @@ function stub() {
     if (u.includes("/labels")) return method === "POST" ? json({ id: `L_${body.name}` }) : json({ labels: [] });
     if (u.includes("/messages/send")) return json({ id: "sent1" });
     if (/\/messages\/m\d\/modify/.test(u)) return json({});
-    if (u.includes("/messages?")) return json({ messages: net.gmail.map((id) => ({ id })) });
+    if (u.includes("/messages?") && u.includes("pageToken=OLDER")) return json({ messages: (net.older?.gmail ?? []).map((id) => ({ id })) });
+    if (u.includes("/messages?")) return json({ messages: net.gmail.map((id) => ({ id })), ...(net.older ? { nextPageToken: "OLDER" } : {}) });
+    if (/\/messages\/m9\?/.test(u)) return json({ id: "m9", threadId: "t-m9", internalDate: String(Date.parse("2024-03-01T15:00:00Z")), snippet: "", payload: { headers: [{ name: "From", value: "Old Friend <old@years.example>" }, { name: "Subject", value: "From two years ago" }, { name: "Message-ID", value: "<m9@mail.example>" }], mimeType: "text/plain", body: { data: b64("Still waiting on an answer.") } } });
     if (/\/messages\/m1\?/.test(u)) return json({ id: "m1", threadId: "t-m1", internalDate: String(Date.now() - 7200_000), snippet: "", payload: { headers: [{ name: "From", value: "Dana Whitfield <dana@client.example>" }, { name: "Subject", value: "Referral" }, { name: "Message-ID", value: "<m1@mail.example>" }], mimeType: "text/plain", body: { data: b64("Do you have an intake slot?") } } });
     return new Response("{}", { status: 500 });
   });
@@ -249,5 +253,30 @@ describe("Avery's Outlook mailbox", () => {
     net.refresh = "MS-REFRESH-TWO";
     expect(await outlook.tokenOf(inbox.outlookOf(w.orgId)!)).toBe("ms-at");
     expect(decryptJson<{ refreshToken: string }>(inbox.outlookOf(w.orgId)!.secretsEncrypted)?.refreshToken).toBe("MS-REFRESH-TWO");
+  });
+
+  it("has no date limit: mail of any age still in the Inbox is read, on the pages after the mail already read", async () => {
+    const w = await makeWorkspace("outlook6");
+    await mockSorter();
+    await inbox.finishConnect(w.orgId, "code", w.owner.id);
+    await connectOutlook(w.orgId, w.owner);
+    await inbox.read(w.orgId);
+    const lists = () => net.calls.filter((c) => c.method === "GET" && (/gmail\.googleapis\.com.*\/messages\?/.test(c.url) || c.url.includes("/mailFolders/inbox/messages")));
+    // Neither mailbox is asked for a date range.
+    expect(lists().length).toBeGreaterThan(0);
+    expect(lists().some((c) => /newer_than|older_than|after%3A|receivedDateTime(%20|\+)ge|%24filter|\$filter/.test(c.url))).toBe(false);
+
+    // Older mail sits on the next page, behind mail already read: the next look reaches it.
+    net.older = { gmail: ["m9"], outlook: ["o9"] };
+    await inbox.read(w.orgId);
+    expect(net.calls.some((c) => c.url.includes("pageToken=OLDER"))).toBe(true);
+    expect(net.calls.some((c) => c.url.includes("skiptoken=OLDER"))).toBe(true);
+    const v = inbox.view(w.orgId, w.owner, "America/Chicago");
+    expect(v.needs.map((m) => `${m.box}:${m.fromName}`).sort()).toEqual(["google:Dana Whitfield", "google:Old Friend", "outlook:Lena Brooks", "outlook:Old Sender"]);
+
+    // Once everything is read, a look walks the pages, finds nothing new, and stops.
+    const before = db.inbox.list(w.orgId, "needs").length;
+    await inbox.read(w.orgId);
+    expect(db.inbox.list(w.orgId, "needs").length).toBe(before);
   });
 });

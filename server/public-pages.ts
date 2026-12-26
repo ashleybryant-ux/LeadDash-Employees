@@ -278,7 +278,7 @@ export function termsPage() {
  * employees/inbox.ts and employees/partnerCalendar.ts do.
  * ============================================================ */
 const EHR_ASKS = [
-  ["Gmail", "Read, label and send email (gmail.modify)", "Avery reads the last week of your inbox, files what needs nobody under an Avery label, writes replies for you, and sends an email when you press Send."],
+  ["Gmail", "Read, label and send email (gmail.modify)", "Avery reads your inbox, files what needs nobody under an Avery label, writes replies for you, and sends an email when you press Send."],
   ["Google Calendar", "See and change events (calendar.events) and see your list of calendars (calendar.calendarlist.readonly)", "Avery shows your day, finds open times, answers the invitations you tell him to, and sends the invitations you approve."],
 ] as const;
 
@@ -309,7 +309,7 @@ export function ehrMailPrivacyPage() {
 
 <h2>What we receive from Google</h2>
 ${table(["Account", "What we receive", "How we use it"], [
-    ["Gmail", "The mailbox's email address, its messages and an access key for gmail.modify", "To read the last week of the inbox, file email under an Avery label, write replies, and send the emails you send from Avery's page."],
+    ["Gmail", "The mailbox's email address, its messages and an access key for gmail.modify", "To read the inbox, file email under an Avery label, write replies, and send the emails you send from Avery's page."],
     ["Google Calendar", "Your list of calendars, their events and an access key for calendar.events", "To show your day, find open times, answer invitations and send the invitations you approve."],
   ])}
 

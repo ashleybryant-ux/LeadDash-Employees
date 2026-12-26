@@ -209,7 +209,7 @@ async function folderId(link: AccountLink, token: string, name: string) {
 }
 
 const reading = new Set<number>();
-/** Look in the Outlook mailbox now: mail still in the Inbox from the last week. inbox.read() calls this after Gmail. */
+/** Look in the Outlook mailbox now: everything still in the Inbox, however old, newest first and a batch at a time. inbox.read() calls this after Gmail. */
 export async function readOnce(orgId: number): Promise<{ added: number; needs: number }> {
   const link = outlookOf(orgId);
   if (!link || !ready() || reading.has(orgId)) return { added: 0, needs: 0 };
@@ -221,14 +221,22 @@ export async function readOnce(orgId: number): Promise<{ added: number; needs: n
     // Rules set to Google only: this mailbox is left alone.
     if (rules.scope === "google") return { added, needs };
     const token = await tokenOf(link);
-    const since = new Date(Date.now() - 7 * 86_400_000).toISOString().replace(/\.\d+Z$/, "Z");
-    const params = new URLSearchParams({ $top: String(PER_READ), $orderby: "receivedDateTime desc", $filter: `receivedDateTime ge ${since}`, $select: "id,conversationId,internetMessageId,subject,from,receivedDateTime,body,bodyPreview,categories,isDraft" });
-    const list = await gr(token, `/me/mailFolders/inbox/messages?${params.toString()}`);
+    // No date limit (2026-12-25): pages are walked past mail already read until this look has its batch, so older mail is reached on the looks that follow.
+    const params = new URLSearchParams({ $top: "50", $orderby: "receivedDateTime desc", $select: "id,conversationId,internetMessageId,subject,from,receivedDateTime,body,bodyPreview,categories,isDraft" });
     const never = rules.never.trim().toLowerCase();
-    // Mail the person put under the "never" category is not looked at.
-    const msgs: any[] = (list.value ?? []).filter((m: any) => m && m.id && !m.isDraft && !(never && (m.categories ?? []).some((c: unknown) => String(c).toLowerCase() === never)));
-    const have = db.inbox.has(orgId, link.id, msgs.map((m) => String(m.id)));
-    const fresh = msgs.filter((m) => !have.has(String(m.id))).reverse();
+    const fresh: any[] = [];
+    let page = `/me/mailFolders/inbox/messages?${params.toString()}`;
+    while (page) {
+      const list = await gr(token, page);
+      const all: any[] = list.value ?? [];
+      // Mail the person put under the "never" category is not looked at.
+      const msgs = all.filter((m: any) => m && m.id && !m.isDraft && !(never && (m.categories ?? []).some((c: unknown) => String(c).toLowerCase() === never)));
+      const have = msgs.length ? db.inbox.has(orgId, link.id, msgs.map((m) => String(m.id))) : new Set<string>();
+      for (const m of msgs) if (!have.has(String(m.id)) && fresh.length < PER_READ) fresh.push(m);
+      const next = String(list["@odata.nextLink"] || "");
+      page = all.length && fresh.length < PER_READ && next.startsWith("https://graph.microsoft.com/") ? next : "";
+    }
+    fresh.reverse();
     const busy = fresh.length ? await busyText(orgId) : "";
     for (const m of fresh) {
       // Disconnected while reading: stop, and keep nothing more.
