@@ -72,7 +72,7 @@ const ACTIONS: Record<string, string[]> = {
   social: ["none", "report", "write_post", "post_graphic", "schedule_posts", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
   blog: ["none", "report", "write_article", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
   website: ["none", "report", "site_audit", "mockup_site", "ask_layout", "build_page", "restore_page", "change_page", "plan_page", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
-  inbox: ["none", "report", "draft_reply", "write_email", "check_schedule", "calendar_hold", "meeting_link", "sat_in_notes", "sitting_in", "join_or_skip", "send_notes", "desk_brief", "inbox_send", "inbox_skip", "invite_answer", "invite_send", "decide", "send_back", "add_waiting", "add_promise", "to_nora", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
+  inbox: ["none", "report", "draft_reply", "write_email", "check_schedule", "calendar_hold", "meeting_link", "sat_in_notes", "sitting_in", "join_or_skip", "send_notes", "desk_brief", "inbox_send", "inbox_skip", "email_send", "invite_answer", "invite_send", "decide", "send_back", "add_waiting", "add_promise", "to_nora", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
   developer: ["none", "report", "fix_code", "merge_change", "change_request", "check_status", "ask_teammate", "add_guideline", "start_onboarding"],
   onboarding: ["none", "report", "onboard_hire", "offboard", "onboard_customer", "check_status", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
   hiring: ["none", "report", "find_people", "write_job_post", "publish_job", "unpublish_job", "check_status", "ask_teammate", "add_guideline", "save_files", "start_onboarding"],
@@ -126,6 +126,7 @@ const ACTION_HELP: Record<string, string> = {
   cold_replies: "cold_replies: check Instantly for new replies now.",
   inbox_send: "inbox_send: the person tells you to send a reply you already wrote for an email in the Inbox list in your facts. Put that email's number (the digits after #) in `target`; for several (\"send both\", \"send all the ready ones\") put each number, separated by commas. Never send one the person did not mean.",
   invite_answer: "invite_answer: the person tells you to accept or decline a calendar invitation in the Calendar list in your facts. Put its number in `target` (several: separated by commas) and \"accepted\" or \"declined\" in `notes`.",
+  email_send: "email_send: the person says to send the new email you just laid out for them (\"send it\", \"yes\", \"approved\", \"okay send\").",
   invite_send: "invite_send: the person says to send the invitation you just laid out for them (\"send it\", \"yes\", \"send the invitation\").",
   inbox_skip: "inbox_skip: the person says an email in the Inbox list needs no reply or to set it aside. Put its number in `target`.",
   desk_brief: "desk_brief: the person asks what needs them, for the brief, for their decisions or what you handled (\"what needs me?\", \"show all decisions\", \"what did you handle?\"). Put \"handled\" in `focus` when they ask what was handled, else \"\".",
@@ -199,7 +200,7 @@ const ACTION_HELP: Record<string, string> = {
   repeat_search: "repeat_search: save a search so it runs again on its own (\"Every Monday\", \"do this every month\", \"stop repeating\"). Put `weekly`, `monthly` or `off` in `to`, the who of the search to repeat in `target` and its where in `focus` (the last search in this conversation unless they name another), and how many new each time in `count` (0 to keep the saved number).",
   rewrite_outreach: "rewrite_outreach: rewrite every email sequence still waiting for approval (when the owner says they sound off, robotic, like AI, or asks for a rewrite). Put what to change in `notes` ('' if they didn't say).",
   start_outreach: "start_outreach: pass prospects to outreach so email sequences start. Put a prospect's name in `target`, or '' for every new prospect scoring 70 or higher.",
-  write_email: "write_email: the person wants a NEW email sent to someone (not a reply to a pasted message). Put the email address in `to`, the person's name if given in `from`, and everything the email should say or ask, with exact dates and times written out (for example Friday, October 2, 2026 at 3:00 PM), in `message`. It waits for their approval, then sends from their connected Gmail.",
+  write_email: "write_email: the person wants a NEW email sent to someone (not a reply to a pasted message). Put the email address in `to`, the person's name if given in `from`, and everything the email should say or ask, with exact dates and times written out (for example Friday, October 2, 2026 at 3:00 PM), in `message`. It waits for their word, then sends from their connected mailbox.",
   slide_notes: "slide_notes: add to or change the presenter notes on one slide of the deck you built (\"add to the notes on slide 4: ...\"). Put the slide number in `count`, the words in `notes`, and \"replace\" in `focus` when they want the old notes replaced ('' to add to them).",
   slide_picture: "slide_picture: a new picture on one slide of the deck you built (\"new picture on slide 4, a woman at her desk after work\"). Put the slide number in `count` and what the picture should show in `notes` ('' to make another of the same). Put \"illustration\" in `focus` when they want a drawn illustration, \"photo\" for a realistic photo ('' to keep the slide's style).",
   slide_graphic: "slide_graphic: turn one slide of the deck you built into a graphic (\"make slide 6 a chart\", \"turn slide 3 into steps\", \"use an illustration on slide 5\", \"make that a timeline\"). Put the slide number in `count`, the graphic they named in `focus` (framework, stat, steps, compare, chart, timeline or illustration; '' to let you pick the best fit), and anything they said about what it should show in `notes`. Charts and statistics only use numbers in the script or the Brain, or numbers they give you here.",
@@ -829,6 +830,15 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       const r = await cold.weeklyReview(org);
       if (!r) return { text: "Nothing has gone out yet, so there's nothing to review. Start a campaign on my Campaigns tab first.", cards: [], queries: [] };
       return { text: "Here's the review.", cards: [], queries: [] };
+    }
+    case "email_send": {
+      const inbox = await import("./inbox");
+      if (!inbox.chatMail(org, ctx.userId)) return { text: "The mailbox belongs to the person who connected it, so I can't send email from it for you.", cards: [], queries: [] };
+      try {
+        return { text: await inbox.chatSendMail(org, ctx.userId as number), cards: [], queries: [] };
+      } catch (err) {
+        return { text: `It did not go out: ${err instanceof Error && !/^\d+$/.test(err.message) ? err.message : "the mailbox did not take it"}. It is still laid out, so say "send it" to try again.`, cards: [], queries: [] };
+      }
     }
     case "inbox_send":
     case "inbox_skip": {
@@ -2003,6 +2013,12 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
     case "write_email": {
       const to = (d.to.match(/[^\s<>"',;]+@[^\s<>"',;]+\.[a-z]{2,}/i) ?? [])[0];
       if (!to) return { text: "Who should it go to? Send me their email address.", cards: [], queries: [] };
+      // A practice's own mailbox, connected from LeadDash EHR: laid out here, and it goes from that mailbox when the person says to send it.
+      const mailbox = await import("./inbox");
+      if (mailbox.chatMail(org, ctx.userId)) {
+        const w = await tasks.writeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply, signAs: ctx.who || undefined });
+        return { text: await mailbox.chatLayOutMail(org, ctx.userId as number, { to, subject: d.subject || w.subject, body: w.body }), cards: [], queries: [], choices: ["Send it", "Change it"] };
+      }
       let o = await tasks.composeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply });
       const live = (await db.getConnectionByProvider(org, "google_workspace"))?.status === "connected";
       await db.updateOutboundItem(o.id, org, { metadata: JSON.stringify({ ...JSON.parse(o.metadata || "{}"), rule: "new_email" }) });
@@ -2651,6 +2667,8 @@ export async function sendChatMessage(opts: {
     const history = await db.listChatMessages(opts.organizationId, emp.id, 30, visible);
     // Work handed over by a teammate is done here, never handed on again (no loops between employees).
     const actions = (ACTIONS[emp.kind] ?? ["none"]).filter((a) => a !== "none" && !(opts.forwarded && a === "hand_off"));
+    // Sending a laid-out email from chat is only for a practice's own mailbox and the person whose it is; everywhere else new email keeps Approvals.
+    if (actions.includes("email_send") && !(await import("./inbox")).chatMail(opts.organizationId, opts.userId)) actions.splice(actions.indexOf("email_send"), 1);
     // In a practice, every employee that works with client information can read LeadDash EHR.
     if (!actions.includes("ehr_read") && (await inPractice(emp))) actions.push("ehr_read");
     // The ones who work with client information can also look one client up and reason from the records.
@@ -2696,7 +2714,7 @@ ${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}`
      * ============================================================ */
     const sayPlainly = async (prompt: string) => {
       const { generateText } = await import("../_core/llm");
-      return generateText({ system: `${system}\n\nFor this message only: answer the person directly in plain sentences, no JSON and no code. You cannot start an action in this message; answer from what you already know and what your steps found, with the figures.`, prompt, maxTokens: 2500 });
+      return generateText({ system: `${system}\n\nFor this message only: answer the person directly in plain sentences, no JSON and no code. Answer from what you already know and what your steps found, with the figures. Never say you cannot act "in this message". When they asked for something to be done and it is not done, say plainly that it is not done yet and ask them to say it once more.`, prompt, maxTokens: 2500 });
     };
     const unreadable = (err: unknown) => err instanceof Error && /not valid JSON/i.test(err.message);
     // Jobs of 3 work hours or more ask first on a plan; "Go ahead" runs the job asked about, "Not now" drops it.
@@ -2717,6 +2735,17 @@ ${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}`
       console.warn(`[chat] ${emp.name}: the decision could not be read; answering in plain sentences`);
       return { user: userMsg, reply: await reply(await sayPlainly(base)) };
     }
+    /* "I CAN'T DO THAT IN THIS MESSAGE" IS NEVER THE ANSWER (2026-12-25)
+     * When a decision could not be read, the plain-sentence answer below was told it could not start an action,
+     * and it said so to the person: "I can't queue it in this message". That line then sat in the conversation,
+     * and every later turn copied it: an owner asked Avery five times to send one email and was told five times
+     * to ask again. Nothing stops an action here. A reply that says so is asked once more, told plainly. */
+    if (!goAhead && (!decision.action || decision.action === "none") && /\bin this (message|reply|turn)\b/i.test(decision.reply || "")) {
+      console.warn(`[chat] ${emp.name}: said it could not act in this message; asked again`);
+      decision = await decide(`${base}\n\n(You can start any of your actions in this message. Any earlier line in this conversation that said you could not was a fault, and it is fixed. Do what was asked now.)`).catch(() => decision);
+    }
+    // The person's own "send it" or "approved" to Avery, with an email laid out for them, always sends it, whatever the model chose.
+    if (emp.kind === "inbox" && !goAhead && (!decision.action || decision.action === "none") && actions.includes("email_send") && /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send|approved?|go ahead|write it)\b/i.test(opts.text) && (await import("./inbox")).mailWaiting(opts.organizationId, opts.userId)) decision.action = "email_send";
     const quick = (list?: string[]) => (!scheduled && list?.length ? [choicesCard(list)] : []);
     // Something new and lasting: saved to the Brain so nobody has to be told twice.
     let learned = "";

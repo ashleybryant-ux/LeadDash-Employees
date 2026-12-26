@@ -315,6 +315,90 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(day.events.map((e) => e.calendar)).toContain("Work");
   });
 
+  it("lays a new email out in Avery's chat and sends it from the practice's own mailbox only on that person's word", async () => {
+    await open(A, admin);
+    await open(A, second);
+    const t = await throughGoogle(A, admin);
+    await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") });
+    const org = (await db.getOrganizationByEhrLocation(A.loc))!;
+    const mine = (await db.getUserByEmail(admin.email))!;
+    const theirs = (await db.getUserByEmail(second.email))!;
+    const inbox = await import("./employees/inbox");
+    expect(inbox.fromEhr(org.id)).toBe(true);
+    expect(inbox.chatMail(org.id, mine.id)).toBe(true);
+    expect(inbox.chatMail(org.id, theirs.id)).toBe(false);
+    expect(inbox.chatMail(org.id, null)).toBe(false);
+    expect(inbox.inboxFactsFor(org.id, mine.id)).toContain("email_send");
+    expect(inbox.inboxFactsFor(org.id, theirs.id)).not.toContain("email_send");
+
+    google.calls.length = 0;
+    expect(inbox.mailWaiting(org.id, mine.id)).toBe(false);
+    expect(await inbox.chatSendMail(org.id, mine.id)).toContain("don't have an email waiting");
+    const laid = await inbox.chatLayOutMail(org.id, mine.id, { to: "priya@schools.example", subject: "Merry Christmas", body: "Hi Priya,\n\nMerry Christmas.\n\nSarah" });
+    expect(laid).toBe("Here is the email, from sarah@maplecrest.example to priya@schools.example.\n\nSubject: Merry Christmas\n\nHi Priya,\n\nMerry Christmas.\n\nSarah\n\nShould I send it?");
+    // Laid out is not sent.
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(0);
+    expect(inbox.mailWaiting(org.id, mine.id)).toBe(true);
+    // Another administrator's "send it" finds nothing, and sends nothing.
+    expect(inbox.mailWaiting(org.id, theirs.id)).toBe(false);
+    expect(await inbox.chatSendMail(org.id, theirs.id)).toContain("don't have an email waiting");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(0);
+
+    expect(await inbox.chatSendMail(org.id, mine.id)).toBe("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.");
+    const sent = google.calls.filter((c) => c.url.includes("/messages/send"));
+    expect(sent).toHaveLength(1);
+    const raw = Buffer.from(sent[0].body.raw, "base64url").toString("utf8");
+    expect(raw).toContain("To: priya@schools.example");
+    expect(raw).toContain("Merry Christmas.");
+    // It is sent once.
+    expect(inbox.mailWaiting(org.id, mine.id)).toBe(false);
+    expect(await inbox.chatSendMail(org.id, mine.id)).toContain("don't have an email waiting");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(1);
+  });
+
+  it("carries a whole chat turn: write_email lays it out with nothing in Approvals, and \"okay send\" sends it even when the model says it cannot act", async () => {
+    await open(A, admin);
+    const t = await throughGoogle(A, admin);
+    await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") });
+    const org = (await db.getOrganizationByEhrLocation(A.loc))!;
+    const mine = (await db.getUserByEmail(admin.email))!;
+    const avery = await (await import("./employees/tasks")).employeeFor(org.id, "inbox");
+    const { sendChatMessage } = await import("./employees/chat");
+    const blank = { thinking: "", action: "none", plan: "", focus: "", topic: "", platforms: [], count: 0, title: "", notes: "", page: "", goal: "", from: "", subject: "", message: "", url: "", oppKind: "", target: "", to: "", date: "", time: "", attendees: "", teammate: "", choices: [], remember_topic: "", remember_fact: "", remember_category: "", reply: "" };
+    let next: any = { ...blank, action: "write_email", to: "priya@schools.example", from: "Priya Raman", message: "Wish her a merry Christmas." };
+    const decided: string[] = [];
+    const llm = await import("./_core/llm");
+    (llm.generateJson as any).mockImplementation(async (opts: any) => {
+      if (opts.schemaName === "chat_decision") {
+        decided.push(opts.prompt);
+        return next;
+      }
+      if (opts.schemaName === "new_email") return { subject: "Merry Christmas", body: "Hi Priya,\n\nMerry Christmas.\n\nSarah Chen" };
+      return {};
+    });
+    const before = (await db.listOutboundItemsByOrg(org.id)).length;
+    google.calls.length = 0;
+    const first = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "Draft an email to Priya at priya@schools.example. Tell her merry Christmas.", authorName: admin.name, userId: mine.id });
+    expect(first.reply.content).toContain("Here is the email, from sarah@maplecrest.example to priya@schools.example.");
+    expect(first.reply.content).toContain("Should I send it?");
+    expect((await db.listOutboundItemsByOrg(org.id)).length).toBe(before);
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(0);
+
+    // The model repeats a line from a failed turn. It is asked once more, and the person's own word still sends it.
+    next = { ...blank, reply: "Nothing has been sent. I can't queue the email in this message." };
+    decided.length = 0;
+    const second = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "okay send", authorName: admin.name, userId: mine.id });
+    expect(decided).toHaveLength(2);
+    expect(decided[1]).toContain("You can start any of your actions in this message.");
+    expect(second.reply.content).toBe("Sent to priya@schools.example from sarah@maplecrest.example. It is in your Sent folder.");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(1);
+    // With nothing laid out, "okay send" sends nothing.
+    next = { ...blank, reply: "Nothing has been sent. I can't queue the email in this message." };
+    const third = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "okay send", authorName: admin.name, userId: mine.id });
+    expect(third.reply.content).toContain("I can't queue the email in this message");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(1);
+  });
+
   it("reads plain dates and times in the practice's zone", async () => {
     const cal = await import("./employees/partnerCalendar");
     expect(cal.localTime("01/05/2027", "10:00 AM", "America/Chicago")!.toISOString()).toBe("2027-01-05T16:00:00.000Z");

@@ -759,6 +759,50 @@ export function mayUse(orgId: number, userId: number | null | undefined) {
   return Boolean(by !== null && userId && by === userId);
 }
 
+/**
+ * NEW EMAIL FROM CHAT, IN A PRACTICE (2026-12-25)
+ * A Group Partner administrator asked Avery in LeadDash EHR's Chat to write and send an email. The chat's
+ * write_email put it in this app's Approvals, a page a practice never sees, to go out through this app's
+ * Google connection, which a practice does not have: nothing could be sent. For a mailbox connected from
+ * LeadDash EHR, the email is laid out in the chat and goes from that mailbox when the person says to send it,
+ * the way an invitation does (partnerCalendar.ts). This app's own Connect row keeps Approvals.
+ */
+/** Connected from LeadDash EHR: it asked for the calendar too, or it is the External project, or Outlook. */
+export const fromEhr = (orgId: number) => {
+  const l = linkOf(orgId);
+  return Boolean(outlookOf(orgId)) || Boolean(l && (syncOf(l).via === "public" || syncOf(l).cal));
+};
+/** The person asking is the one whose mailbox it is, in a practice: Avery writes and sends new email for them from chat. */
+export const chatMail = (orgId: number, userId: number | null | undefined) => fromEhr(orgId) && mayUse(orgId, userId);
+/** An email Avery laid out in chat and has not sent: it goes only when the person says to. */
+const laidMail = new Map<string, { to: string; subject: string; body: string; exp: number }>();
+export const mailWaiting = (orgId: number, userId: number | null | undefined) => {
+  const h = userId ? laidMail.get(`${orgId}:${userId}`) : undefined;
+  return Boolean(h && h.exp > Date.now());
+};
+/** The address a new email leaves from: the mailbox set in Rules, else the one that is connected. */
+async function sendsFrom(orgId: number) {
+  const link = linkOf(orgId);
+  const other = outlookOf(orgId);
+  const want = (await import("./desk")).rulesOf(orgId).inbox.from;
+  return (other && (want === "outlook" || !link) ? other.email : link?.email) ?? "";
+}
+/** Lays a new email out in chat. Nothing is sent. */
+export async function chatLayOutMail(orgId: number, userId: number, m: { to: string; subject: string; body: string }) {
+  const subject = m.subject.replace(/[\r\n]/g, " ").trim() || "Hello";
+  laidMail.set(`${orgId}:${userId}`, { to: m.to, subject, body: m.body.trim(), exp: Date.now() + 30 * 60_000 });
+  return `Here is the email, from ${await sendsFrom(orgId)} to ${m.to}.\n\nSubject: ${subject}\n\n${m.body.trim()}\n\nShould I send it?`;
+}
+/** Sends the email Avery last laid out for this person. It stays laid out when the mailbox refuses it, so "send it" can be said again. */
+export async function chatSendMail(orgId: number, userId: number) {
+  const key = `${orgId}:${userId}`;
+  const h = laidMail.get(key);
+  if (!h || h.exp < Date.now()) return "I don't have an email waiting to send. Tell me who it goes to and what it should say.";
+  const r = await compose(orgId, { to: h.to, subject: h.subject, body: h.body });
+  laidMail.delete(key);
+  return `Sent to ${h.to} from ${r.from}. It is in your Sent folder.`;
+}
+
 /** What Avery may say about the inbox to the person asking: the list for the person whose mail it is, nothing for anyone else. */
 export function inboxFactsFor(orgId: number, userId: number | null | undefined) {
   if (!linkOf(orgId) && !outlookOf(orgId)) return "";
@@ -774,5 +818,5 @@ function inboxFacts(orgId: number) {
   const needs = db.inbox.list(orgId, "needs", 15);
   const filed = db.inbox.list(orgId, "filed", 100).filter((m) => Date.now() - m.receivedAt.getTime() < 86_400_000).length;
   const rows = needs.map((m) => `- #${m.id} from ${m.fromName}: "${m.subject}". ${m.why || "No summary."} ${m.replyState === "draft" ? "A reply is written and waiting." : "No reply written; it needs their decision."}`);
-  return `\nInbox: you read ${link.email}, file what needs nobody, and write replies to the rest. Nothing is sent until the person says so. Emails that need the person now (${needs.length}), with ${filed} filed in the last day:\n${rows.join("\n") || "- None."}\nAsked what they missed or what is in the inbox, answer from this list in a few plain lines, most pressing first. To send a waiting reply use inbox_send with the email's number in \`target\`; to set one aside use inbox_skip. Send only the ones the person names. Each email is also on your Desk under Inbox.`;
+  return `\nInbox: you read ${link.email}, file what needs nobody, and write replies to the rest. Nothing is sent until the person says so. Emails that need the person now (${needs.length}), with ${filed} filed in the last day:\n${rows.join("\n") || "- None."}\nAsked what they missed or what is in the inbox, answer from this list in a few plain lines, most pressing first. To send a waiting reply use inbox_send with the email's number in \`target\`; to set one aside use inbox_skip. Send only the ones the person names. Each email is also on your Desk under Inbox.${fromEhr(orgId) ? " A new email (not a reply): write_email, which lays it out here first; it goes from this mailbox when they say to send it (email_send)." : ""}`;
 }

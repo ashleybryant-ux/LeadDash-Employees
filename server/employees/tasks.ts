@@ -361,22 +361,32 @@ ${input.desiredOutcome ? `\nWhat the owner wants to happen: ${input.desiredOutco
   }, { job: "email" });
 }
 
+/**
+ * The words of a new email, and nothing else. signAs: the person it is from, when the chat knows who is asking
+ * (a practice's own mailbox); then it is signed with that name and carries no placeholder, because it is laid
+ * out for that person to send as it stands.
+ */
+export async function writeEmail(organizationId: number, input: { to: string; toName?: string; purpose: string; signAs?: string }) {
+  const emp = await employeeFor(organizationId, "inbox");
+  const { system } = await systemPromptFor(
+    emp,
+    `Your job: write a new email from the owner to the person named, for the purpose given.
+- A short, specific subject line, then the email: greeting, 2 to 5 sentences, sign-off with ${input.signAs ? `the sender's name, ${input.signAs}` : "the owner's name from the Brain"}.
+- Use the exact dates and times given. ${input.signAs ? "Write it ready to send as it stands: no brackets and no placeholders anywhere." : "Where a decision belongs to the owner, put a bracketed placeholder."}`
+  );
+  return generateJson<{ subject: string; body: string }>({
+    system,
+    prompt: `To: ${input.toName ? `${input.toName} <${input.to}>` : input.to}\nWhat the owner wants: ${input.purpose}`,
+    schemaName: "new_email",
+    schema: obj({ subject: str, body: str }),
+  });
+}
+
 /** A new email (not a reply) to someone, from the owner. Waits in Approvals; Send goes out through the connected Gmail. */
 export async function composeEmail(organizationId: number, input: { to: string; toName?: string; purpose: string }) {
   const emp = await employeeFor(organizationId, "inbox");
   return working(emp, async () => {
-    const { system } = await systemPromptFor(
-      emp,
-      `Your job: write a new email from the owner to the person named, for the purpose given.
-- A short, specific subject line, then the email: greeting, 2 to 5 sentences, sign-off with the owner's name from the Brain.
-- Use the exact dates and times given. Where a decision belongs to the owner, put a bracketed placeholder.`
-    );
-    const out = await generateJson<{ subject: string; body: string }>({
-      system,
-      prompt: `To: ${input.toName ? `${input.toName} <${input.to}>` : input.to}\nWhat the owner wants: ${input.purpose}`,
-      schemaName: "new_email",
-      schema: obj({ subject: str, body: str }),
-    });
+    const out = await writeEmail(organizationId, input);
     const created = await db.createOutboundItem({
       organizationId,
       employeeId: emp.id,
