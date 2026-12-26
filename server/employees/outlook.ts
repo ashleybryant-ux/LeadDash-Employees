@@ -136,6 +136,7 @@ async function exchange(code: string): Promise<Granted & { free: boolean }> {
 
 /** The EHR page the person landed on claims the sign-in. Only the person who started it, in the practice they started it in. */
 export async function finishFromEhr(orgId: number, userId: number, key: unknown) {
+  (await import("./inbox")).forgetSent(orgId);
   sweep();
   const k = String(key || "");
   const h = held.get(k);
@@ -182,6 +183,8 @@ export function registerOutlook(app: Express) {
 
 /** Turning it off: every email kept from this mailbox is deleted. Gmail, if connected, is left as it is. */
 export async function disconnect(orgId: number) {
+  // The Sent list held in memory goes with the mailbox, so the next person to connect one never sees it.
+  (await import("./inbox")).forgetSent(orgId);
   const link = outlookOf(orgId);
   if (!link) return;
   db.inbox.clear(orgId, link.id);
@@ -317,6 +320,17 @@ export async function reply(orgId: number, externalId: string, text: string) {
 export async function compose(orgId: number, to: string[], subject: string, body: string) {
   const token = await tokenOf(linkNow(orgId));
   await gr(token, "/me/sendMail", { method: "POST", body: { message: { subject, body: { contentType: "Text", content: body }, toRecipients: to.map((address) => ({ emailAddress: { address } })) }, saveToSentItems: true } });
+}
+
+/** What the Outlook mailbox itself sent lately, newest first: read from Sent Items, kept nowhere. */
+export async function sentFolder(orgId: number) {
+  const token = await tokenOf(linkNow(orgId));
+  const params = new URLSearchParams({ $top: "25", $orderby: "sentDateTime desc", $select: "id,subject,toRecipients,sentDateTime,body,bodyPreview" });
+  const data = await gr(token, `/me/mailFolders/sentitems/messages?${params}`);
+  return ((data.value ?? []) as any[]).map((m) => {
+    const to = ((m.toRecipients ?? []) as any[]).map((r) => ({ name: String(r.emailAddress?.name || "").trim(), email: String(r.emailAddress?.address || "").trim().toLowerCase() })).filter((r) => r.email);
+    return { to, subject: String(m.subject || ""), sentAt: new Date(m.sentDateTime || Date.now()), body: tidy(String(m.body?.content || m.bodyPreview || "")).slice(0, BODY_MAX) };
+  });
 }
 
 /** A filed email goes back to the Outlook Inbox. */

@@ -77,7 +77,8 @@ async function mailView(w: Who) {
     return { ...base, by: String(who?.name || "another administrator").trim(), email: "", lastRead: "", problem: "", counts: { needs: 0, drafted: 0, filedToday: 0, filed: 0, sent: 0, week: 0 }, needs: [], filed: [], sent: [], rules: null, choices: null };
   }
   const v = inbox.view(w.orgId, w.user, w.tz);
-  const sent = any ? inbox.sentList(w.orgId) : [];
+  // The mailbox's own Sent folder; this app's record of replies only when the folder cannot be read in time.
+  const sent = any ? ((await inbox.sentSoon(w.orgId, 8000)) ?? inbox.sentList(w.orgId)) : [];
   return {
     ...base,
     by: "",

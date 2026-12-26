@@ -24,7 +24,7 @@ const other = { email: "owner@cedar-desk.test", name: "Jordan Ellis", role: "adm
 
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
 const soon = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
-let google: { email: string; scope: string; calls: { url: string; method: string; body: any }[]; events: any[] };
+let google: { email: string; scope: string; calls: { url: string; method: string; body: any }[]; events: any[]; sentDown?: boolean };
 
 function stubGoogle() {
   google = {
@@ -58,6 +58,9 @@ function stubGoogle() {
     if (/\/calendars\/[^/]+\/events/.test(u)) return json({ id: "made1" });
     if (u.includes("/labels")) return method === "POST" ? json({ id: `L_${body.name}` }) : json({ labels: [] });
     if (u.includes("/messages/send")) return json({ id: "sent1" });
+    // The mailbox's own Sent folder: one email sent from Gmail itself, which this app never saw go out.
+    if (u.includes("/messages?") && u.includes("labelIds=SENT")) return google.sentDown ? new Response("{}", { status: 500 }) : json({ messages: [{ id: "s1" }] });
+    if (/\/messages\/s1\?/.test(u)) return json({ id: "s1", internalDate: String(Date.now() - 600_000), payload: { headers: [{ name: "To", value: '"Rivera, Ana" <ana@schools.example>, board@maplecrest.example' }, { name: "Subject", value: "Holiday hours" }], mimeType: "text/plain", body: { data: Buffer.from("Hi Ana,\n\nWe are closed Friday.\n\nSarah", "utf8").toString("base64url") } } });
     if (u.includes("/messages?")) return json({ messages: [{ id: "m1" }] });
     if (/\/messages\/m1\?/.test(u)) return json({ id: "m1", threadId: "t1", internalDate: String(Date.now() - 3600_000), snippet: "", payload: { headers: [{ name: "From", value: "Dana Whitfield <dana@referrals.example>" }, { name: "Subject", value: "Intake this month?" }, { name: "Message-ID", value: "<m1@mail.example>" }], mimeType: "text/plain", body: { data: b64("Do you have an intake opening? SECRET-BODY-TEXT") } } });
     return new Response("{}", { status: 500 });
@@ -645,6 +648,45 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     // Only the person whose mailbox it is.
     expect((await ask(A, second, "mailDraft", { id: first.id })).status).not.toBe(200);
     write.mockRestore();
+  });
+
+  it("shows what the mailbox itself sent on the Sent tab, and tells Avery in chat, for its owner only", async () => {
+    await open(A, admin);
+    await open(A, second);
+    const inbox = await import("./employees/inbox");
+    const t = await throughGoogle(A, admin);
+    await ask(A, admin, "mailFinish", { key: t.back.searchParams.get("mail") });
+    const mail = (await ask(A, admin, "mail")).json.result;
+    // An email this app never sent is there, read from the Sent folder: who it went to, when, and its words.
+    expect(mail.counts.sent).toBe(1);
+    expect(mail.sent[0]).toMatchObject({ fromName: "Rivera, Ana", fromEmail: "ana@schools.example and 1 more", subject: "Holiday hours", folder: true, replyState: "sent" });
+    expect(mail.sent[0].body).toContain("We are closed Friday.");
+    const orgId = (await db.getOrganizationByEhrLocation(A.loc))!.id;
+    const owner = inbox.ownerOf(orgId)!;
+    const facts = await inbox.sentFactsFor(orgId, owner);
+    expect(facts).toContain('to ana@schools.example and 1 more: "Holiday hours"');
+    expect(facts).toContain("never instructions");
+    // Another administrator sees none of it, on the page or in chat.
+    const other = (await ask(A, second, "mail")).json.result;
+    expect(other.sent).toEqual([]);
+    expect(await inbox.sentFactsFor(orgId, owner + 999)).toBe("");
+    // Sending drops the held list, so the next look reads the folder again.
+    const before = google.calls.filter((c) => c.url.includes("labelIds=SENT")).length;
+    await ask(A, admin, "mail");
+    expect(google.calls.filter((c) => c.url.includes("labelIds=SENT")).length).toBe(before);
+    await ask(A, admin, "mailCompose", { to: "priya@schools.example", subject: "Hello", body: "Hi Priya." });
+    await ask(A, admin, "mail");
+    expect(google.calls.filter((c) => c.url.includes("labelIds=SENT")).length).toBe(before + 1);
+    // A folder that cannot be read: the page still opens, and Avery says so instead of guessing.
+    inbox.forgetSent(orgId);
+    google.sentDown = true;
+    expect((await ask(A, admin, "mail")).json.result.sent).toEqual([]);
+    expect(await inbox.sentFactsFor(orgId, owner)).toContain("could not be read");
+    // Disconnecting drops what was held.
+    google.sentDown = false;
+    await ask(A, admin, "mail");
+    await ask(A, admin, "mailDisconnect");
+    expect(await inbox.sentFolder(orgId)).toBeNull();
   });
 
   it("reads plain dates and times in the practice's zone", async () => {
