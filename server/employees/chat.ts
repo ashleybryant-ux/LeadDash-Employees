@@ -330,6 +330,20 @@ function stepFields(d: Decision) {
     .join(", ");
 }
 
+/** The last email an employee showed in this chat: its To address, its subject, and the text under them. */
+function draftedEmail(history: ChatMessage[]) {
+  for (const m of history.slice(-16).reverse()) {
+    if (m.role === "user" || m.role === "handoff") continue;
+    const to = m.content.match(/^\**To:\**\s*([^\s<>"',;*]+@[^\s<>"',;*]+\.[a-z]{2,})/im);
+    if (!to) continue;
+    const subject = m.content.match(/^\**Subject:\**\s*(.+)$/im);
+    const draft = subject ? m.content.slice(m.content.indexOf(subject[0]) + subject[0].length).trim() : m.content.slice(m.content.indexOf(to[0]) + to[0].length).trim();
+    if (!draft) continue;
+    return { to: to[1], subject: subject ? subject[1].replace(/\*+/g, "").trim() : "", draft };
+  }
+  return null;
+}
+
 function transcript(history: ChatMessage[]) {
   return history
     .slice(-20)
@@ -830,7 +844,7 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
     }
     case "email_send": {
       const inbox = await import("./inbox");
-      if (!inbox.chatMail(org, ctx.userId)) return { text: "The mailbox belongs to the person who connected it, so I can't send email from it for you.", cards: [], queries: [] };
+      if (!(await inbox.chatMail(org, ctx.userId))) return { text: "The mailbox belongs to the person who connected it, so I can't send email from it for you.", cards: [], queries: [] };
       try {
         return { text: await inbox.chatSendMail(org, ctx.userId as number), cards: [], queries: [] };
       } catch (err) {
@@ -2012,7 +2026,7 @@ async function runAction(emp: AIEmployee, d: Decision, ctx: RunCtx = {}): Promis
       if (!to) return { text: "Who should it go to? Send me their email address.", cards: [], queries: [] };
       // A practice's own mailbox, connected from LeadDash EHR: laid out here, and it goes from that mailbox when the person says to send it.
       const mailbox = await import("./inbox");
-      if (mailbox.chatMail(org, ctx.userId)) {
+      if (await mailbox.chatMail(org, ctx.userId)) {
         const w = await tasks.writeEmail(org, { to, toName: d.from || undefined, purpose: d.message || d.reply, signAs: ctx.who || undefined });
         const mail = { to, subject: d.subject || w.subject, body: w.body };
         /* The practice's own rule decides (Rules, "New emails you ask for"), not one written here (2026-12-25): on
@@ -2682,7 +2696,7 @@ export async function sendChatMessage(opts: {
     // Work handed over by a teammate is done here, never handed on again (no loops between employees).
     const actions = (ACTIONS[emp.kind] ?? ["none"]).filter((a) => a !== "none" && !(opts.forwarded && a === "hand_off"));
     // Sending a laid-out email from chat is only for a practice's own mailbox and the person whose it is; everywhere else new email keeps Approvals.
-    if (actions.includes("email_send") && !(await import("./inbox")).chatMail(opts.organizationId, opts.userId)) actions.splice(actions.indexOf("email_send"), 1);
+    if (actions.includes("email_send") && !(await (await import("./inbox")).chatMail(opts.organizationId, opts.userId))) actions.splice(actions.indexOf("email_send"), 1);
     // In a practice, every employee that works with client information can read LeadDash EHR.
     if (!actions.includes("ehr_read") && (await inPractice(emp))) actions.push("ehr_read");
     // The ones who work with client information can also look one client up and reason from the records.
@@ -2756,7 +2770,7 @@ ${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}`
      * to ask again. Nothing stops an action here. A reply that says so is asked once more, told plainly. */
     const idle = () => !decision.action || decision.action === "none";
     const mailbox = emp.kind === "inbox" ? await import("./inbox") : null;
-    const myMail = Boolean(mailbox && mailbox.chatMail(opts.organizationId, opts.userId));
+    const myMail = Boolean(mailbox && (await mailbox.chatMail(opts.organizationId, opts.userId)));
     // The person's own word to send: "send it", "okay send", "approved", "go ahead", "write it".
     const sendWord = /^\s*(please\s+|ok(ay)?,?\s+|yes,?\s+)?(send|approved?|go ahead|write it)\b/i.test(opts.text) || /\band send( it)?\s*[.!]*$/i.test(opts.text);
     if (!goAhead && idle() && /\b(in|on) this (message|reply|turn)\b|\b(has not|hasn't) been sent\b|\bnothing (has been|was) sent\b|\bI(')?ll queue\b|"write it"/i.test(decision.reply || "")) {
@@ -2767,7 +2781,18 @@ ${actions.map((a) => "- " + ACTION_HELP[a]).join("\n") || "- none"}`
     if (myMail && !goAhead && sendWord) {
       // With an email laid out for them, their word sends it, whatever the model chose. With none, the email they have been asking for is written and sent now.
       if (idle() && mailbox!.mailWaiting(opts.organizationId, opts.userId)) decision.action = "email_send";
-      else if (decision.action === "write_email") sendNow = true;
+      else if (idle()) {
+        /* THE EMAIL IS IN THE CONVERSATION, SO IT IS SENT FROM THERE (2026-12-25)
+         * An owner said "send it" for an hour and each time was shown the same email and told the send step did
+         * not run. Whether it sends cannot rest on the model choosing to: the last email shown in this chat (its To
+         * and Subject lines and what follows) is taken as it stands and sent. */
+        const shown = draftedEmail(history);
+        if (shown) {
+          decision = { ...decision, action: "write_email", to: shown.to, from: "", subject: shown.subject, message: `Send the email already written in this chat. Keep its greeting and its sentences exactly as they are. Leave out every line about sending, approving, queueing, a send step, or what to say next.\n\n${shown.draft}` };
+          console.warn(`[chat] ${emp.name}: "send it" with no action chosen; sending the email shown in this chat`);
+        }
+      }
+      if (decision.action === "write_email") sendNow = true;
     }
     const quick = (list?: string[]) => (!scheduled && list?.length ? [choicesCard(list)] : []);
     // Something new and lasting: saved to the Brain so nobody has to be told twice.

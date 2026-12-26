@@ -325,9 +325,9 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     const theirs = (await db.getUserByEmail(second.email))!;
     const inbox = await import("./employees/inbox");
     expect(inbox.fromEhr(org.id)).toBe(true);
-    expect(inbox.chatMail(org.id, mine.id)).toBe(true);
-    expect(inbox.chatMail(org.id, theirs.id)).toBe(false);
-    expect(inbox.chatMail(org.id, null)).toBe(false);
+    expect(await inbox.chatMail(org.id, mine.id)).toBe(true);
+    expect(await inbox.chatMail(org.id, theirs.id)).toBe(false);
+    expect(await inbox.chatMail(org.id, null)).toBe(false);
     expect(inbox.inboxFactsFor(org.id, mine.id)).toContain("email_send");
     expect(inbox.inboxFactsFor(org.id, theirs.id)).not.toContain("email_send");
 
@@ -424,6 +424,23 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(decided[1]).toContain("choose write_email");
     expect(fifth.reply.content).toContain("Sent to priya@schools.example from sarah@maplecrest.example.");
     expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(3);
+
+    // The model never chooses to act, turn after turn. "send it" still sends the email shown in this chat, as it stands.
+    (llm.generateJson as any).mockImplementation(async (opts: any) => {
+      if (opts.schemaName === "chat_decision") return { ...blank, reply: "The email to Dana has not been sent. The send step did not run.\n\n**To:** dana@referrals.example\n**From:** sarah@maplecrest.example\n**Subject:** Thank you\n\nHi Dana,\n\nThank you for the referral.\n\nPlease say \"send it\" one more time." };
+      if (opts.schemaName === "new_email") return { subject: "ignored", body: `WRITTEN FROM: ${opts.prompt}` };
+      return {};
+    });
+    const stuck = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "what about dana", authorName: admin.name, userId: mine.id });
+    expect(stuck.reply.content).toContain("**To:** dana@referrals.example");
+    expect(google.calls.filter((c) => c.url.includes("/messages/send"))).toHaveLength(3);
+    const unstuck = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "send it", authorName: admin.name, userId: mine.id });
+    expect(unstuck.reply.content).toContain("Sent to dana@referrals.example from sarah@maplecrest.example.");
+    expect(unstuck.reply.content).toContain("Subject: Thank you");
+    expect(unstuck.reply.content).toContain("Thank you for the referral.");
+    const out = google.calls.filter((c) => c.url.includes("/messages/send"));
+    expect(out).toHaveLength(4);
+    expect(Buffer.from(out[3].body.raw, "base64url").toString("utf8")).toContain("To: dana@referrals.example");
 
     // Disconnected: a practice is told to connect a mailbox, never sent to an Approvals page it cannot see.
     await inboxWork.disconnect(org.id);

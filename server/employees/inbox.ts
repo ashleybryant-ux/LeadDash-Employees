@@ -135,7 +135,7 @@ type Tokens = { accessToken: string; refreshToken: string | null; expiresAt: num
 /** by: the person who connected the mailbox. It is their mail, so only they see it. */
 export type CalRules = { ids: string[]; autoAccept: boolean; meetOn: "zoom" | "meet" | "in_person" | "phone" };
 /** via "public": connected from LeadDash EHR through the External project. cal: the calendar was allowed too. calRules: partnerCalendar.ts. */
-type Sync = { by?: number; lastRead?: string; problem?: string; labels?: Record<string, string>; told?: number; via?: "public"; cal?: boolean; calRules?: Partial<CalRules>; calSeen?: string[] };
+type Sync = { by?: number; lastRead?: string; problem?: string; labels?: Record<string, string>; told?: number; via?: "public"; /** Connected from LeadDash EHR, whichever Google project it went through. */ ehr?: boolean; cal?: boolean; calRules?: Partial<CalRules>; calSeen?: string[] };
 
 async function form(url: string, body: Record<string, string>) {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body: new URLSearchParams(body).toString(), signal: AbortSignal.timeout(20_000) });
@@ -367,7 +367,7 @@ async function saveGranted(orgId: number, userId: number, gr: Granted, via: "pub
   }
   // The calendar choices a person already made are kept when they connect the same mailbox again.
   const kept = existing && existing.email === gr.email ? syncOf(existing).calRules : undefined;
-  const sync = JSON.stringify({ by: userId, ...(via === "public" ? { via } : {}), ...(gr.cal ? { cal: true } : {}), ...(kept ? { calRules: kept } : {}) });
+  const sync = JSON.stringify({ by: userId, ehr: true, ...(via === "public" ? { via } : {}), ...(gr.cal ? { cal: true } : {}), ...(kept ? { calRules: kept } : {}) });
   if (existing) {
     if (existing.email !== gr.email) db.inbox.clear(orgId, existing.id);
     return db.updateAccountLink(existing.id, orgId, { ...row, sync })!;
@@ -770,10 +770,16 @@ export function mayUse(orgId: number, userId: number | null | undefined) {
 /** Connected from LeadDash EHR: it asked for the calendar too, or it is the External project, or Outlook. */
 export const fromEhr = (orgId: number) => {
   const l = linkOf(orgId);
-  return Boolean(outlookOf(orgId)) || Boolean(l && (syncOf(l).via === "public" || syncOf(l).cal));
+  return Boolean(outlookOf(orgId)) || Boolean(l && (syncOf(l).via === "public" || syncOf(l).ehr || syncOf(l).cal));
 };
 /** The person asking is the one whose mailbox it is, in a practice: Avery writes and sends new email for them from chat. */
-export const chatMail = (orgId: number, userId: number | null | undefined) => fromEhr(orgId) && mayUse(orgId, userId);
+export async function chatMail(orgId: number, userId: number | null | undefined) {
+  if (!mayUse(orgId, userId)) return false;
+  if (fromEhr(orgId)) return true;
+  // A practice whose mailbox carries no mark of where it was connected, and which has none of this app's own Google: Approvals could never send for it.
+  const org = await db.getOrganizationById(orgId);
+  return org?.orgType === "healthcare" && (await db.getConnectionByProvider(orgId, "google_workspace"))?.status !== "connected";
+}
 /** An email Avery laid out in chat and has not sent: it goes only when the person says to. */
 const laidMail = new Map<string, { to: string; subject: string; body: string; exp: number }>();
 export const mailWaiting = (orgId: number, userId: number | null | undefined) => {
