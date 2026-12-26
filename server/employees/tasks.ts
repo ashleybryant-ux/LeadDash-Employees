@@ -371,8 +371,12 @@ ${input.desiredOutcome ? `\nWhat the owner wants to happen: ${input.desiredOutco
  * An email Avery laid out in a practice's chat was signed "[OWNER NAME]" and greeted "Dr. Bryant", a name guessed
  * from the address: the signed-in person had no name on file, so the old wording asked for placeholders. An email
  * written to be sent from chat (`ready`) never has a bracket in it: it is signed with the sender's name when one is
- * known and with the workspace's name alone when not, and it greets by a name only when one was given. It is a short
- * routine piece of writing, so it runs on the small model, which answers in a fraction of the time.
+ * known and with the workspace's name alone when not, and it greets by a name only when one was given.
+ *
+ * IT SAYS WHAT WAS ASKED FOR AND NOTHING ELSE (2026-12-26). For one deploy this ran on the small model to be faster.
+ * Asked for a holiday greeting, it wrote "I am writing about the app review... two or three times that work for a
+ * 20-minute call": it followed the outreach habits in its instructions and dropped the request. It is back on the
+ * writing model, and the request now comes with a plain line that it is the whole subject of the email.
  */
 export async function writeEmail(organizationId: number, input: { to: string; toName?: string; purpose: string; signAs?: string; ready?: boolean }) {
   const emp = await employeeFor(organizationId, "inbox");
@@ -386,10 +390,9 @@ export async function writeEmail(organizationId: number, input: { to: string; to
   );
   return generateJson<{ subject: string; body: string }>({
     system,
-    prompt: `To: ${input.toName ? `${input.toName} <${input.to}>` : input.to}\nWhat the owner wants: ${input.purpose}`,
+    prompt: `To: ${input.toName ? `${input.toName} <${input.to}>` : input.to}\nWhat the owner wants: ${input.purpose}${input.ready ? "\n\nThe line above is the whole subject of this email. Write that and nothing else: no other topic, no offer, no request for a call or a meeting, and nothing about any other work, unless the owner asked for it there." : ""}`,
     schemaName: "new_email",
     schema: obj({ subject: str, body: str }),
-    ...(input.ready ? { quick: true } : {}),
   });
 }
 

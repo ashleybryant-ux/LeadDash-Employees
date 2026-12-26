@@ -600,10 +600,13 @@ describe("Avery's mailbox and calendar from LeadDash EHR", () => {
     expect(first.reply.content).toContain("[OWNER NAME]");
     expect(first.reply.content).toContain("One part is blank: [OWNER NAME]. Tell me what goes there and I will fill it in.");
     expect(first.reply.content).not.toContain("Should I send it?");
-    // It was written to be ready to send, signed with the person's own name, on the small model, with no name guessed for the reader.
+    // It was written to be ready to send, signed with the person's own name, with no name guessed for the reader.
     expect(asked[0].system).toContain(`the sender's name, ${admin.name}`);
     expect(asked[0].system).toContain("never guess a name or a title from the email address");
-    expect(asked[0].quick).toBe(true);
+    // On the writing model, with the request named as the whole subject (the small model wrote about something else).
+    expect(asked[0].quick).toBeUndefined();
+    expect(asked[0].prompt).toContain("What the owner wants: Wish her a happy holiday season.");
+    expect(asked[0].prompt).toContain("The line above is the whole subject of this email.");
     // "send it" with the blank still there sends nothing.
     next = { ...blank };
     const held = await sendChatMessage({ organizationId: org.id, employeeId: avery.id, text: "send it", authorName: admin.name, userId: mine.id });
